@@ -1,0 +1,1012 @@
+warning[license-not-encountered]: license was not encountered
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\deny.toml:29:6
+   │
+29 │     "Unicode-DFS-2016",
+   │      ━━━━━━━━━━━━━━━━ unmatched license allowance
+
+warning[duplicate]: found 2 duplicate entries for crate 'color_quant'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:33:1
+   │  
+33 │ ╭ color_quant 1.1.0 registry+https://github.com/rust-lang/crates.io-index
+34 │ │ color_quant 2.0.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ color_quant v1.1.0
+     ├── gif v0.13.3
+     │   └── image v0.25.8
+     │       ├── arboard v3.7.0
+     │       │   └── kakitashi-candidates-main v0.0.0
+     │       ├── imageproc v0.25.1
+     │       │   └── rxing v0.9.4
+     │       │       └── kakitashi-candidates-main v0.0.0 (*)
+     │       ├── imageproc v0.27.0
+     │       │   └── kakitashi-candidates-main v0.0.0 (*)
+     │       ├── kakitashi-candidates-main v0.0.0 (*)
+     │       ├── quantette v0.6.0
+     │       │   └── kakitashi-candidates-main v0.0.0 (*)
+     │       ├── rqrr v0.11.0
+     │       │   └── kakitashi-candidates-main v0.0.0 (*)
+     │       ├── rxing v0.9.4 (*)
+     │       └── xcap v0.10.2
+     │           └── kakitashi-candidates-main v0.0.0 (*)
+     ├── gif v0.14.2
+     │   └── kakitashi-candidates-main v0.0.0 (*)
+     └── image v0.25.8 (*)
+   ├ color_quant v2.0.0
+     └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'font-types'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:64:1
+   │  
+64 │ ╭ font-types 0.11.3 registry+https://github.com/rust-lang/crates.io-index
+65 │ │ font-types 0.12.7 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ font-types v0.11.3
+     └── read-fonts v0.37.0
+         ├── harfrust v0.5.2
+         │   └── cosmic-text v0.19.0
+         │       └── kakitashi-candidates-main v0.0.0
+         └── skrifa v0.40.0
+             └── cosmic-text v0.19.0 (*)
+   ├ font-types v0.12.7
+     └── read-fonts v0.47.0
+         └── skrifa v0.50.0
+             └── swash v0.2.11
+                 └── cosmic-text v0.19.0
+                     └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'getrandom'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:71:1
+   │  
+71 │ ╭ getrandom 0.2.17 registry+https://github.com/rust-lang/crates.io-index
+72 │ │ getrandom 0.4.4 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰─────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ getrandom v0.2.17
+     └── rand_core v0.6.4
+         ├── rand v0.8.8
+         │   ├── imageproc v0.25.1
+         │   │   └── rxing v0.9.4
+         │   │       └── kakitashi-candidates-main v0.0.0
+         │   └── rand_distr v0.4.3
+         │       └── imageproc v0.25.1 (*)
+         └── rand_chacha v0.3.1
+             └── rand v0.8.8 (*)
+   ├ getrandom v0.4.4
+     └── rand v0.10.5
+         ├── imageproc v0.27.0
+         │   └── kakitashi-candidates-main v0.0.0
+         ├── quantette v0.6.0
+         │   └── kakitashi-candidates-main v0.0.0 (*)
+         └── rand_distr v0.6.0
+             └── imageproc v0.27.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'gif'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:73:1
+   │  
+73 │ ╭ gif 0.13.3 registry+https://github.com/rust-lang/crates.io-index
+74 │ │ gif 0.14.2 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ gif v0.13.3
+     └── image v0.25.8
+         ├── arboard v3.7.0
+         │   └── kakitashi-candidates-main v0.0.0
+         ├── imageproc v0.25.1
+         │   └── rxing v0.9.4
+         │       └── kakitashi-candidates-main v0.0.0 (*)
+         ├── imageproc v0.27.0
+         │   └── kakitashi-candidates-main v0.0.0 (*)
+         ├── kakitashi-candidates-main v0.0.0 (*)
+         ├── quantette v0.6.0
+         │   └── kakitashi-candidates-main v0.0.0 (*)
+         ├── rqrr v0.11.0
+         │   └── kakitashi-candidates-main v0.0.0 (*)
+         ├── rxing v0.9.4 (*)
+         └── xcap v0.10.2
+             └── kakitashi-candidates-main v0.0.0 (*)
+   ├ gif v0.14.2
+     └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'imageproc'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:82:1
+   │  
+82 │ ╭ imageproc 0.25.1 registry+https://github.com/rust-lang/crates.io-index
+83 │ │ imageproc 0.27.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰──────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ imageproc v0.25.1
+     └── rxing v0.9.4
+         └── kakitashi-candidates-main v0.0.0
+   ├ imageproc v0.27.0
+     └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'itertools'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:85:1
+   │  
+85 │ ╭ itertools 0.12.1 registry+https://github.com/rust-lang/crates.io-index
+86 │ │ itertools 0.14.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰──────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ itertools v0.12.1
+     ├── imageproc v0.25.1
+     │   └── rxing v0.9.4
+     │       └── kakitashi-candidates-main v0.0.0
+     └── rav1e v0.7.1
+         └── ravif v0.11.20
+             └── image v0.25.8
+                 ├── arboard v3.7.0
+                 │   └── kakitashi-candidates-main v0.0.0 (*)
+                 ├── imageproc v0.25.1 (*)
+                 ├── imageproc v0.27.0
+                 │   └── kakitashi-candidates-main v0.0.0 (*)
+                 ├── kakitashi-candidates-main v0.0.0 (*)
+                 ├── quantette v0.6.0
+                 │   └── kakitashi-candidates-main v0.0.0 (*)
+                 ├── rqrr v0.11.0
+                 │   └── kakitashi-candidates-main v0.0.0 (*)
+                 ├── rxing v0.9.4 (*)
+                 └── xcap v0.10.2
+                     └── kakitashi-candidates-main v0.0.0 (*)
+   ├ itertools v0.14.0
+     └── imageproc v0.27.0
+         └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'miniz_oxide'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:105:1
+    │  
+105 │ ╭ miniz_oxide 0.8.9 registry+https://github.com/rust-lang/crates.io-index
+106 │ │ miniz_oxide 0.9.1 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ miniz_oxide v0.8.9
+      ├── exr v1.74.3
+      │   └── image v0.25.8
+      │       ├── arboard v3.7.0
+      │       │   └── kakitashi-candidates-main v0.0.0
+      │       ├── imageproc v0.25.1
+      │       │   └── rxing v0.9.4
+      │       │       └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── imageproc v0.27.0
+      │       │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── quantette v0.6.0
+      │       │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── rqrr v0.11.0
+      │       │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── rxing v0.9.4 (*)
+      │       └── xcap v0.10.2
+      │           └── kakitashi-candidates-main v0.0.0 (*)
+      └── png v0.18.1
+          ├── image v0.25.8 (*)
+          ├── kakitashi-candidates-main v0.0.0 (*)
+          └── tiny-skia v0.12.0
+              └── kakitashi-candidates-main v0.0.0 (*)
+    ├ miniz_oxide v0.9.1
+      └── flate2 v1.1.11
+          ├── png v0.18.1
+          │   ├── image v0.25.8
+          │   │   ├── arboard v3.7.0
+          │   │   │   └── kakitashi-candidates-main v0.0.0
+          │   │   ├── imageproc v0.25.1
+          │   │   │   └── rxing v0.9.4
+          │   │   │       └── kakitashi-candidates-main v0.0.0 (*)
+          │   │   ├── imageproc v0.27.0
+          │   │   │   └── kakitashi-candidates-main v0.0.0 (*)
+          │   │   ├── kakitashi-candidates-main v0.0.0 (*)
+          │   │   ├── quantette v0.6.0
+          │   │   │   └── kakitashi-candidates-main v0.0.0 (*)
+          │   │   ├── rqrr v0.11.0
+          │   │   │   └── kakitashi-candidates-main v0.0.0 (*)
+          │   │   ├── rxing v0.9.4 (*)
+          │   │   └── xcap v0.10.2
+          │   │       └── kakitashi-candidates-main v0.0.0 (*)
+          │   ├── kakitashi-candidates-main v0.0.0 (*)
+          │   └── tiny-skia v0.12.0
+          │       └── kakitashi-candidates-main v0.0.0 (*)
+          └── tiff v0.10.3
+              └── image v0.25.8 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'nalgebra'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:112:1
+    │  
+112 │ ╭ nalgebra 0.32.6 registry+https://github.com/rust-lang/crates.io-index
+113 │ │ nalgebra 0.35.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ nalgebra v0.32.6
+      └── imageproc v0.25.1
+          └── rxing v0.9.4
+              └── kakitashi-candidates-main v0.0.0
+    ├ nalgebra v0.35.0
+      └── imageproc v0.27.0
+          └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'rand'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:148:1
+    │  
+148 │ ╭ rand 0.8.8 registry+https://github.com/rust-lang/crates.io-index
+149 │ │ rand 0.10.5 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ rand v0.8.8
+      ├── imageproc v0.25.1
+      │   └── rxing v0.9.4
+      │       └── kakitashi-candidates-main v0.0.0
+      └── rand_distr v0.4.3
+          └── imageproc v0.25.1 (*)
+    ├ rand v0.10.5
+      ├── imageproc v0.27.0
+      │   └── kakitashi-candidates-main v0.0.0
+      ├── quantette v0.6.0
+      │   └── kakitashi-candidates-main v0.0.0 (*)
+      └── rand_distr v0.6.0
+          └── imageproc v0.27.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'rand_core'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:151:1
+    │  
+151 │ ╭ rand_core 0.6.4 registry+https://github.com/rust-lang/crates.io-index
+152 │ │ rand_core 0.10.1 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ rand_core v0.6.4
+      ├── rand v0.8.8
+      │   ├── imageproc v0.25.1
+      │   │   └── rxing v0.9.4
+      │   │       └── kakitashi-candidates-main v0.0.0
+      │   └── rand_distr v0.4.3
+      │       └── imageproc v0.25.1 (*)
+      └── rand_chacha v0.3.1
+          └── rand v0.8.8 (*)
+    ├ rand_core v0.10.1
+      ├── chacha20 v0.10.2
+      │   └── rand v0.10.5
+      │       ├── imageproc v0.27.0
+      │       │   └── kakitashi-candidates-main v0.0.0
+      │       ├── quantette v0.6.0
+      │       │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       └── rand_distr v0.6.0
+      │           └── imageproc v0.27.0 (*)
+      ├── getrandom v0.4.4
+      │   └── rand v0.10.5 (*)
+      ├── rand v0.10.5 (*)
+      └── rand_xoshiro v0.8.2
+          └── quantette v0.6.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'rand_distr'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:153:1
+    │  
+153 │ ╭ rand_distr 0.4.3 registry+https://github.com/rust-lang/crates.io-index
+154 │ │ rand_distr 0.6.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ rand_distr v0.4.3
+      └── imageproc v0.25.1
+          └── rxing v0.9.4
+              └── kakitashi-candidates-main v0.0.0
+    ├ rand_distr v0.6.0
+      └── imageproc v0.27.0
+          └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'read-fonts'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:163:1
+    │  
+163 │ ╭ read-fonts 0.37.0 registry+https://github.com/rust-lang/crates.io-index
+164 │ │ read-fonts 0.47.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ read-fonts v0.37.0
+      ├── harfrust v0.5.2
+      │   └── cosmic-text v0.19.0
+      │       └── kakitashi-candidates-main v0.0.0
+      └── skrifa v0.40.0
+          └── cosmic-text v0.19.0 (*)
+    ├ read-fonts v0.47.0
+      └── skrifa v0.50.0
+          └── swash v0.2.11
+              └── cosmic-text v0.19.0
+                  └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'simba'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:188:1
+    │  
+188 │ ╭ simba 0.8.1 registry+https://github.com/rust-lang/crates.io-index
+189 │ │ simba 0.10.2 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ simba v0.8.1
+      └── nalgebra v0.32.6
+          └── imageproc v0.25.1
+              └── rxing v0.9.4
+                  └── kakitashi-candidates-main v0.0.0
+    ├ simba v0.10.2
+      └── nalgebra v0.35.0
+          └── imageproc v0.27.0
+              └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'skrifa'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:194:1
+    │  
+194 │ ╭ skrifa 0.40.0 registry+https://github.com/rust-lang/crates.io-index
+195 │ │ skrifa 0.50.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ skrifa v0.40.0
+      └── cosmic-text v0.19.0
+          └── kakitashi-candidates-main v0.0.0
+    ├ skrifa v0.50.0
+      └── swash v0.2.11
+          └── cosmic-text v0.19.0
+              └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'syn'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:202:1
+    │  
+202 │ ╭ syn 2.0.119 registry+https://github.com/rust-lang/crates.io-index
+203 │ │ syn 3.0.10 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ syn v2.0.119
+      ├── arg_enum_proc_macro v0.3.4
+      │   └── rav1e v0.7.1
+      │       └── ravif v0.11.20
+      │           └── image v0.25.8
+      │               ├── arboard v3.7.0
+      │               │   └── kakitashi-candidates-main v0.0.0
+      │               ├── imageproc v0.25.1
+      │               │   └── rxing v0.9.4
+      │               │       └── kakitashi-candidates-main v0.0.0 (*)
+      │               ├── imageproc v0.27.0
+      │               │   └── kakitashi-candidates-main v0.0.0 (*)
+      │               ├── kakitashi-candidates-main v0.0.0 (*)
+      │               ├── quantette v0.6.0
+      │               │   └── kakitashi-candidates-main v0.0.0 (*)
+      │               ├── rqrr v0.11.0
+      │               │   └── kakitashi-candidates-main v0.0.0 (*)
+      │               ├── rxing v0.9.4 (*)
+      │               └── xcap v0.10.2
+      │                   └── kakitashi-candidates-main v0.0.0 (*)
+      ├── equator-macro v0.4.2
+      │   └── equator v0.4.2
+      │       └── aligned-vec v0.6.4
+      │           └── v_frame v0.3.9
+      │               ├── av1-grain v0.2.5
+      │               │   └── rav1e v0.7.1 (*)
+      │               └── rav1e v0.7.1 (*)
+      ├── g2gen v1.2.2
+      │   └── g2p v1.2.2
+      │       └── rqrr v0.11.0 (*)
+      ├── multiversion-macros v0.8.1
+      │   └── multiversion v0.8.1
+      │       └── exr v1.74.3
+      │           └── image v0.25.8 (*)
+      ├── num-derive v0.4.2
+      │   └── rav1e v0.7.1 (*)
+      ├── palette_derive v0.7.7
+      │   └── palette v0.7.7
+      │       └── quantette v0.6.0 (*)
+      ├── profiling-procmacros v1.0.18
+      │   └── profiling v1.0.18
+      │       └── rav1e v0.7.1 (*)
+      ├── thiserror-impl v1.0.69
+      │   └── thiserror v1.0.69
+      │       └── rav1e v0.7.1 (*)
+      ├── windows-implement v0.101.0
+      │   └── windows-core v0.101.0
+      │       ├── windows v0.101.0
+      │       │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── windows-collections v0.101.0
+      │       │   └── windows v0.101.0 (*)
+      │       ├── windows-future v0.101.0
+      │       │   └── windows v0.101.0 (*)
+      │       ├── windows-numerics v0.101.0
+      │       │   └── windows v0.101.0 (*)
+      │       ├── windows-reference v0.101.0
+      │       │   └── windows v0.101.0 (*)
+      │       └── windows-time v0.101.0
+      │           ├── windows v0.101.0 (*)
+      │           └── windows-reference v0.101.0 (*)
+      ├── windows-implement v0.60.2
+      │   └── windows-core v0.62.2
+      │       ├── windows v0.62.2
+      │       │   ├── windows-capture v2.0.1
+      │       │   │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       │   └── xcap v0.10.2 (*)
+      │       ├── windows-collections v0.3.2
+      │       │   └── windows v0.62.2 (*)
+      │       ├── windows-future v0.3.2
+      │       │   ├── windows v0.62.2 (*)
+      │       │   └── windows-capture v2.0.1 (*)
+      │       └── windows-numerics v0.3.1
+      │           └── windows v0.62.2 (*)
+      ├── windows-interface v0.101.0
+      │   └── windows-core v0.101.0 (*)
+      ├── windows-interface v0.59.3
+      │   └── windows-core v0.62.2 (*)
+      └── zerocopy-derive v0.8.66
+          └── zerocopy v0.8.66
+              ├── half v2.7.1
+              │   ├── exr v1.74.3 (*)
+              │   └── tiff v0.10.3
+              │       └── image v0.25.8 (*)
+              └── ppv-lite86 v0.2.21
+                  └── rand_chacha v0.3.1
+                      └── rand v0.8.8
+                          ├── imageproc v0.25.1 (*)
+                          └── rand_distr v0.4.3
+                              └── imageproc v0.25.1 (*)
+    ├ syn v3.0.10
+      ├── bytemuck_derive v1.12.1
+      │   └── bytemuck v1.25.2
+      │       ├── font-types v0.11.3
+      │       │   └── read-fonts v0.37.0
+      │       │       ├── harfrust v0.5.2
+      │       │       │   └── cosmic-text v0.19.0
+      │       │       │       └── kakitashi-candidates-main v0.0.0
+      │       │       └── skrifa v0.40.0
+      │       │           └── cosmic-text v0.19.0 (*)
+      │       ├── font-types v0.12.7
+      │       │   └── read-fonts v0.47.0
+      │       │       └── skrifa v0.50.0
+      │       │           └── swash v0.2.11
+      │       │               └── cosmic-text v0.19.0 (*)
+      │       ├── harfrust v0.5.2 (*)
+      │       ├── image v0.25.8
+      │       │   ├── arboard v3.7.0
+      │       │   │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       │   ├── imageproc v0.25.1
+      │       │   │   └── rxing v0.9.4
+      │       │   │       └── kakitashi-candidates-main v0.0.0 (*)
+      │       │   ├── imageproc v0.27.0
+      │       │   │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       │   ├── kakitashi-candidates-main v0.0.0 (*)
+      │       │   ├── quantette v0.6.0
+      │       │   │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       │   ├── rqrr v0.11.0
+      │       │   │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       │   ├── rxing v0.9.4 (*)
+      │       │   └── xcap v0.10.2
+      │       │       └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── palette v0.7.7
+      │       │   └── quantette v0.6.0 (*)
+      │       ├── qoi v0.4.1
+      │       │   └── image v0.25.8 (*)
+      │       ├── quantette v0.6.0 (*)
+      │       ├── read-fonts v0.37.0 (*)
+      │       ├── read-fonts v0.47.0 (*)
+      │       ├── safe_arch v0.7.4
+      │       │   └── wide v0.7.33
+      │       │       └── simba v0.8.1
+      │       │           └── nalgebra v0.32.6
+      │       │               └── imageproc v0.25.1 (*)
+      │       ├── skrifa v0.40.0 (*)
+      │       ├── skrifa v0.50.0 (*)
+      │       ├── tiny-skia v0.12.0
+      │       │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── tiny-skia-path v0.12.0
+      │       │   └── tiny-skia v0.12.0 (*)
+      │       ├── wide v0.7.33 (*)
+      │       └── wide v1.8.0
+      │           ├── quantette v0.6.0 (*)
+      │           └── simba v0.10.2
+      │               └── nalgebra v0.35.0
+      │                   └── imageproc v0.27.0 (*)
+      ├── ref-cast-impl v1.0.27
+      │   └── ref-cast v1.0.27
+      │       └── quantette v0.6.0 (*)
+      ├── rxing-one-d-proc-derive v0.9.2
+      │   └── rxing v0.9.4 (*)
+      ├── serde_derive v1.0.230
+      │   └── serde v1.0.230
+      │       ├── kakitashi-candidates-main v0.0.0 (*)
+      │       └── rxing v0.9.4 (*)
+      ├── synstructure v0.14.0
+      │   ├── yoke-derive v0.8.4
+      │   │   └── yoke v0.8.4
+      │   │       ├── read-fonts v0.47.0 (*)
+      │   │       └── skrifa v0.50.0 (*)
+      │   └── zerofrom-derive v0.1.8
+      │       └── zerofrom v0.1.8
+      │           └── yoke v0.8.4 (*)
+      ├── thiserror-impl v2.0.21
+      │   └── thiserror v2.0.21
+      │       ├── fast_image_resize v6.2.0
+      │       │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── global-hotkey v0.11.0
+      │       │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── muda v0.22.3
+      │       │   ├── kakitashi-candidates-main v0.0.0 (*)
+      │       │   └── tray-icon v0.28.0
+      │       │       └── kakitashi-candidates-main v0.0.0 (*)
+      │       ├── rxing v0.9.4 (*)
+      │       ├── tray-icon v0.28.0 (*)
+      │       ├── windows-capture v2.0.1
+      │       │   └── kakitashi-candidates-main v0.0.0 (*)
+      │       └── xcap v0.10.2 (*)
+      ├── yoke-derive v0.8.4 (*)
+      └── zerofrom-derive v0.1.8 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'thiserror'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:208:1
+    │  
+208 │ ╭ thiserror 1.0.69 registry+https://github.com/rust-lang/crates.io-index
+209 │ │ thiserror 2.0.21 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ thiserror v1.0.69
+      └── rav1e v0.7.1
+          └── ravif v0.11.20
+              └── image v0.25.8
+                  ├── arboard v3.7.0
+                  │   └── kakitashi-candidates-main v0.0.0
+                  ├── imageproc v0.25.1
+                  │   └── rxing v0.9.4
+                  │       └── kakitashi-candidates-main v0.0.0 (*)
+                  ├── imageproc v0.27.0
+                  │   └── kakitashi-candidates-main v0.0.0 (*)
+                  ├── kakitashi-candidates-main v0.0.0 (*)
+                  ├── quantette v0.6.0
+                  │   └── kakitashi-candidates-main v0.0.0 (*)
+                  ├── rqrr v0.11.0
+                  │   └── kakitashi-candidates-main v0.0.0 (*)
+                  ├── rxing v0.9.4 (*)
+                  └── xcap v0.10.2
+                      └── kakitashi-candidates-main v0.0.0 (*)
+    ├ thiserror v2.0.21
+      ├── fast_image_resize v6.2.0
+      │   └── kakitashi-candidates-main v0.0.0
+      ├── global-hotkey v0.11.0
+      │   └── kakitashi-candidates-main v0.0.0 (*)
+      ├── muda v0.22.3
+      │   ├── kakitashi-candidates-main v0.0.0 (*)
+      │   └── tray-icon v0.28.0
+      │       └── kakitashi-candidates-main v0.0.0 (*)
+      ├── rxing v0.9.4
+      │   └── kakitashi-candidates-main v0.0.0 (*)
+      ├── tray-icon v0.28.0 (*)
+      ├── windows-capture v2.0.1
+      │   └── kakitashi-candidates-main v0.0.0 (*)
+      └── xcap v0.10.2
+          └── kakitashi-candidates-main v0.0.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'thiserror-impl'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:210:1
+    │  
+210 │ ╭ thiserror-impl 1.0.69 registry+https://github.com/rust-lang/crates.io-index
+211 │ │ thiserror-impl 2.0.21 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ thiserror-impl v1.0.69
+      └── thiserror v1.0.69
+          └── rav1e v0.7.1
+              └── ravif v0.11.20
+                  └── image v0.25.8
+                      ├── arboard v3.7.0
+                      │   └── kakitashi-candidates-main v0.0.0
+                      ├── imageproc v0.25.1
+                      │   └── rxing v0.9.4
+                      │       └── kakitashi-candidates-main v0.0.0 (*)
+                      ├── imageproc v0.27.0
+                      │   └── kakitashi-candidates-main v0.0.0 (*)
+                      ├── kakitashi-candidates-main v0.0.0 (*)
+                      ├── quantette v0.6.0
+                      │   └── kakitashi-candidates-main v0.0.0 (*)
+                      ├── rqrr v0.11.0
+                      │   └── kakitashi-candidates-main v0.0.0 (*)
+                      ├── rxing v0.9.4 (*)
+                      └── xcap v0.10.2
+                          └── kakitashi-candidates-main v0.0.0 (*)
+    ├ thiserror-impl v2.0.21
+      └── thiserror v2.0.21
+          ├── fast_image_resize v6.2.0
+          │   └── kakitashi-candidates-main v0.0.0
+          ├── global-hotkey v0.11.0
+          │   └── kakitashi-candidates-main v0.0.0 (*)
+          ├── muda v0.22.3
+          │   ├── kakitashi-candidates-main v0.0.0 (*)
+          │   └── tray-icon v0.28.0
+          │       └── kakitashi-candidates-main v0.0.0 (*)
+          ├── rxing v0.9.4
+          │   └── kakitashi-candidates-main v0.0.0 (*)
+          ├── tray-icon v0.28.0 (*)
+          ├── windows-capture v2.0.1
+          │   └── kakitashi-candidates-main v0.0.0 (*)
+          └── xcap v0.10.2
+              └── kakitashi-candidates-main v0.0.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'wide'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:234:1
+    │  
+234 │ ╭ wide 0.7.33 registry+https://github.com/rust-lang/crates.io-index
+235 │ │ wide 1.8.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ wide v0.7.33
+      └── simba v0.8.1
+          └── nalgebra v0.32.6
+              └── imageproc v0.25.1
+                  └── rxing v0.9.4
+                      └── kakitashi-candidates-main v0.0.0
+    ├ wide v1.8.0
+      ├── quantette v0.6.0
+      │   └── kakitashi-candidates-main v0.0.0
+      └── simba v0.10.2
+          └── nalgebra v0.35.0
+              └── imageproc v0.27.0
+                  └── kakitashi-candidates-main v0.0.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:237:1
+    │  
+237 │ ╭ windows 0.62.2 registry+https://github.com/rust-lang/crates.io-index
+238 │ │ windows 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows v0.62.2
+      ├── windows-capture v2.0.1
+      │   └── kakitashi-candidates-main v0.0.0
+      └── xcap v0.10.2
+          └── kakitashi-candidates-main v0.0.0 (*)
+    ├ windows v0.101.0
+      └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-collections'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:240:1
+    │  
+240 │ ╭ windows-collections 0.3.2 registry+https://github.com/rust-lang/crates.io-index
+241 │ │ windows-collections 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-collections v0.3.2
+      └── windows v0.62.2
+          ├── windows-capture v2.0.1
+          │   └── kakitashi-candidates-main v0.0.0
+          └── xcap v0.10.2
+              └── kakitashi-candidates-main v0.0.0 (*)
+    ├ windows-collections v0.101.0
+      └── windows v0.101.0
+          └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-core'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:242:1
+    │  
+242 │ ╭ windows-core 0.62.2 registry+https://github.com/rust-lang/crates.io-index
+243 │ │ windows-core 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-core v0.62.2
+      ├── windows v0.62.2
+      │   ├── windows-capture v2.0.1
+      │   │   └── kakitashi-candidates-main v0.0.0
+      │   └── xcap v0.10.2
+      │       └── kakitashi-candidates-main v0.0.0 (*)
+      ├── windows-collections v0.3.2
+      │   └── windows v0.62.2 (*)
+      ├── windows-future v0.3.2
+      │   ├── windows v0.62.2 (*)
+      │   └── windows-capture v2.0.1 (*)
+      └── windows-numerics v0.3.1
+          └── windows v0.62.2 (*)
+    ├ windows-core v0.101.0
+      ├── windows v0.101.0
+      │   └── kakitashi-candidates-main v0.0.0
+      ├── windows-collections v0.101.0
+      │   └── windows v0.101.0 (*)
+      ├── windows-future v0.101.0
+      │   └── windows v0.101.0 (*)
+      ├── windows-numerics v0.101.0
+      │   └── windows v0.101.0 (*)
+      ├── windows-reference v0.101.0
+      │   └── windows v0.101.0 (*)
+      └── windows-time v0.101.0
+          ├── windows v0.101.0 (*)
+          └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-future'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:244:1
+    │  
+244 │ ╭ windows-future 0.3.2 registry+https://github.com/rust-lang/crates.io-index
+245 │ │ windows-future 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-future v0.3.2
+      ├── windows v0.62.2
+      │   ├── windows-capture v2.0.1
+      │   │   └── kakitashi-candidates-main v0.0.0
+      │   └── xcap v0.10.2
+      │       └── kakitashi-candidates-main v0.0.0 (*)
+      └── windows-capture v2.0.1 (*)
+    ├ windows-future v0.101.0
+      └── windows v0.101.0
+          └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-implement'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:246:1
+    │  
+246 │ ╭ windows-implement 0.60.2 registry+https://github.com/rust-lang/crates.io-index
+247 │ │ windows-implement 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-implement v0.60.2
+      └── windows-core v0.62.2
+          ├── windows v0.62.2
+          │   ├── windows-capture v2.0.1
+          │   │   └── kakitashi-candidates-main v0.0.0
+          │   └── xcap v0.10.2
+          │       └── kakitashi-candidates-main v0.0.0 (*)
+          ├── windows-collections v0.3.2
+          │   └── windows v0.62.2 (*)
+          ├── windows-future v0.3.2
+          │   ├── windows v0.62.2 (*)
+          │   └── windows-capture v2.0.1 (*)
+          └── windows-numerics v0.3.1
+              └── windows v0.62.2 (*)
+    ├ windows-implement v0.101.0
+      └── windows-core v0.101.0
+          ├── windows v0.101.0
+          │   └── kakitashi-candidates-main v0.0.0
+          ├── windows-collections v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-future v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-numerics v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-reference v0.101.0
+          │   └── windows v0.101.0 (*)
+          └── windows-time v0.101.0
+              ├── windows v0.101.0 (*)
+              └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-interface'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:248:1
+    │  
+248 │ ╭ windows-interface 0.59.3 registry+https://github.com/rust-lang/crates.io-index
+249 │ │ windows-interface 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-interface v0.59.3
+      └── windows-core v0.62.2
+          ├── windows v0.62.2
+          │   ├── windows-capture v2.0.1
+          │   │   └── kakitashi-candidates-main v0.0.0
+          │   └── xcap v0.10.2
+          │       └── kakitashi-candidates-main v0.0.0 (*)
+          ├── windows-collections v0.3.2
+          │   └── windows v0.62.2 (*)
+          ├── windows-future v0.3.2
+          │   ├── windows v0.62.2 (*)
+          │   └── windows-capture v2.0.1 (*)
+          └── windows-numerics v0.3.1
+              └── windows v0.62.2 (*)
+    ├ windows-interface v0.101.0
+      └── windows-core v0.101.0
+          ├── windows v0.101.0
+          │   └── kakitashi-candidates-main v0.0.0
+          ├── windows-collections v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-future v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-numerics v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-reference v0.101.0
+          │   └── windows v0.101.0 (*)
+          └── windows-time v0.101.0
+              ├── windows v0.101.0 (*)
+              └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-link'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:250:1
+    │  
+250 │ ╭ windows-link 0.2.1 registry+https://github.com/rust-lang/crates.io-index
+251 │ │ windows-link 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-link v0.2.1
+      ├── chrono v0.4.46
+      │   ├── chrono-tz v0.10.4
+      │   │   └── rxing v0.9.4
+      │   │       └── kakitashi-candidates-main v0.0.0
+      │   └── rxing v0.9.4 (*)
+      ├── parking_lot_core v0.9.12
+      │   └── parking_lot v0.12.5
+      │       └── windows-capture v2.0.1
+      │           └── kakitashi-candidates-main v0.0.0 (*)
+      ├── windows-core v0.62.2
+      │   ├── windows v0.62.2
+      │   │   ├── windows-capture v2.0.1 (*)
+      │   │   └── xcap v0.10.2
+      │   │       └── kakitashi-candidates-main v0.0.0 (*)
+      │   ├── windows-collections v0.3.2
+      │   │   └── windows v0.62.2 (*)
+      │   ├── windows-future v0.3.2
+      │   │   ├── windows v0.62.2 (*)
+      │   │   └── windows-capture v2.0.1 (*)
+      │   └── windows-numerics v0.3.1
+      │       └── windows v0.62.2 (*)
+      ├── windows-future v0.3.2 (*)
+      ├── windows-numerics v0.3.1 (*)
+      ├── windows-registry v0.6.1
+      │   └── kakitashi-candidates-main v0.0.0 (*)
+      ├── windows-result v0.4.1
+      │   ├── windows-core v0.62.2 (*)
+      │   └── windows-registry v0.6.1 (*)
+      ├── windows-strings v0.5.1
+      │   ├── windows-core v0.62.2 (*)
+      │   └── windows-registry v0.6.1 (*)
+      ├── windows-sys v0.61.2
+      │   ├── arboard v3.7.0
+      │   │   └── kakitashi-candidates-main v0.0.0 (*)
+      │   ├── kakitashi-candidates-main v0.0.0 (*)
+      │   ├── muda v0.22.3
+      │   │   ├── kakitashi-candidates-main v0.0.0 (*)
+      │   │   └── tray-icon v0.28.0
+      │   │       └── kakitashi-candidates-main v0.0.0 (*)
+      │   └── tray-icon v0.28.0 (*)
+      └── windows-threading v0.2.1
+          └── windows-future v0.3.2 (*)
+    ├ windows-link v0.101.0
+      ├── windows-core v0.101.0
+      │   ├── windows v0.101.0
+      │   │   └── kakitashi-candidates-main v0.0.0
+      │   ├── windows-collections v0.101.0
+      │   │   └── windows v0.101.0 (*)
+      │   ├── windows-future v0.101.0
+      │   │   └── windows v0.101.0 (*)
+      │   ├── windows-numerics v0.101.0
+      │   │   └── windows v0.101.0 (*)
+      │   ├── windows-reference v0.101.0
+      │   │   └── windows v0.101.0 (*)
+      │   └── windows-time v0.101.0
+      │       ├── windows v0.101.0 (*)
+      │       └── windows-reference v0.101.0 (*)
+      ├── windows-future v0.101.0 (*)
+      ├── windows-result v0.101.0
+      │   └── windows-core v0.101.0 (*)
+      ├── windows-strings v0.101.0
+      │   └── windows-core v0.101.0 (*)
+      └── windows-threading v0.101.0
+          └── windows-future v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-numerics'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:252:1
+    │  
+252 │ ╭ windows-numerics 0.3.1 registry+https://github.com/rust-lang/crates.io-index
+253 │ │ windows-numerics 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-numerics v0.3.1
+      └── windows v0.62.2
+          ├── windows-capture v2.0.1
+          │   └── kakitashi-candidates-main v0.0.0
+          └── xcap v0.10.2
+              └── kakitashi-candidates-main v0.0.0 (*)
+    ├ windows-numerics v0.101.0
+      └── windows v0.101.0
+          └── kakitashi-candidates-main v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-result'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:256:1
+    │  
+256 │ ╭ windows-result 0.4.1 registry+https://github.com/rust-lang/crates.io-index
+257 │ │ windows-result 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-result v0.4.1
+      ├── windows-core v0.62.2
+      │   ├── windows v0.62.2
+      │   │   ├── windows-capture v2.0.1
+      │   │   │   └── kakitashi-candidates-main v0.0.0
+      │   │   └── xcap v0.10.2
+      │   │       └── kakitashi-candidates-main v0.0.0 (*)
+      │   ├── windows-collections v0.3.2
+      │   │   └── windows v0.62.2 (*)
+      │   ├── windows-future v0.3.2
+      │   │   ├── windows v0.62.2 (*)
+      │   │   └── windows-capture v2.0.1 (*)
+      │   └── windows-numerics v0.3.1
+      │       └── windows v0.62.2 (*)
+      └── windows-registry v0.6.1
+          └── kakitashi-candidates-main v0.0.0 (*)
+    ├ windows-result v0.101.0
+      └── windows-core v0.101.0
+          ├── windows v0.101.0
+          │   └── kakitashi-candidates-main v0.0.0
+          ├── windows-collections v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-future v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-numerics v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-reference v0.101.0
+          │   └── windows v0.101.0 (*)
+          └── windows-time v0.101.0
+              ├── windows v0.101.0 (*)
+              └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-strings'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:258:1
+    │  
+258 │ ╭ windows-strings 0.5.1 registry+https://github.com/rust-lang/crates.io-index
+259 │ │ windows-strings 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-strings v0.5.1
+      ├── windows-core v0.62.2
+      │   ├── windows v0.62.2
+      │   │   ├── windows-capture v2.0.1
+      │   │   │   └── kakitashi-candidates-main v0.0.0
+      │   │   └── xcap v0.10.2
+      │   │       └── kakitashi-candidates-main v0.0.0 (*)
+      │   ├── windows-collections v0.3.2
+      │   │   └── windows v0.62.2 (*)
+      │   ├── windows-future v0.3.2
+      │   │   ├── windows v0.62.2 (*)
+      │   │   └── windows-capture v2.0.1 (*)
+      │   └── windows-numerics v0.3.1
+      │       └── windows v0.62.2 (*)
+      └── windows-registry v0.6.1
+          └── kakitashi-candidates-main v0.0.0 (*)
+    ├ windows-strings v0.101.0
+      └── windows-core v0.101.0
+          ├── windows v0.101.0
+          │   └── kakitashi-candidates-main v0.0.0
+          ├── windows-collections v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-future v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-numerics v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-reference v0.101.0
+          │   └── windows v0.101.0 (*)
+          └── windows-time v0.101.0
+              ├── windows v0.101.0 (*)
+              └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-sys'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:260:1
+    │  
+260 │ ╭ windows-sys 0.59.0 registry+https://github.com/rust-lang/crates.io-index
+261 │ │ windows-sys 0.61.2 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-sys v0.59.0
+      ├── global-hotkey v0.11.0
+      │   └── kakitashi-candidates-main v0.0.0
+      └── rfd v0.15.4
+          └── kakitashi-candidates-main v0.0.0 (*)
+    ├ windows-sys v0.61.2
+      ├── arboard v3.7.0
+      │   └── kakitashi-candidates-main v0.0.0
+      ├── kakitashi-candidates-main v0.0.0 (*)
+      ├── muda v0.22.3
+      │   ├── kakitashi-candidates-main v0.0.0 (*)
+      │   └── tray-icon v0.28.0
+      │       └── kakitashi-candidates-main v0.0.0 (*)
+      └── tray-icon v0.28.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-threading'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\main/Cargo.lock:263:1
+    │  
+263 │ ╭ windows-threading 0.2.1 registry+https://github.com/rust-lang/crates.io-index
+264 │ │ windows-threading 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-threading v0.2.1
+      └── windows-future v0.3.2
+          ├── windows v0.62.2
+          │   ├── windows-capture v2.0.1
+          │   │   └── kakitashi-candidates-main v0.0.0
+          │   └── xcap v0.10.2
+          │       └── kakitashi-candidates-main v0.0.0 (*)
+          └── windows-capture v2.0.1 (*)
+    ├ windows-threading v0.101.0
+      └── windows-future v0.101.0
+          └── windows v0.101.0
+              └── kakitashi-candidates-main v0.0.0
+
+ advisories ok: 0 errors, 0 warnings, 0 notes
+       bans ok: 0 errors, 30 warnings, 0 notes
+   licenses ok: 0 errors, 1 warnings, 282 notes
+    sources ok: 0 errors, 0 warnings, 0 notes

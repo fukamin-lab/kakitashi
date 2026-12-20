@@ -1,0 +1,573 @@
+warning[license-not-encountered]: license was not encountered
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\deny.toml:25:6
+   │
+25 │     "ISC",
+   │      ━━━ unmatched license allowance
+
+warning[license-not-encountered]: license was not encountered
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\deny.toml:29:6
+   │
+29 │     "Unicode-DFS-2016",
+   │      ━━━━━━━━━━━━━━━━ unmatched license allowance
+
+warning[duplicate]: found 2 duplicate entries for crate 'font-types'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:24:1
+   │  
+24 │ ╭ font-types 0.11.3 registry+https://github.com/rust-lang/crates.io-index
+25 │ │ font-types 0.12.7 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ font-types v0.11.3
+     └── read-fonts v0.37.0
+         ├── harfrust v0.5.2
+         │   └── cosmic-text v0.19.0
+         │       └── kakitashi-candidates-spikes v0.0.0
+         └── skrifa v0.40.0
+             └── cosmic-text v0.19.0 (*)
+   ├ font-types v0.12.7
+     └── read-fonts v0.47.0
+         └── skrifa v0.50.0
+             └── swash v0.2.11
+                 └── cosmic-text v0.19.0
+                     └── kakitashi-candidates-spikes v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'miniz_oxide'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:37:1
+   │  
+37 │ ╭ miniz_oxide 0.8.9 registry+https://github.com/rust-lang/crates.io-index
+38 │ │ miniz_oxide 0.9.1 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ miniz_oxide v0.8.9
+     └── png v0.18.1
+         ├── image v0.25.10
+         │   ├── arboard v3.7.0
+         │   │   └── kakitashi-candidates-spikes v0.0.0
+         │   ├── xcap v0.10.2
+         │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+         │   └── xcap v0.9.11
+         │       └── kakitashi-candidates-spikes v0.0.0 (*)
+         ├── kakitashi-candidates-spikes v0.0.0 (*)
+         └── tiny-skia v0.12.0
+             └── kakitashi-candidates-spikes v0.0.0 (*)
+   ├ miniz_oxide v0.9.1
+     └── flate2 v1.1.11
+         └── png v0.18.1
+             ├── image v0.25.10
+             │   ├── arboard v3.7.0
+             │   │   └── kakitashi-candidates-spikes v0.0.0
+             │   ├── xcap v0.10.2
+             │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+             │   └── xcap v0.9.11
+             │       └── kakitashi-candidates-spikes v0.0.0 (*)
+             ├── kakitashi-candidates-spikes v0.0.0 (*)
+             └── tiny-skia v0.12.0
+                 └── kakitashi-candidates-spikes v0.0.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'read-fonts'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:51:1
+   │  
+51 │ ╭ read-fonts 0.37.0 registry+https://github.com/rust-lang/crates.io-index
+52 │ │ read-fonts 0.47.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ read-fonts v0.37.0
+     ├── harfrust v0.5.2
+     │   └── cosmic-text v0.19.0
+     │       └── kakitashi-candidates-spikes v0.0.0
+     └── skrifa v0.40.0
+         └── cosmic-text v0.19.0 (*)
+   ├ read-fonts v0.47.0
+     └── skrifa v0.50.0
+         └── swash v0.2.11
+             └── cosmic-text v0.19.0
+                 └── kakitashi-candidates-spikes v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'skrifa'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:57:1
+   │  
+57 │ ╭ skrifa 0.40.0 registry+https://github.com/rust-lang/crates.io-index
+58 │ │ skrifa 0.50.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ skrifa v0.40.0
+     └── cosmic-text v0.19.0
+         └── kakitashi-candidates-spikes v0.0.0
+   ├ skrifa v0.50.0
+     └── swash v0.2.11
+         └── cosmic-text v0.19.0
+             └── kakitashi-candidates-spikes v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'syn'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:65:1
+   │  
+65 │ ╭ syn 2.0.119 registry+https://github.com/rust-lang/crates.io-index
+66 │ │ syn 3.0.10 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ syn v2.0.119
+     ├── windows-implement v0.101.0
+     │   └── windows-core v0.101.0
+     │       ├── windows v0.101.0
+     │       │   └── kakitashi-candidates-spikes v0.0.0
+     │       ├── windows-collections v0.101.0
+     │       │   └── windows v0.101.0 (*)
+     │       ├── windows-future v0.101.0
+     │       │   └── windows v0.101.0 (*)
+     │       ├── windows-numerics v0.101.0
+     │       │   └── windows v0.101.0 (*)
+     │       ├── windows-reference v0.101.0
+     │       │   └── windows v0.101.0 (*)
+     │       └── windows-time v0.101.0
+     │           ├── windows v0.101.0 (*)
+     │           └── windows-reference v0.101.0 (*)
+     ├── windows-implement v0.60.2
+     │   └── windows-core v0.62.2
+     │       ├── windows v0.62.2
+     │       │   ├── windows-capture v2.0.1
+     │       │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │       │   ├── xcap v0.10.2
+     │       │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │       │   └── xcap v0.9.11
+     │       │       └── kakitashi-candidates-spikes v0.0.0 (*)
+     │       ├── windows-collections v0.3.2
+     │       │   └── windows v0.62.2 (*)
+     │       ├── windows-future v0.3.2
+     │       │   ├── windows v0.62.2 (*)
+     │       │   └── windows-capture v2.0.1 (*)
+     │       └── windows-numerics v0.3.1
+     │           └── windows v0.62.2 (*)
+     ├── windows-interface v0.101.0
+     │   └── windows-core v0.101.0 (*)
+     └── windows-interface v0.59.3
+         └── windows-core v0.62.2 (*)
+   ├ syn v3.0.10
+     ├── bytemuck_derive v1.12.1
+     │   └── bytemuck v1.25.2
+     │       ├── font-types v0.11.3
+     │       │   └── read-fonts v0.37.0
+     │       │       ├── harfrust v0.5.2
+     │       │       │   └── cosmic-text v0.19.0
+     │       │       │       └── kakitashi-candidates-spikes v0.0.0
+     │       │       └── skrifa v0.40.0
+     │       │           └── cosmic-text v0.19.0 (*)
+     │       ├── font-types v0.12.7
+     │       │   └── read-fonts v0.47.0
+     │       │       └── skrifa v0.50.0
+     │       │           └── swash v0.2.11
+     │       │               └── cosmic-text v0.19.0 (*)
+     │       ├── harfrust v0.5.2 (*)
+     │       ├── image v0.25.10
+     │       │   ├── arboard v3.7.0
+     │       │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │       │   ├── xcap v0.10.2
+     │       │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │       │   └── xcap v0.9.11
+     │       │       └── kakitashi-candidates-spikes v0.0.0 (*)
+     │       ├── read-fonts v0.37.0 (*)
+     │       ├── read-fonts v0.47.0 (*)
+     │       ├── skrifa v0.40.0 (*)
+     │       ├── skrifa v0.50.0 (*)
+     │       ├── tiny-skia v0.12.0
+     │       │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │       └── tiny-skia-path v0.12.0
+     │           └── tiny-skia v0.12.0 (*)
+     ├── synstructure v0.14.0
+     │   ├── yoke-derive v0.8.4
+     │   │   └── yoke v0.8.4
+     │   │       ├── read-fonts v0.47.0 (*)
+     │   │       └── skrifa v0.50.0 (*)
+     │   └── zerofrom-derive v0.1.8
+     │       └── zerofrom v0.1.8
+     │           └── yoke v0.8.4 (*)
+     ├── thiserror-impl v2.0.21
+     │   └── thiserror v2.0.21
+     │       ├── global-hotkey v0.11.0
+     │       │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │       ├── windows-capture v2.0.1
+     │       │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │       ├── xcap v0.10.2 (*)
+     │       └── xcap v0.9.11 (*)
+     ├── yoke-derive v0.8.4 (*)
+     └── zerofrom-derive v0.1.8 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:82:1
+   │  
+82 │ ╭ windows 0.62.2 registry+https://github.com/rust-lang/crates.io-index
+83 │ │ windows 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰─────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ windows v0.62.2
+     ├── windows-capture v2.0.1
+     │   └── kakitashi-candidates-spikes v0.0.0
+     ├── xcap v0.10.2
+     │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     └── xcap v0.9.11
+         └── kakitashi-candidates-spikes v0.0.0 (*)
+   ├ windows v0.101.0
+     └── kakitashi-candidates-spikes v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-collections'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:85:1
+   │  
+85 │ ╭ windows-collections 0.3.2 registry+https://github.com/rust-lang/crates.io-index
+86 │ │ windows-collections 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰─────────────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ windows-collections v0.3.2
+     └── windows v0.62.2
+         ├── windows-capture v2.0.1
+         │   └── kakitashi-candidates-spikes v0.0.0
+         ├── xcap v0.10.2
+         │   └── kakitashi-candidates-spikes v0.0.0 (*)
+         └── xcap v0.9.11
+             └── kakitashi-candidates-spikes v0.0.0 (*)
+   ├ windows-collections v0.101.0
+     └── windows v0.101.0
+         └── kakitashi-candidates-spikes v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-core'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:87:1
+   │  
+87 │ ╭ windows-core 0.62.2 registry+https://github.com/rust-lang/crates.io-index
+88 │ │ windows-core 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰──────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ windows-core v0.62.2
+     ├── windows v0.62.2
+     │   ├── windows-capture v2.0.1
+     │   │   └── kakitashi-candidates-spikes v0.0.0
+     │   ├── xcap v0.10.2
+     │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │   └── xcap v0.9.11
+     │       └── kakitashi-candidates-spikes v0.0.0 (*)
+     ├── windows-collections v0.3.2
+     │   └── windows v0.62.2 (*)
+     ├── windows-future v0.3.2
+     │   ├── windows v0.62.2 (*)
+     │   └── windows-capture v2.0.1 (*)
+     └── windows-numerics v0.3.1
+         └── windows v0.62.2 (*)
+   ├ windows-core v0.101.0
+     ├── windows v0.101.0
+     │   └── kakitashi-candidates-spikes v0.0.0
+     ├── windows-collections v0.101.0
+     │   └── windows v0.101.0 (*)
+     ├── windows-future v0.101.0
+     │   └── windows v0.101.0 (*)
+     ├── windows-numerics v0.101.0
+     │   └── windows v0.101.0 (*)
+     ├── windows-reference v0.101.0
+     │   └── windows v0.101.0 (*)
+     └── windows-time v0.101.0
+         ├── windows v0.101.0 (*)
+         └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-future'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:89:1
+   │  
+89 │ ╭ windows-future 0.3.2 registry+https://github.com/rust-lang/crates.io-index
+90 │ │ windows-future 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰────────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ windows-future v0.3.2
+     ├── windows v0.62.2
+     │   ├── windows-capture v2.0.1
+     │   │   └── kakitashi-candidates-spikes v0.0.0
+     │   ├── xcap v0.10.2
+     │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │   └── xcap v0.9.11
+     │       └── kakitashi-candidates-spikes v0.0.0 (*)
+     └── windows-capture v2.0.1 (*)
+   ├ windows-future v0.101.0
+     └── windows v0.101.0
+         └── kakitashi-candidates-spikes v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-implement'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:91:1
+   │  
+91 │ ╭ windows-implement 0.60.2 registry+https://github.com/rust-lang/crates.io-index
+92 │ │ windows-implement 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ windows-implement v0.60.2
+     └── windows-core v0.62.2
+         ├── windows v0.62.2
+         │   ├── windows-capture v2.0.1
+         │   │   └── kakitashi-candidates-spikes v0.0.0
+         │   ├── xcap v0.10.2
+         │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+         │   └── xcap v0.9.11
+         │       └── kakitashi-candidates-spikes v0.0.0 (*)
+         ├── windows-collections v0.3.2
+         │   └── windows v0.62.2 (*)
+         ├── windows-future v0.3.2
+         │   ├── windows v0.62.2 (*)
+         │   └── windows-capture v2.0.1 (*)
+         └── windows-numerics v0.3.1
+             └── windows v0.62.2 (*)
+   ├ windows-implement v0.101.0
+     └── windows-core v0.101.0
+         ├── windows v0.101.0
+         │   └── kakitashi-candidates-spikes v0.0.0
+         ├── windows-collections v0.101.0
+         │   └── windows v0.101.0 (*)
+         ├── windows-future v0.101.0
+         │   └── windows v0.101.0 (*)
+         ├── windows-numerics v0.101.0
+         │   └── windows v0.101.0 (*)
+         ├── windows-reference v0.101.0
+         │   └── windows v0.101.0 (*)
+         └── windows-time v0.101.0
+             ├── windows v0.101.0 (*)
+             └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-interface'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:93:1
+   │  
+93 │ ╭ windows-interface 0.59.3 registry+https://github.com/rust-lang/crates.io-index
+94 │ │ windows-interface 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ windows-interface v0.59.3
+     └── windows-core v0.62.2
+         ├── windows v0.62.2
+         │   ├── windows-capture v2.0.1
+         │   │   └── kakitashi-candidates-spikes v0.0.0
+         │   ├── xcap v0.10.2
+         │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+         │   └── xcap v0.9.11
+         │       └── kakitashi-candidates-spikes v0.0.0 (*)
+         ├── windows-collections v0.3.2
+         │   └── windows v0.62.2 (*)
+         ├── windows-future v0.3.2
+         │   ├── windows v0.62.2 (*)
+         │   └── windows-capture v2.0.1 (*)
+         └── windows-numerics v0.3.1
+             └── windows v0.62.2 (*)
+   ├ windows-interface v0.101.0
+     └── windows-core v0.101.0
+         ├── windows v0.101.0
+         │   └── kakitashi-candidates-spikes v0.0.0
+         ├── windows-collections v0.101.0
+         │   └── windows v0.101.0 (*)
+         ├── windows-future v0.101.0
+         │   └── windows v0.101.0 (*)
+         ├── windows-numerics v0.101.0
+         │   └── windows v0.101.0 (*)
+         ├── windows-reference v0.101.0
+         │   └── windows v0.101.0 (*)
+         └── windows-time v0.101.0
+             ├── windows v0.101.0 (*)
+             └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-link'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:95:1
+   │  
+95 │ ╭ windows-link 0.2.1 registry+https://github.com/rust-lang/crates.io-index
+96 │ │ windows-link 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰──────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ windows-link v0.2.1
+     ├── parking_lot_core v0.9.12
+     │   └── parking_lot v0.12.5
+     │       └── windows-capture v2.0.1
+     │           └── kakitashi-candidates-spikes v0.0.0
+     ├── windows-core v0.62.2
+     │   ├── windows v0.62.2
+     │   │   ├── windows-capture v2.0.1 (*)
+     │   │   ├── xcap v0.10.2
+     │   │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+     │   │   └── xcap v0.9.11
+     │   │       └── kakitashi-candidates-spikes v0.0.0 (*)
+     │   ├── windows-collections v0.3.2
+     │   │   └── windows v0.62.2 (*)
+     │   ├── windows-future v0.3.2
+     │   │   ├── windows v0.62.2 (*)
+     │   │   └── windows-capture v2.0.1 (*)
+     │   └── windows-numerics v0.3.1
+     │       └── windows v0.62.2 (*)
+     ├── windows-future v0.3.2 (*)
+     ├── windows-numerics v0.3.1 (*)
+     ├── windows-result v0.4.1
+     │   └── windows-core v0.62.2 (*)
+     ├── windows-strings v0.5.1
+     │   └── windows-core v0.62.2 (*)
+     ├── windows-sys v0.61.2
+     │   └── arboard v3.7.0
+     │       └── kakitashi-candidates-spikes v0.0.0 (*)
+     └── windows-threading v0.2.1
+         └── windows-future v0.3.2 (*)
+   ├ windows-link v0.101.0
+     ├── windows-core v0.101.0
+     │   ├── windows v0.101.0
+     │   │   └── kakitashi-candidates-spikes v0.0.0
+     │   ├── windows-collections v0.101.0
+     │   │   └── windows v0.101.0 (*)
+     │   ├── windows-future v0.101.0
+     │   │   └── windows v0.101.0 (*)
+     │   ├── windows-numerics v0.101.0
+     │   │   └── windows v0.101.0 (*)
+     │   ├── windows-reference v0.101.0
+     │   │   └── windows v0.101.0 (*)
+     │   └── windows-time v0.101.0
+     │       ├── windows v0.101.0 (*)
+     │       └── windows-reference v0.101.0 (*)
+     ├── windows-future v0.101.0 (*)
+     ├── windows-result v0.101.0
+     │   └── windows-core v0.101.0 (*)
+     ├── windows-strings v0.101.0
+     │   └── windows-core v0.101.0 (*)
+     └── windows-threading v0.101.0
+         └── windows-future v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-numerics'
+   ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:97:1
+   │  
+97 │ ╭ windows-numerics 0.3.1 registry+https://github.com/rust-lang/crates.io-index
+98 │ │ windows-numerics 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰──────────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ windows-numerics v0.3.1
+     └── windows v0.62.2
+         ├── windows-capture v2.0.1
+         │   └── kakitashi-candidates-spikes v0.0.0
+         ├── xcap v0.10.2
+         │   └── kakitashi-candidates-spikes v0.0.0 (*)
+         └── xcap v0.9.11
+             └── kakitashi-candidates-spikes v0.0.0 (*)
+   ├ windows-numerics v0.101.0
+     └── windows v0.101.0
+         └── kakitashi-candidates-spikes v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-result'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:100:1
+    │  
+100 │ ╭ windows-result 0.4.1 registry+https://github.com/rust-lang/crates.io-index
+101 │ │ windows-result 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-result v0.4.1
+      └── windows-core v0.62.2
+          ├── windows v0.62.2
+          │   ├── windows-capture v2.0.1
+          │   │   └── kakitashi-candidates-spikes v0.0.0
+          │   ├── xcap v0.10.2
+          │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+          │   └── xcap v0.9.11
+          │       └── kakitashi-candidates-spikes v0.0.0 (*)
+          ├── windows-collections v0.3.2
+          │   └── windows v0.62.2 (*)
+          ├── windows-future v0.3.2
+          │   ├── windows v0.62.2 (*)
+          │   └── windows-capture v2.0.1 (*)
+          └── windows-numerics v0.3.1
+              └── windows v0.62.2 (*)
+    ├ windows-result v0.101.0
+      └── windows-core v0.101.0
+          ├── windows v0.101.0
+          │   └── kakitashi-candidates-spikes v0.0.0
+          ├── windows-collections v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-future v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-numerics v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-reference v0.101.0
+          │   └── windows v0.101.0 (*)
+          └── windows-time v0.101.0
+              ├── windows v0.101.0 (*)
+              └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-strings'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:102:1
+    │  
+102 │ ╭ windows-strings 0.5.1 registry+https://github.com/rust-lang/crates.io-index
+103 │ │ windows-strings 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-strings v0.5.1
+      └── windows-core v0.62.2
+          ├── windows v0.62.2
+          │   ├── windows-capture v2.0.1
+          │   │   └── kakitashi-candidates-spikes v0.0.0
+          │   ├── xcap v0.10.2
+          │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+          │   └── xcap v0.9.11
+          │       └── kakitashi-candidates-spikes v0.0.0 (*)
+          ├── windows-collections v0.3.2
+          │   └── windows v0.62.2 (*)
+          ├── windows-future v0.3.2
+          │   ├── windows v0.62.2 (*)
+          │   └── windows-capture v2.0.1 (*)
+          └── windows-numerics v0.3.1
+              └── windows v0.62.2 (*)
+    ├ windows-strings v0.101.0
+      └── windows-core v0.101.0
+          ├── windows v0.101.0
+          │   └── kakitashi-candidates-spikes v0.0.0
+          ├── windows-collections v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-future v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-numerics v0.101.0
+          │   └── windows v0.101.0 (*)
+          ├── windows-reference v0.101.0
+          │   └── windows v0.101.0 (*)
+          └── windows-time v0.101.0
+              ├── windows v0.101.0 (*)
+              └── windows-reference v0.101.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-sys'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:104:1
+    │  
+104 │ ╭ windows-sys 0.59.0 registry+https://github.com/rust-lang/crates.io-index
+105 │ │ windows-sys 0.61.2 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-sys v0.59.0
+      └── global-hotkey v0.11.0
+          └── kakitashi-candidates-spikes v0.0.0
+    ├ windows-sys v0.61.2
+      └── arboard v3.7.0
+          └── kakitashi-candidates-spikes v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-threading'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:107:1
+    │  
+107 │ ╭ windows-threading 0.2.1 registry+https://github.com/rust-lang/crates.io-index
+108 │ │ windows-threading 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-threading v0.2.1
+      └── windows-future v0.3.2
+          ├── windows v0.62.2
+          │   ├── windows-capture v2.0.1
+          │   │   └── kakitashi-candidates-spikes v0.0.0
+          │   ├── xcap v0.10.2
+          │   │   └── kakitashi-candidates-spikes v0.0.0 (*)
+          │   └── xcap v0.9.11
+          │       └── kakitashi-candidates-spikes v0.0.0 (*)
+          └── windows-capture v2.0.1 (*)
+    ├ windows-threading v0.101.0
+      └── windows-future v0.101.0
+          └── windows v0.101.0
+              └── kakitashi-candidates-spikes v0.0.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'xcap'
+    ┌─ C:\dev\muse-work\shot-tool\kakitashi\provenance\candidates\spikes/Cargo.lock:111:1
+    │  
+111 │ ╭ xcap 0.9.11 registry+https://github.com/rust-lang/crates.io-index
+112 │ │ xcap 0.10.2 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ xcap v0.9.11
+      └── kakitashi-candidates-spikes v0.0.0
+    ├ xcap v0.10.2
+      └── kakitashi-candidates-spikes v0.0.0
+
+ advisories ok: 0 errors, 0 warnings, 0 notes
+       bans ok: 0 errors, 18 warnings, 0 notes
+   licenses ok: 0 errors, 2 warnings, 118 notes
+    sources ok: 0 errors, 0 warnings, 0 notes

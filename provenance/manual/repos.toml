@@ -1,0 +1,146 @@
+# 手で書く台帳項目：候補リポジトリ（PLAN-v2 3.2.2-5、3.2.5）と、使わない資産の記録。
+# build_ledger.py が ledger.toml の末尾へ連結する。コードのファイルは開いていない（取得したのは LICENSE・README・Cargo.toml・Cargo.lock・アセットの LICENSE だけ）。
+# 取得方法：git ls-remote <url> HEAD で 40 桁 SHA を固定 → GitHub API の tree（ファイル名だけ）→ raw.githubusercontent.com/<repo>/<sha>/<path> を個別取得。
+# 写しの同一性：取得した各ファイルの git blob SHA（git hash-object）が、その SHA の tree の blob SHA と一致することを確かめた。
+
+[[entry]]
+kind = "repo"
+name = "QuickShot"
+version = "v1.3.2（既定ブランチ master の HEAD と同じ commit）"
+source = "https://github.com/simmzl/QuickShot"
+revision = "c4da0a5ec9f8287244600f827f8a64a0929ff831"
+license_spdx = "MIT OR Apache-2.0（Cargo.toml の license と README の記載だけ。LICENSE 実物なし）"
+license_files = [
+  { path = "無し（ルートに LICENSE／LICENSE-MIT／LICENSE-APACHE は無い。tree で確認）", sha256 = "-" },
+  { path = "provenance/evidence/quickshot/c4da0a5ec9f8287244600f827f8a64a0929ff831/assets/fonts/LICENSE", sha256 = "54cdec7f8ec342dfbfb93c4c1d4db6688c122f71cea2a6f632bff7f569eac2da" },
+]
+evidence_files = [
+  { path = "provenance/evidence/quickshot/c4da0a5ec9f8287244600f827f8a64a0929ff831/Cargo.toml", sha256 = "e1008695e6e2904d6f55b17d4af43c34dc47b087eac1360b2f03ebc1a335d579", git_blob = "03dab679ed2d8bcd7ca241b053b62d5198a4ab42" },
+  { path = "provenance/evidence/quickshot/c4da0a5ec9f8287244600f827f8a64a0929ff831/Cargo.lock", sha256 = "07779d2da7d272ad53b5fec537743e087a67999bd3e76c15058cf6b103df03f7", git_blob = "fec6d2856b47662b5cc4c23dffc3b510ac7c9589" },
+  { path = "provenance/evidence/quickshot/c4da0a5ec9f8287244600f827f8a64a0929ff831/README.md", sha256 = "820f7cd7f4e39a99a0ab42478b45802affc0cee9bf5b76050326f59ddf35357d", git_blob = "725c75ae1f7c552767832117e73aa47d5d3cdd5a" },
+  { path = "provenance/evidence/quickshot/c4da0a5ec9f8287244600f827f8a64a0929ff831/README.zh-CN.md", sha256 = "c3bb2257c57e60061cff89de3550e8548bb5e55259666bcdafb79cf5b1aa8877", git_blob = "b39955bc6c8e6df9cd635ae858c286134a0e5b06" },
+  { path = "provenance/evidence/quickshot/c4da0a5ec9f8287244600f827f8a64a0929ff831/assets/fonts/LICENSE", sha256 = "54cdec7f8ec342dfbfb93c4c1d4db6688c122f71cea2a6f632bff7f569eac2da", git_blob = "b2d8a301b92618129de3e32d224ae433b59e9bcd" },
+]
+evidence = "provenance/evidence/quickshot/c4da0a5ec9f8287244600f827f8a64a0929ff831/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役。QuickShot のソースコードは読んでいない）"
+checked_at = "2026-12-21T00:35:31+09:00（ls-remote）／2026-12-21T00:36:36+09:00（取得）"
+method = "git ls-remote https://github.com/simmzl/QuickShot.git（HEAD=refs/heads/master=refs/tags/v1.3.2=c4da0a5…）; gh api repos/simmzl/QuickShot/git/trees/<sha>?recursive=1（ファイル名のみ）; gh api repos/simmzl/QuickShot（license=null）; curl raw.githubusercontent.com/simmzl/QuickShot/<sha>/<path>"
+verdict = "reference-only"
+notice = "none"
+notice_file = "no"
+targets = "no"
+notes = "ADR-001=A（純スクラッチ）でコードは配布物に入らないので第三者表示に載せない（PLAN-v2 3.2.5）。監査役が読む版を特定するための保全。G1a はこの SHA を使う。v1.3.2 は軽量タグで HEAD と同一 commit なので、3.2.5 の『HEAD と v1.3.2 の2つ』は1つの SHA に一致した。README は英語版 README.md・中国語版 README.zh-CN.md（© Simmzl、MIT OR Apache-2.0 を任意選択）。assets/fonts/LICENSE は JetBrains Mono の OFL-1.1 だけを書き、同じフォルダの lucide.ttf の表示は無い（L4）。GitHub API の license 判定は null。"
+
+[[entry]]
+kind = "repo"
+name = "Snapt"
+version = "HEAD（main）"
+source = "https://github.com/vkardin/snapt"
+revision = "4db42325dd2a4470f99c523e934c99bf55ca74b1"
+license_spdx = "MIT（Cargo.toml・LICENSE・README で一致）"
+license_files = [ { path = "provenance/evidence/snapt/4db42325dd2a4470f99c523e934c99bf55ca74b1/LICENSE", sha256 = "3f3314be021ff5b67237b928b4e444c58345e5463a698301a13a6aa044eac75c" } ]
+evidence = "provenance/evidence/snapt/4db42325dd2a4470f99c523e934c99bf55ca74b1/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役）"
+checked_at = "2026-12-21T00:50:40+09:00"
+method = "git ls-remote HEAD; gh api tree（名前のみ）; raw 取得（Cargo.toml, LICENSE, README.md のみ）"
+verdict = "reference-only"
+notice = "none"
+notice_file = "no"
+targets = "no"
+notes = "区分 II。clone していない。コードを開いていない。L12：ラベルは MIT。中身に GPL 由来のコードが混ざっていないかは未確認のまま（コードを開かない方針なので判定しない。記録だけ）。README は同梱フォントを OFL と書いている。"
+
+[[entry]]
+kind = "repo"
+name = "screenit"
+version = "HEAD（main）"
+source = "https://github.com/Busbar2297/screenit"
+revision = "18dc5cab0c2097ffb91034ff5f4b28d1b83f854a"
+license_spdx = "MIT OR Apache-2.0（Cargo.toml・README・LICENSE-MIT／LICENSE-APACHE）"
+license_files = [
+  { path = "provenance/evidence/screenit/18dc5cab0c2097ffb91034ff5f4b28d1b83f854a/LICENSE-APACHE", sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" },
+  { path = "provenance/evidence/screenit/18dc5cab0c2097ffb91034ff5f4b28d1b83f854a/LICENSE-MIT", sha256 = "cccba5062aed8649d98576a92255887beffe37019bf529d1ff4c0621969740ee" },
+]
+evidence = "provenance/evidence/screenit/18dc5cab0c2097ffb91034ff5f4b28d1b83f854a/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役）"
+checked_at = "2026-12-21T00:50:40+09:00"
+method = "git ls-remote HEAD; gh api tree（名前のみ）; raw 取得（Cargo.toml, LICENSE-APACHE, LICENSE-MIT, README.md のみ）"
+verdict = "reference-only"
+notice = "none"
+notice_file = "no"
+targets = "no"
+notes = "区分 II。L12：資料の『Apache-2.0』に対し、実物は MIT OR Apache-2.0 の二重ライセンス（GitHub API の判定は Apache-2.0）。GPL 由来コードの混入は未確認のまま（記録だけ）。"
+
+[[entry]]
+kind = "repo"
+name = "Snipping Tool Ultralite"
+version = "HEAD（main）"
+source = "https://github.com/finalpantasy/Snipping-Tool-Ultralite"
+revision = "bac83746a18a5056cbc5fade3e0b00cdd56cb72d"
+license_spdx = "MIT"
+license_files = [
+  { path = "provenance/evidence/snipping-tool-ultralite/bac83746a18a5056cbc5fade3e0b00cdd56cb72d/LICENSE", sha256 = "b870e16c462fc13fcdd84b9232a17ae87cfaef34883c56434c735a9ee04b9a01" },
+  { path = "provenance/evidence/snipping-tool-ultralite/bac83746a18a5056cbc5fade3e0b00cdd56cb72d/THIRD_PARTY_NOTICES.md", sha256 = "2a0066948a7861a548581d47869b2548029e2a247f479bac4652a38dd91eb3ca" },
+]
+evidence = "provenance/evidence/snipping-tool-ultralite/bac83746a18a5056cbc5fade3e0b00cdd56cb72d/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役）"
+checked_at = "2026-12-21T00:51:14+09:00"
+method = "git ls-remote HEAD; gh api tree（名前のみ）; raw 取得（Cargo.toml, LICENSE, README.md, THIRD_PARTY_NOTICES.md のみ）; HydroShot は git ls-remote / gh api とも 404"
+verdict = "reference-only"
+notice = "none"
+notice_file = "no"
+targets = "no"
+notes = "区分 II。L7：LICENSE は MIT で著作権行が2つ（Snipping Tool UL contributors、Real-Fruit-Snacks）。THIRD_PARTY_NOTICES.md は『HydroShot v1.1.3（commit f84df6b684bd3b796bc811bfd4932091f1bcc129）、copyright 2026 Real-Fruit-Snacks、MIT』由来と記載。上流 github.com/Real-Fruit-Snacks/HydroShot は 2026-12-21 時点で 404（削除または改名）で、MIT でない版があったかは確かめられない。ほかに Open Sans（OFL-1.1）同梱、Lucide（ISC）と Feather 由来（MIT）のアイコン、fdeflate／png の手法を再現した PNG 符号化を含むと自己申告。"
+
+[[entry]]
+kind = "repo"
+name = "nano-snipper"
+version = "HEAD（master）"
+source = "https://github.com/bitcoin-verse/nano-snipper"
+revision = "ff9fde5e01f6523e450d4410ccf661c690285c92"
+license_spdx = "MIT（Cargo.toml の license と README の『## License』節の記載だけ。LICENSE 実物なし）"
+license_files = [ { path = "無し（ルートに LICENSE 類は無い。tree で確認。GitHub API の license=null）", sha256 = "-" } ]
+evidence = "provenance/evidence/nano-snipper/ff9fde5e01f6523e450d4410ccf661c690285c92/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役）"
+checked_at = "2026-12-21T00:50:40+09:00"
+method = "git ls-remote HEAD; gh api tree（名前のみ）; raw 取得（Cargo.toml, README.md のみ）"
+verdict = "reference-only"
+notice = "none"
+notice_file = "no"
+targets = "no"
+notes = "区分 II。L5：PATHS-AB の『MIT』は Cargo.toml と README の記載とは一致するが、LICENSE ファイルの実物は無い（DESIGN の『LICENSE の有無は未確認』は『無し』で確定）。"
+
+[[entry]]
+kind = "repo"
+name = "snipdeck"
+version = "HEAD（main）"
+source = "https://github.com/ReviseTouch/snipdeck"
+revision = "a098b938b999a7afe9416626668769475b9af950"
+license_spdx = "MIT"
+license_files = [ { path = "provenance/evidence/snipdeck/a098b938b999a7afe9416626668769475b9af950/LICENSE", sha256 = "091f4dfa8706b3f8e58471e8514ddea49e971dc6beecf6713e3bddfbecb7eaf2" } ]
+evidence = "provenance/evidence/snipdeck/a098b938b999a7afe9416626668769475b9af950/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役）"
+checked_at = "2026-12-21T00:50:40+09:00"
+method = "git ls-remote HEAD; gh api tree（名前のみ）; raw 取得（Cargo.toml, LICENSE, README.md のみ。THIRD-PARTY-NOTICES.md 813 KB は取得していない）"
+verdict = "reference-only"
+notice = "none"
+notice_file = "no"
+targets = "no"
+notes = "区分 II。L6：実物の LICENSE は MIT（Copyright (c) 2026 Hasan Salihoğlu）。DESIGN の『MIT 確認済み（PATHS-AB による）』は、PATHS-AB に記載が無いまま書かれていたが、結論（MIT）は実物と一致した。"
+
+[[entry]]
+kind = "asset"
+name = "Lucide（QuickShot 同梱の lucide.ttf の出所）"
+version = "HEAD（main）"
+source = "https://github.com/lucide-icons/lucide"
+revision = "800d7ece06c5849706e449a2de95437cdc769bf8"
+license_spdx = "ISC AND MIT（Feather 由来のアイコンは MIT）"
+license_files = [ { path = "provenance/evidence/lucide/800d7ece06c5849706e449a2de95437cdc769bf8/LICENSE", sha256 = "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57" } ]
+evidence = "provenance/evidence/lucide/800d7ece06c5849706e449a2de95437cdc769bf8/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役）"
+checked_at = "2026-12-21T00:51:14+09:00"
+method = "git ls-remote HEAD; gh api tree（名前のみ）; raw 取得（LICENSE のみ）; gh api repos（license=NOASSERTION）"
+verdict = "reference-only"
+notice = "none"
+notice_file = "no"
+targets = "no"
+notes = "L4：LICENSE は『ISC License, Copyright (c) 2026 Lucide Icons and Contributors』に続けて『The following Lucide icons are derived from the Feather project … The MIT License (MIT) (for the icons listed above), Copyright (c) 2013-present Cole Bemis』。REVIEW の『Feather 由来の MIT 表示も要る』は実物と一致。QuickShot が同梱する lucide.ttf がどの版から作られたかは未確認（QuickShot の assets は使わないので追わない。PLAN-v2 5.5）。"

@@ -1,0 +1,13 @@
+SQLite 3.55.0（libsqlite3-sys 0.41.0 の bundled 機能で静的リンクされる C ライブラリ。Cargo.lock に載らない Rust 以外のコード。PLAN-v2 5.4）
+出典：libsqlite3-sys 0.41.0 の配布物（checksum 7afda52a0fe64b054cb7027592478e1121f85e3a81cb767e9920eeb4578572aa）の sqlite3/sqlite3.c 冒頭。SQLite はパブリックドメイン（著作権放棄）。
+
+/******************************************************************************
+** This file is an amalgamation of many separate C source files from SQLite
+** version 3.55.0.  By combining all the individual C code files into this
+** The author disclaims copyright to this source code.  In place of
+** a legal notice, here is a blessing:
+**
+**    May you do good and not evil.
+**    May you find forgiveness for yourself and forgive others.
+**    May you share freely, never taking more than you give.
+**

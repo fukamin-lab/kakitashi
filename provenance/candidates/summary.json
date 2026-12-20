@@ -1,0 +1,869 @@
+{
+  "generated_at": "2026-12-21T08:46:56+09:00",
+  "total": 530,
+  "targets_yes": 285,
+  "by_set": {
+    "spikes": 297,
+    "main": 522
+  },
+  "verdict": {
+    "allow": 526,
+    "deny": 4
+  },
+  "no_license_file": 31,
+  "notice_file_yes": 0,
+  "manual_entries": 10,
+  "no_license_file_targets_yes": 7,
+  "dependency_asset_files": [
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "fonts/FiraMono-Medium.ttf"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "fonts/Inter-Regular.ttf"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "fonts/InterVariable-Italic.ttf"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "fonts/InterVariable.ttf"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "fonts/NotoSans-Regular.ttf"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "fonts/NotoSansArabic.ttf"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "fonts/NotoSansHebrew.ttf"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "screenshots/arabic.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "screenshots/chinese-simplified.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "screenshots/hindi.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/an_arabic_paragraph.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/an_arabic_word.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/a_hebrew_paragraph.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/a_hebrew_word.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_bidi_isolates_middle_bug.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_ltr_end_single_line.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_ltr_end_single_line_aligned_right.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_ltr_end_two_lines.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_ltr_middle_single_line.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_ltr_middle_small_buffer.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_ltr_single_word_middle_two_lines.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_ltr_start_single_line.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_mixed_end_single_line.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_mixed_ltr_rtl_ltr_middle_three_lines.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_mixed_ltr_rtl_middle_two_lines.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_mixed_middle_single_line.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_mixed_rtl_ltr_middle_two_lines.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/ellipsize_rtl_end_single_line.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/some_english_mixed_with_arabic.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/some_english_mixed_with_hebrew.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/text_decorations.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/text_decoration_bidi.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/text_decoration_multiline_bidi.png"
+    },
+    {
+      "crate": "cosmic-text",
+      "version": "0.19.0",
+      "path": "tests/images/text_decoration_rtl.png"
+    },
+    {
+      "crate": "fontdb",
+      "version": "0.23.0",
+      "path": "tests/fonts/Tuffy.ttf"
+    },
+    {
+      "crate": "keyboard-types",
+      "version": "0.8.3",
+      "path": "docs/keyboard_left_shift_key.svg"
+    },
+    {
+      "crate": "keyboard-types",
+      "version": "0.8.3",
+      "path": "docs/keyboard_numpad_1_key.svg"
+    },
+    {
+      "crate": "keyboard-types",
+      "version": "0.8.3",
+      "path": "docs/keyboard_right_shift_key.svg"
+    },
+    {
+      "crate": "keyboard-types",
+      "version": "0.8.3",
+      "path": "docs/keyboard_standard_1_key.svg"
+    },
+    {
+      "crate": "rqrr",
+      "version": "0.11.0",
+      "path": "src/test_data/cap.png"
+    },
+    {
+      "crate": "rqrr",
+      "version": "0.11.0",
+      "path": "src/test_data/cap_connect.png"
+    },
+    {
+      "crate": "rqrr",
+      "version": "0.11.0",
+      "path": "src/test_data/cap_disconnect.png"
+    },
+    {
+      "crate": "rqrr",
+      "version": "0.11.0",
+      "path": "src/test_data/cap_size.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gamma.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/canvas/draw-pixmap-opacity.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/canvas/draw-pixmap-ts.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/canvas/draw-pixmap.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/canvas/fill-rect.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/dash/closed.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/dash/complex.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/dash/cubic.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/dash/hairline.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/dash/line.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/dash/multi_subpaths.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/dash/quad.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/clear-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/clip-cubic-1.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/clip-cubic-2.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/clip-line-1.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/clip-line-2.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/clip-quad.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/cubic.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/empty.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/even-odd-star.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/float-rect-aa-highp.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/float-rect-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/float-rect-clip-bottom-right-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/float-rect-clip-top-left-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/float-rect-clip-top-right-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/float-rect.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/int-rect-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/int-rect-with-ts-clip-right.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/int-rect.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/memset2d-2.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/memset2d.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/polygon.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/quad.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/star-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/vertical-lines-merging-bug.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/fill/winding-star.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/concentric-radial.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/conical-greater-radial.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/conical-smaller-radial.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/focal-on-circle-radial.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/global-opacity.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/simple-radial-hq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/simple-radial-lq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/simple-radial-with-ts-hq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/strip-gradient.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/sweep-gradient-full.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/sweep-gradient.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/three-stops-evenly-spaced-hq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/three-stops-evenly-spaced-lq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/two-stops-linear-pad-hq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/two-stops-linear-pad-lq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/two-stops-linear-reflect-hq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/two-stops-linear-reflect-lq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/two-stops-linear-repeat-hq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/two-stops-linear-repeat-lq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/two-stops-unevenly-spaced-hq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/two-stops-unevenly-spaced-lq.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/gradients/well-behaved-radial.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/chop-cubic-01.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clip-cubic-00.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clip-cubic-05-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clip-hline-bottom-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clip-hline-top-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clip-line-00-v2.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clip-line-00.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clip-line-05-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clip-vline-left-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clip-vline-right-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/clipped-circle-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/cubic-width-00-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/cubic-width-00-round.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/cubic-width-00.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/cubic-width-05-aa-round.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/cubic-width-05-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/cubic-width-10-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/hline-05-aa-round.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/hline-05-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/hline-05.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/horish-05-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/quad-width-00.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/quad-width-05-aa-round.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/quad-width-05-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/vertish-05-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/vline-05-aa-round.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/vline-05-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/hairline/vline-05.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/apply-mask.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/circle-bottom-right-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/ignore-memset.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/ignore-source.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/intersect-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/mask-from-alpha.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/mask-from-luma.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/rect-aa.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/rect-ts.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/rect.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/skip-dest.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/mask/stroke.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/filter-bicubic.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/filter-bilinear.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/filter-nearest-no-ts.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/filter-nearest.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/pad-bicubic.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/pad-nearest.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/reflect-bicubic.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/reflect-nearest.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/repeat-bicubic.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pattern/repeat-nearest.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pixmap/clone-rect-1.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pixmap/clone-rect-2.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pngs/grayscale-alpha.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pngs/grayscale.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pngs/rgb.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/pngs/rgba.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/stroke/circle.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/stroke/round-cap-join.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/stroke/round-caps-and-large-scale.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/stroke/zero-len-subpath-butt-cap.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/stroke/zero-len-subpath-round-cap.png"
+    },
+    {
+      "crate": "tiny-skia",
+      "version": "0.12.0",
+      "path": "tests/images/stroke/zero-len-subpath-square-cap.png"
+    },
+    {
+      "crate": "ttf-parser",
+      "version": "0.25.1",
+      "path": "examples/wasm/TTC.ttc"
+    },
+    {
+      "crate": "ttf-parser",
+      "version": "0.25.1",
+      "path": "tests/fonts/colr_1.ttf"
+    },
+    {
+      "crate": "ttf-parser",
+      "version": "0.25.1",
+      "path": "tests/fonts/colr_1_variable.ttf"
+    },
+    {
+      "crate": "ttf-parser",
+      "version": "0.25.1",
+      "path": "tests/fonts/demo.ttf"
+    },
+    {
+      "crate": "winresource",
+      "version": "0.1.34",
+      "path": "test.ico"
+    },
+    {
+      "crate": "winresource",
+      "version": "0.1.34",
+      "path": "winresource_embed_properties.png"
+    }
+  ]
+}

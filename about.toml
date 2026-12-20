@@ -1,0 +1,17 @@
+# cargo-about の設定（PLAN-v2 5.3）。受け入れるライセンスと対象ターゲットは deny.toml と同じにする。
+# cargo-about 0.9.3（2026-12-21）。生成は --frozen（Cargo.lock 固定・ネットワークなし）で行い、
+# 配布物に LICENSE の無いクレートの本文は provenance/notices-supplement/ の追補ファイルで載せる（no-license-file.md）。
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+]
+targets = ["x86_64-pc-windows-msvc"]
+ignore-build-dependencies = false
+ignore-dev-dependencies = true

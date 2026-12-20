@@ -1,0 +1,31 @@
+# G0-2：試作用（G2 の spikes/）の依存候補。依存の列挙と台帳作成のためだけの擬似パッケージ。
+# ビルドしない（cargo metadata / generate-lockfile / fetch / deny / about だけに使う）。
+# 本体のワークスペースには含めない（PLAN-v2 3.1）。候補の出典：PLAN-v2 3.4 (a)〜(e)、DESIGN 3.2。
+[package]
+name = "kakitashi-candidates-spikes"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+path = "lib.rs"
+
+[workspace]
+
+[dependencies]
+# (a)(b)(c)(d)(e) 共通：Win32 / WinRT（GDI, DXGI, D3D11, WGC, DirectWrite, IME, クリップボード, OCR, RegisterHotKey）
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectWrite", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Com", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_System_Performance", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Graphics_Imaging", "Media_Ocr", "Globalization", "Storage_Streams", "Foundation", "Foundation_Collections"] }
+# (a) WGC ラッパと xcap（F1）
+windows-capture = "2.0.1"
+xcap = "0.10.2"
+# (b) 文字描画の比較と描画先
+cosmic-text = "0.19"
+tiny-skia = "0.12"
+# (c) クリップボード（F9）と PNG 符号化
+arboard = "3.7"
+png = "0.18"
+# (e) ホットキー（windows 直接との比較用）
+global-hotkey = "0.11"
+# ---- G1a より（U-4：G2(a) で xcap を 0.9 系と 0.10 系のどちらで測るかは未決定。両方を台帳に載せておく）----
+xcap09 = { package = "xcap", version = "0.9" }

@@ -1,0 +1,57 @@
+# cargo-deny の設定（PLAN-v2 5.2・5.3）。cargo-deny 0.22.3 の `cargo deny init` の書式に合わせた（2026-12-21）。
+# 本体のワークスペースと、provenance/candidates/<set>/ の候補集合の両方に同じ設定を使う：
+#   cargo deny --manifest-path provenance/candidates/<set>/Cargo.toml check --config deny.toml licenses bans sources advisories
+
+[graph]
+# 対象ターゲットだけに絞る（PLAN-v2 5.3。Windows 11 専用 x64）
+targets = ["x86_64-pc-windows-msvc"]
+all-features = false
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+[advisories]
+# RustSec の勧告データベースを読み込む（読み取りのみ）。無視する勧告は理由つきでここに書く。
+ignore = []
+
+[licenses]
+# 許可リスト（PLAN-v2 5.2）
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+]
+confidence-threshold = 0.93
+# クレートごとの例外（MPL-2.0 は改変しない依存としてだけ。PLAN-v2 5.2）。現時点の候補集合では該当なし。
+exceptions = []
+
+[licenses.private]
+ignore = false
+registries = []
+
+[bans]
+# 同じクレートの複数版は警告。上限（例：windows 系は2版まで）は ADR-009 で決めてから deny にする（PLAN-v2 5.3）。
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow = []
+deny = []
+skip = []
+skip-tree = []
+
+[sources]
+# crates.io だけ。git の依存は台帳に記録がある場合だけ allow-git に足す（PLAN-v2 5.3）。
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

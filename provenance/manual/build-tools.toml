@@ -1,0 +1,15 @@
+# ビルド時に外部ツールを呼ぶ依存の台帳での書き方（G1a 報告 U-6「G0 の判断に任せた」への G0 の扱い。2026-12-21）
+#
+# 扱い：
+# - クレート自体は kind = "crate" のまま記録する（cargo tree -e normal,build の集合に入るので targets = "yes"、第三者表示にも載せる）。
+# - ビルド時に呼ぶ外部ツール（リソースコンパイラ）は、本体で採用してビルドに使う時点で kind = "tool" の項目を足し、
+#   名前・版・出所（Windows SDK の版など）・ハッシュを記録する。G0 の時点ではまだ使っていないので tool の項目は作らない。
+# - exe に入るのはツールが作ったリソース（アイコン等）だけで、ツールのコードは入らない。
+#   埋め込む素材（.ico など）は資産の持ち込み走査（PLAN-v2 5.5-1、assets/allowlist.toml）の対象。
+# 環境の観測（2026-12-21、読むだけ）：この PC に Windows SDK 10.0.26100.0 の rc.exe（C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\rc.exe）がある。
+#   winresource がどれを呼ぶかはビルドの時点で確かめる（未確認）。
+
+[[crate_override]]
+name = "winresource"
+version = "0.1.34"
+notes = "ビルド時の依存（build.rs）。リソースコンパイラ（Windows では rc.exe 等）を外部ツールとして呼ぶ。採用してビルドに使う時点で、呼んだツールを kind = tool で記録する（G1a U-6 への G0 の扱い。provenance/manual/build-tools.toml）"

@@ -1,0 +1,2810 @@
+{
+  "checked_at": "2026-12-21T00:37:35+09:00",
+  "method": "GET https://crates.io/api/v1/crates/<name>",
+  "crates": {
+    "global-hotkey": {
+      "max_stable_version": "0.11.0",
+      "newest_version": "0.11.0",
+      "stable_info": {
+        "num": "0.11.0",
+        "license": "Apache-2.0 OR MIT",
+        "checksum": "1ef08e1e37be25fe8a8b8b1c45ef91227786d735e909b3fb7e37080caeca69ef",
+        "created_at": "2026-12-03T04:11:51.996168Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.11.0",
+        "license": "Apache-2.0 OR MIT",
+        "checksum": "1ef08e1e37be25fe8a8b8b1c45ef91227786d735e909b3fb7e37080caeca69ef",
+        "created_at": "2026-12-03T04:11:51.996168Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/tauri-apps/global-hotkey",
+      "updated_at": "2026-12-03T04:11:51.996168Z",
+      "recent_versions": [
+        {
+          "num": "0.11.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-12-03T04:11:51.996168Z"
+        },
+        {
+          "num": "0.10.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-11-09T16:30:54.105498Z"
+        },
+        {
+          "num": "0.9.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-10-16T10:45:25.575028Z"
+        },
+        {
+          "num": "0.8.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-05-01T02:55:33.00164Z"
+        },
+        {
+          "num": "0.7.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2025-05-07T00:38:32.734333Z"
+        },
+        {
+          "num": "0.6.4",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2025-02-21T13:28:07.191411Z"
+        },
+        {
+          "num": "0.6.3",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2024-10-29T20:05:53.19419Z"
+        },
+        {
+          "num": "0.6.2",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2024-09-11T13:50:04.003964Z"
+        }
+      ]
+    },
+    "tray-icon": {
+      "max_stable_version": "0.28.0",
+      "newest_version": "0.28.0",
+      "stable_info": {
+        "num": "0.28.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "0c4ea5f492c12baa44222dfec8412992f5f5ddec759282c5d270e52ab0211ebd",
+        "created_at": "2026-12-03T04:22:27.602101Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.28.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "0c4ea5f492c12baa44222dfec8412992f5f5ddec759282c5d270e52ab0211ebd",
+        "created_at": "2026-12-03T04:22:27.602101Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/tauri-apps/tray-icon",
+      "updated_at": "2026-12-03T04:22:27.602101Z",
+      "recent_versions": [
+        {
+          "num": "0.28.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-03T04:22:27.602101Z"
+        },
+        {
+          "num": "0.27.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-25T12:32:01.04121Z"
+        },
+        {
+          "num": "0.26.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-07T15:59:36.326079Z"
+        },
+        {
+          "num": "0.26.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-09-30T03:56:52.308821Z"
+        },
+        {
+          "num": "0.25.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-09-16T01:45:07.154039Z"
+        },
+        {
+          "num": "0.25.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-09-11T17:58:52.740447Z"
+        },
+        {
+          "num": "0.24.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-27T09:24:58.436123Z"
+        },
+        {
+          "num": "0.24.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-06-10T16:45:25.699667Z"
+        }
+      ]
+    },
+    "muda": {
+      "max_stable_version": "0.22.3",
+      "newest_version": "0.22.3",
+      "stable_info": {
+        "num": "0.22.3",
+        "license": "Apache-2.0 OR MIT",
+        "checksum": "a5073c48b89ec3e90a41614d8cce4872454709a1247ff1dd7e78796fd7ff6343",
+        "created_at": "2026-12-17T03:58:01.445009Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.22.3",
+        "license": "Apache-2.0 OR MIT",
+        "checksum": "a5073c48b89ec3e90a41614d8cce4872454709a1247ff1dd7e78796fd7ff6343",
+        "created_at": "2026-12-17T03:58:01.445009Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/tauri-apps/muda",
+      "updated_at": "2026-12-17T03:58:01.445009Z",
+      "recent_versions": [
+        {
+          "num": "0.22.3",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-12-17T03:58:01.445009Z"
+        },
+        {
+          "num": "0.22.2",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-12-05T00:50:12.496967Z"
+        },
+        {
+          "num": "0.22.1",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-12-03T04:11:14.827962Z"
+        },
+        {
+          "num": "0.22.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-11-25T12:16:08.59019Z"
+        },
+        {
+          "num": "0.21.2",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-10-08T18:04:50.636757Z"
+        },
+        {
+          "num": "0.21.1",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-10-07T05:08:39.964829Z"
+        },
+        {
+          "num": "0.21.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-09-30T02:05:38.421348Z"
+        },
+        {
+          "num": "0.20.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-09-11T17:51:43.046949Z"
+        }
+      ]
+    },
+    "arboard": {
+      "max_stable_version": "3.7.0",
+      "newest_version": "3.7.0",
+      "stable_info": {
+        "num": "3.7.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "aeb9553e62312c8756a5979254fc6d7da8bbeb5986a1e17037fab932f7037917",
+        "created_at": "2026-10-15T11:58:54.7361Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "3.7.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "aeb9553e62312c8756a5979254fc6d7da8bbeb5986a1e17037fab932f7037917",
+        "created_at": "2026-10-15T11:58:54.7361Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/1Password/arboard",
+      "updated_at": "2026-10-15T11:58:54.7361Z",
+      "recent_versions": [
+        {
+          "num": "3.7.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-15T11:58:54.7361Z"
+        },
+        {
+          "num": "3.6.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-08-23T20:19:03.127566Z"
+        },
+        {
+          "num": "3.6.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-06-27T23:59:51.949184Z"
+        },
+        {
+          "num": "3.5.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-04-03T06:55:16.740184Z"
+        },
+        {
+          "num": "3.4.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-09-12T15:37:49.944519Z"
+        },
+        {
+          "num": "3.4.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-04-29T06:06:02.682038Z"
+        },
+        {
+          "num": "3.3.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-03-02T19:50:07.759682Z"
+        },
+        {
+          "num": "3.3.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-02-12T23:53:55.623503Z"
+        }
+      ]
+    },
+    "display-info": {
+      "max_stable_version": "0.5.10",
+      "newest_version": "0.5.10",
+      "stable_info": {
+        "num": "0.5.10",
+        "license": "Apache-2.0",
+        "checksum": "9a69fa7908855a7f1d1a242aac1c5d60f2f3e15fc1ad69dbec067e39206d4f5d",
+        "created_at": "2026-10-22T00:35:06.307105Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.5.10",
+        "license": "Apache-2.0",
+        "checksum": "9a69fa7908855a7f1d1a242aac1c5d60f2f3e15fc1ad69dbec067e39206d4f5d",
+        "created_at": "2026-10-22T00:35:06.307105Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/nashaofu/display-info.git",
+      "updated_at": "2026-10-22T00:35:06.307105Z",
+      "recent_versions": [
+        {
+          "num": "0.5.10",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-22T00:35:06.307105Z"
+        },
+        {
+          "num": "0.5.9",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-03-22T01:54:05.669455Z"
+        },
+        {
+          "num": "0.5.8",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-03-06T12:30:00.658173Z"
+        },
+        {
+          "num": "0.5.7",
+          "license": "non-standard",
+          "yanked": false,
+          "created_at": "2025-10-16T00:31:57.613477Z"
+        },
+        {
+          "num": "0.5.6",
+          "license": "non-standard",
+          "yanked": false,
+          "created_at": "2025-09-17T13:38:47.603415Z"
+        },
+        {
+          "num": "0.5.5",
+          "license": "non-standard",
+          "yanked": false,
+          "created_at": "2025-08-17T12:07:04.069029Z"
+        },
+        {
+          "num": "0.5.4",
+          "license": "non-standard",
+          "yanked": false,
+          "created_at": "2025-02-02T04:51:27.948188Z"
+        },
+        {
+          "num": "0.5.3",
+          "license": "non-standard",
+          "yanked": false,
+          "created_at": "2025-01-24T17:00:45.876487Z"
+        }
+      ]
+    },
+    "ort": {
+      "max_stable_version": null,
+      "newest_version": "2.0.0-rc.15",
+      "stable_info": null,
+      "newest_info": {
+        "num": "2.0.0-rc.15",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "37c87aa7a90b7ff3e0fe36cccd475df8d67f15f07f4d6c370c4b38464232813c",
+        "created_at": "2026-10-19T07:23:38.671936Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/pykeio/ort",
+      "updated_at": "2026-10-19T07:23:38.671936Z",
+      "recent_versions": [
+        {
+          "num": "2.0.0-rc.15",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-19T07:23:38.671936Z"
+        },
+        {
+          "num": "2.0.0-rc.14",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-12T19:47:54.934035Z"
+        },
+        {
+          "num": "2.0.0-rc.13",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-28T06:47:07.112688Z"
+        },
+        {
+          "num": "2.0.0-rc.12",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-03-05T04:56:45.131839Z"
+        },
+        {
+          "num": "2.0.0-rc.11",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-01-07T03:47:23.523151Z"
+        },
+        {
+          "num": "2.0.0-rc.10",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-06-01T06:41:36.01073Z"
+        },
+        {
+          "num": "2.0.0-rc.9",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-11-21T19:46:39.266654Z"
+        },
+        {
+          "num": "2.0.0-rc.8",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-10-19T15:12:18.461298Z"
+        }
+      ]
+    },
+    "ocrs": {
+      "max_stable_version": "0.14.0",
+      "newest_version": "0.14.0",
+      "stable_info": {
+        "num": "0.14.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "1b9bb55cfe654ffee0f47641ae839dd4ba3117f47d5240378607af7cce2113fe",
+        "created_at": "2026-11-08T17:30:58.314045Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.14.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "1b9bb55cfe654ffee0f47641ae839dd4ba3117f47d5240378607af7cce2113fe",
+        "created_at": "2026-11-08T17:30:58.314045Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/robertknight/ocrs",
+      "updated_at": "2026-11-08T17:30:58.314045Z",
+      "recent_versions": [
+        {
+          "num": "0.14.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-08T17:30:58.314045Z"
+        },
+        {
+          "num": "0.13.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-09-13T10:36:04.016407Z"
+        },
+        {
+          "num": "0.13.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-08-29T10:32:22.090925Z"
+        },
+        {
+          "num": "0.12.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-03-27T08:00:56.464629Z"
+        },
+        {
+          "num": "0.12.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-02-14T07:41:18.050369Z"
+        },
+        {
+          "num": "0.12.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-12-27T10:38:10.193603Z"
+        },
+        {
+          "num": "0.11.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-11T17:58:18.041504Z"
+        },
+        {
+          "num": "0.10.4",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-08-05T18:31:41.947279Z"
+        }
+      ]
+    },
+    "rqrr": {
+      "max_stable_version": "0.11.0",
+      "newest_version": "0.11.0",
+      "stable_info": {
+        "num": "0.11.0",
+        "license": "(MIT OR Apache-2.0) AND ISC",
+        "checksum": "8d084c50c5cfa397a081850da329566c8667b0b6c4e81da16abff1fef27de93b",
+        "created_at": "2026-09-02T06:57:37.44558Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.11.0",
+        "license": "(MIT OR Apache-2.0) AND ISC",
+        "checksum": "8d084c50c5cfa397a081850da329566c8667b0b6c4e81da16abff1fef27de93b",
+        "created_at": "2026-09-02T06:57:37.44558Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/WanzenBug/rqrr",
+      "updated_at": "2026-09-02T06:57:37.44558Z",
+      "recent_versions": [
+        {
+          "num": "0.11.0",
+          "license": "(MIT OR Apache-2.0) AND ISC",
+          "yanked": false,
+          "created_at": "2026-09-02T06:57:37.44558Z"
+        },
+        {
+          "num": "0.10.1",
+          "license": "(MIT OR Apache-2.0) AND ISC",
+          "yanked": false,
+          "created_at": "2026-01-27T07:28:58.947755Z"
+        },
+        {
+          "num": "0.10.0",
+          "license": "(MIT OR Apache-2.0) AND ISC",
+          "yanked": false,
+          "created_at": "2025-07-27T12:25:59.146354Z"
+        },
+        {
+          "num": "0.9.3",
+          "license": "(MIT OR Apache-2.0) AND ISC",
+          "yanked": false,
+          "created_at": "2025-04-07T15:01:29.679936Z"
+        },
+        {
+          "num": "0.9.2",
+          "license": "(MIT OR Apache-2.0) AND ISC",
+          "yanked": false,
+          "created_at": "2025-03-23T08:21:21.464788Z"
+        },
+        {
+          "num": "0.9.1",
+          "license": "(MIT OR Apache-2.0) AND ISC",
+          "yanked": false,
+          "created_at": "2025-03-22T17:18:59.381995Z"
+        },
+        {
+          "num": "0.9.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-01-07T07:34:03.520844Z"
+        },
+        {
+          "num": "0.8.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-10-07T05:57:09.005557Z"
+        }
+      ]
+    },
+    "gif": {
+      "max_stable_version": "0.14.2",
+      "newest_version": "0.14.2",
+      "stable_info": {
+        "num": "0.14.2",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159",
+        "created_at": "2026-04-09T19:00:07.494155Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.14.2",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159",
+        "created_at": "2026-04-09T19:00:07.494155Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/image-rs/image-gif",
+      "updated_at": "2026-04-09T19:00:07.494155Z",
+      "recent_versions": [
+        {
+          "num": "0.14.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-04-09T19:00:07.494155Z"
+        },
+        {
+          "num": "0.14.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-12-04T00:00:59.362828Z"
+        },
+        {
+          "num": "0.14.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-11-12T22:32:45.673265Z"
+        },
+        {
+          "num": "0.13.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-06-23T00:42:58.577262Z"
+        },
+        {
+          "num": "0.13.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-06-21T21:28:41.656636Z"
+        },
+        {
+          "num": "0.13.1",
+          "license": "MIT/Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-01-23T17:17:21.634829Z"
+        },
+        {
+          "num": "0.13.0",
+          "license": "MIT/Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-01-22T17:29:13.374157Z"
+        },
+        {
+          "num": "0.13.0-beta.1",
+          "license": "MIT/Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-01-15T04:42:20.162843Z"
+        }
+      ]
+    },
+    "xcap": {
+      "max_stable_version": "0.10.2",
+      "newest_version": "0.10.2",
+      "stable_info": {
+        "num": "0.10.2",
+        "license": "Apache-2.0",
+        "checksum": "644846c2224dba19aceea68bd1c6dc60bb1381a583540851adb1642315aafd99",
+        "created_at": "2026-12-19T01:59:32.12806Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.10.2",
+        "license": "Apache-2.0",
+        "checksum": "644846c2224dba19aceea68bd1c6dc60bb1381a583540851adb1642315aafd99",
+        "created_at": "2026-12-19T01:59:32.12806Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/nashaofu/xcap.git",
+      "updated_at": "2026-12-19T01:59:32.12806Z",
+      "recent_versions": [
+        {
+          "num": "0.10.2",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-19T01:59:32.12806Z"
+        },
+        {
+          "num": "0.10.1",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-12T14:08:17.937004Z"
+        },
+        {
+          "num": "0.10.0",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-10T15:40:57.00802Z"
+        },
+        {
+          "num": "0.9.11",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-28T01:43:06.563909Z"
+        },
+        {
+          "num": "0.9.10",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-09T15:34:43.406087Z"
+        },
+        {
+          "num": "0.9.9",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-09T02:06:30.461678Z"
+        },
+        {
+          "num": "0.9.8",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-08-01T13:53:21.406838Z"
+        },
+        {
+          "num": "0.9.7",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-20T13:54:41.570211Z"
+        }
+      ]
+    },
+    "egui": {
+      "max_stable_version": "0.38.1",
+      "newest_version": "0.38.1",
+      "stable_info": {
+        "num": "0.38.1",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "45edb9465240e7d8b3837bacfeb690bce8bf9d8a63a02de7e6c1f8ae7285db26",
+        "created_at": "2026-12-15T14:21:09.030098Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.38.1",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "45edb9465240e7d8b3837bacfeb690bce8bf9d8a63a02de7e6c1f8ae7285db26",
+        "created_at": "2026-12-15T14:21:09.030098Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/emilk/egui",
+      "updated_at": "2026-12-15T14:21:09.030098Z",
+      "recent_versions": [
+        {
+          "num": "0.38.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-15T14:21:09.030098Z"
+        },
+        {
+          "num": "0.38.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-01T16:28:47.221441Z"
+        },
+        {
+          "num": "0.37.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-15T14:49:16.159284Z"
+        },
+        {
+          "num": "0.36.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-09-08T15:11:09.756806Z"
+        },
+        {
+          "num": "0.36.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-08-07T13:09:38.919949Z"
+        },
+        {
+          "num": "0.36.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-08-05T10:36:30.315977Z"
+        },
+        {
+          "num": "0.35.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-06-25T18:37:17.09677Z"
+        },
+        {
+          "num": "0.34.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-05-27T08:07:36.671883Z"
+        }
+      ]
+    },
+    "eframe": {
+      "max_stable_version": "0.38.1",
+      "newest_version": "0.38.1",
+      "stable_info": {
+        "num": "0.38.1",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "a824764eaf4d7d9752c4642a54c105f0cbe35068823520b0120604b1b15f03fe",
+        "created_at": "2026-12-15T14:21:53.848325Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.38.1",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "a824764eaf4d7d9752c4642a54c105f0cbe35068823520b0120604b1b15f03fe",
+        "created_at": "2026-12-15T14:21:53.848325Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/emilk/egui/tree/main/crates/eframe",
+      "updated_at": "2026-12-15T14:21:53.848325Z",
+      "recent_versions": [
+        {
+          "num": "0.38.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-15T14:21:53.848325Z"
+        },
+        {
+          "num": "0.38.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-01T16:30:09.769419Z"
+        },
+        {
+          "num": "0.37.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-15T15:28:53.621684Z"
+        },
+        {
+          "num": "0.36.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-09-08T15:12:19.12029Z"
+        },
+        {
+          "num": "0.36.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-08-07T13:10:47.325497Z"
+        },
+        {
+          "num": "0.36.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-08-05T10:37:47.888504Z"
+        },
+        {
+          "num": "0.35.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-06-25T18:38:56.409076Z"
+        },
+        {
+          "num": "0.34.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-05-27T08:08:23.69247Z"
+        }
+      ]
+    },
+    "rusqlite": {
+      "max_stable_version": "0.44.0",
+      "newest_version": "0.44.0",
+      "stable_info": {
+        "num": "0.44.0",
+        "license": "MIT",
+        "checksum": "18c59678a9392184cbb205d0b162dd5a96950101ed44679c7afbe676dd6e2cb9",
+        "created_at": "2026-12-10T13:41:03.264871Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.44.0",
+        "license": "MIT",
+        "checksum": "18c59678a9392184cbb205d0b162dd5a96950101ed44679c7afbe676dd6e2cb9",
+        "created_at": "2026-12-10T13:41:03.264871Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/rusqlite/rusqlite",
+      "updated_at": "2026-12-10T13:41:03.264871Z",
+      "recent_versions": [
+        {
+          "num": "0.44.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-12-10T13:41:03.264871Z"
+        },
+        {
+          "num": "0.43.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-11-15T09:44:41.862693Z"
+        },
+        {
+          "num": "0.42.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-11-11T06:47:16.370827Z"
+        },
+        {
+          "num": "0.41.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-10-28T17:58:27.732969Z"
+        },
+        {
+          "num": "0.41.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-10-24T10:35:41.505736Z"
+        },
+        {
+          "num": "0.40.2",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-08-08T14:21:52.570893Z"
+        },
+        {
+          "num": "0.40.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-06-06T06:22:04.508972Z"
+        },
+        {
+          "num": "0.40.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-05-26T04:30:21.647424Z"
+        }
+      ]
+    },
+    "directories": {
+      "max_stable_version": "6.0.0",
+      "newest_version": "6.0.0",
+      "stable_info": {
+        "num": "6.0.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "16f5094c54661b38d03bd7e50df373292118db60b585c08a411c6d840017fe7d",
+        "created_at": "2025-01-12T17:19:05.177535Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "6.0.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "16f5094c54661b38d03bd7e50df373292118db60b585c08a411c6d840017fe7d",
+        "created_at": "2025-01-12T17:19:05.177535Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/soc/directories-rs",
+      "updated_at": "2025-01-12T17:19:05.177535Z",
+      "recent_versions": [
+        {
+          "num": "6.0.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-01-12T17:19:05.177535Z"
+        },
+        {
+          "num": "5.0.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2023-04-30T22:04:03.590681Z"
+        },
+        {
+          "num": "5.0.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2023-03-18T16:08:52.633687Z"
+        },
+        {
+          "num": "4.0.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2021-09-17T16:16:19.141858Z"
+        },
+        {
+          "num": "4.0.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": true,
+          "created_at": "2021-09-15T22:00:06.981948Z"
+        },
+        {
+          "num": "3.0.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2021-04-23T22:36:12.270878Z"
+        },
+        {
+          "num": "3.0.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2020-07-04T18:45:02.217775Z"
+        },
+        {
+          "num": "3.0.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2020-06-21T03:17:14.828252Z"
+        }
+      ]
+    },
+    "toml": {
+      "max_stable_version": "1.2.3+spec-1.1.0",
+      "newest_version": "1.2.3+spec-1.1.0",
+      "stable_info": {
+        "num": "1.2.3+spec-1.1.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073",
+        "created_at": "2026-11-25T01:44:12.122385Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "1.2.3+spec-1.1.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073",
+        "created_at": "2026-11-25T01:44:12.122385Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/toml-rs/toml",
+      "updated_at": "2026-11-25T01:44:12.122385Z",
+      "recent_versions": [
+        {
+          "num": "1.2.3+spec-1.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-25T01:44:12.122385Z"
+        },
+        {
+          "num": "1.2.2+spec-1.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-21T04:25:29.572866Z"
+        },
+        {
+          "num": "1.2.1+spec-1.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-06T13:52:01.467558Z"
+        },
+        {
+          "num": "1.2.0+spec-1.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-04T01:31:06.108422Z"
+        },
+        {
+          "num": "1.1.8+spec-1.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-09T02:46:31.81667Z"
+        },
+        {
+          "num": "1.1.7+spec-1.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-08T00:54:06.382971Z"
+        },
+        {
+          "num": "1.1.6+spec-1.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-09-10T20:28:39.522017Z"
+        },
+        {
+          "num": "1.1.5+spec-1.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-09-02T13:52:08.284086Z"
+        }
+      ]
+    },
+    "openh264": {
+      "max_stable_version": "0.9.10",
+      "newest_version": "0.9.10",
+      "stable_info": {
+        "num": "0.9.10",
+        "license": "BSD-2-Clause",
+        "checksum": "5a30840cd2b2cd6ae39af2544f66adf55357f68e0e4938a096fe0e9f8f412b59",
+        "created_at": "2026-11-10T20:37:34.654664Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.9.10",
+        "license": "BSD-2-Clause",
+        "checksum": "5a30840cd2b2cd6ae39af2544f66adf55357f68e0e4938a096fe0e9f8f412b59",
+        "created_at": "2026-11-10T20:37:34.654664Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/ralfbiedert/openh264-rs",
+      "updated_at": "2026-11-10T20:37:34.654664Z",
+      "recent_versions": [
+        {
+          "num": "0.9.10",
+          "license": "BSD-2-Clause",
+          "yanked": false,
+          "created_at": "2026-11-10T20:37:34.654664Z"
+        },
+        {
+          "num": "0.9.9",
+          "license": "BSD-2-Clause",
+          "yanked": false,
+          "created_at": "2026-10-15T21:39:01.439813Z"
+        },
+        {
+          "num": "0.9.8",
+          "license": "BSD-2-Clause",
+          "yanked": false,
+          "created_at": "2026-08-08T20:15:05.256077Z"
+        },
+        {
+          "num": "0.9.7",
+          "license": "BSD-2-Clause",
+          "yanked": false,
+          "created_at": "2026-07-08T10:48:18.126428Z"
+        },
+        {
+          "num": "0.9.5",
+          "license": "BSD-2-Clause",
+          "yanked": true,
+          "created_at": "2026-03-13T11:38:35.008074Z"
+        },
+        {
+          "num": "0.9.3",
+          "license": "BSD-2-Clause",
+          "yanked": false,
+          "created_at": "2026-01-21T21:50:00.523599Z"
+        },
+        {
+          "num": "0.9.2",
+          "license": "BSD-2-Clause",
+          "yanked": false,
+          "created_at": "2026-01-21T09:57:35.731635Z"
+        },
+        {
+          "num": "0.9.1",
+          "license": "BSD-2-Clause",
+          "yanked": false,
+          "created_at": "2026-01-04T20:54:46.863641Z"
+        }
+      ]
+    },
+    "vello": {
+      "max_stable_version": "0.12.1",
+      "newest_version": "0.12.1",
+      "stable_info": {
+        "num": "0.12.1",
+        "license": "Apache-2.0 OR MIT",
+        "checksum": "84afccdc4b167bcaceb71833070c7429d6903773bab2d05735506efdff77152d",
+        "created_at": "2026-12-07T08:04:06.262102Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.12.1",
+        "license": "Apache-2.0 OR MIT",
+        "checksum": "84afccdc4b167bcaceb71833070c7429d6903773bab2d05735506efdff77152d",
+        "created_at": "2026-12-07T08:04:06.262102Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/linebender/vello",
+      "updated_at": "2026-12-07T08:04:06.262102Z",
+      "recent_versions": [
+        {
+          "num": "0.12.1",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-12-07T08:04:06.262102Z"
+        },
+        {
+          "num": "0.12.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-11-11T18:03:31.101882Z"
+        },
+        {
+          "num": "0.11.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-10-02T19:48:21.154901Z"
+        },
+        {
+          "num": "0.10.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-08-14T18:51:07.822572Z"
+        },
+        {
+          "num": "0.9.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-05-15T15:58:01.778879Z"
+        },
+        {
+          "num": "0.8.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-03-20T13:12:00.290642Z"
+        },
+        {
+          "num": "0.7.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2026-01-13T17:42:45.033905Z"
+        },
+        {
+          "num": "0.6.0",
+          "license": "Apache-2.0 OR MIT",
+          "yanked": false,
+          "created_at": "2025-10-03T15:51:33.43097Z"
+        }
+      ]
+    },
+    "cosmic-text": {
+      "max_stable_version": "0.19.0",
+      "newest_version": "0.19.0",
+      "stable_info": {
+        "num": "0.19.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "be17b688510d934ce13f48a2beba700e11583e281e0fda99c22bb256a14eda73",
+        "created_at": "2026-04-22T19:17:33.337964Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.19.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "be17b688510d934ce13f48a2beba700e11583e281e0fda99c22bb256a14eda73",
+        "created_at": "2026-04-22T19:17:33.337964Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/pop-os/cosmic-text",
+      "updated_at": "2026-04-22T19:17:33.337964Z",
+      "recent_versions": [
+        {
+          "num": "0.19.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-04-22T19:17:33.337964Z"
+        },
+        {
+          "num": "0.18.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-02-20T22:46:22.272294Z"
+        },
+        {
+          "num": "0.18.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-02-20T19:17:33.540294Z"
+        },
+        {
+          "num": "0.18.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-02-19T16:32:00.281491Z"
+        },
+        {
+          "num": "0.17.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-02-18T22:41:43.087417Z"
+        },
+        {
+          "num": "0.17.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-01-30T22:57:56.509085Z"
+        },
+        {
+          "num": "0.17.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-01-29T16:48:39.160208Z"
+        },
+        {
+          "num": "0.16.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-12-29T21:20:25.876411Z"
+        }
+      ]
+    },
+    "opencv": {
+      "max_stable_version": "0.102.0",
+      "newest_version": "0.102.0",
+      "stable_info": {
+        "num": "0.102.0",
+        "license": "MIT",
+        "checksum": "b23fa78053560ec819ff3768f3d07768124d9338a494e9ca50325e9f1522c435",
+        "created_at": "2026-11-08T08:30:00.894324Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.102.0",
+        "license": "MIT",
+        "checksum": "b23fa78053560ec819ff3768f3d07768124d9338a494e9ca50325e9f1522c435",
+        "created_at": "2026-11-08T08:30:00.894324Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/twistedfall/opencv-rust",
+      "updated_at": "2026-11-08T08:30:00.894324Z",
+      "recent_versions": [
+        {
+          "num": "0.102.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-11-08T08:30:00.894324Z"
+        },
+        {
+          "num": "0.101.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-10-09T07:47:06.819041Z"
+        },
+        {
+          "num": "0.101.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-09-26T17:03:19.413749Z"
+        },
+        {
+          "num": "0.100.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-07-31T06:34:21.464727Z"
+        },
+        {
+          "num": "0.100.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-07-30T06:21:51.923436Z"
+        },
+        {
+          "num": "0.99.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-07-24T07:49:16.517421Z"
+        },
+        {
+          "num": "0.99.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-06-23T10:56:55.070597Z"
+        },
+        {
+          "num": "0.98.2",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-03-23T09:31:27.602136Z"
+        }
+      ]
+    },
+    "ocr-rs": {
+      "max_stable_version": "2.4.1",
+      "newest_version": "2.4.1",
+      "stable_info": {
+        "num": "2.4.1",
+        "license": "Apache-2.0",
+        "checksum": "e1df6571a2030bf337eb36a0e3f9f93544182234db08e34133b52a0445e75f17",
+        "created_at": "2026-08-05T10:52:23.62259Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "2.4.1",
+        "license": "Apache-2.0",
+        "checksum": "e1df6571a2030bf337eb36a0e3f9f93544182234db08e34133b52a0445e75f17",
+        "created_at": "2026-08-05T10:52:23.62259Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/zibo-chen/rust-paddle-ocr",
+      "updated_at": "2026-08-05T10:52:23.62259Z",
+      "recent_versions": [
+        {
+          "num": "2.4.1",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-08-05T10:52:23.62259Z"
+        },
+        {
+          "num": "2.4.0",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-29T01:22:41.755601Z"
+        },
+        {
+          "num": "2.3.4",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-23T08:51:05.424044Z"
+        },
+        {
+          "num": "2.3.3",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-21T02:21:42.272097Z"
+        },
+        {
+          "num": "2.3.2",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-06T03:48:48.96093Z"
+        },
+        {
+          "num": "2.3.1",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-06-25T08:30:23.299621Z"
+        },
+        {
+          "num": "2.3.0",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-06-22T05:07:41.936348Z"
+        },
+        {
+          "num": "2.2.2",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-04-03T00:03:42.429468Z"
+        }
+      ]
+    },
+    "clipboard-rs": {
+      "max_stable_version": "0.3.6",
+      "newest_version": "0.3.6",
+      "stable_info": {
+        "num": "0.3.6",
+        "license": "MIT",
+        "checksum": "ccca87aed733ad598c8a9dc73e18300520963b1dc86eb02019c8681d0158f3d2",
+        "created_at": "2026-12-06T07:13:25.537038Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.3.6",
+        "license": "MIT",
+        "checksum": "ccca87aed733ad598c8a9dc73e18300520963b1dc86eb02019c8681d0158f3d2",
+        "created_at": "2026-12-06T07:13:25.537038Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/ChurchTao/clipboard-rs",
+      "updated_at": "2026-12-06T07:13:25.537038Z",
+      "recent_versions": [
+        {
+          "num": "0.3.6",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-12-06T07:13:25.537038Z"
+        },
+        {
+          "num": "0.3.5",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-06-30T07:27:08.167875Z"
+        },
+        {
+          "num": "0.3.4",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-04-02T05:34:29.706777Z"
+        },
+        {
+          "num": "0.3.3",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-02-24T09:41:03.304536Z"
+        },
+        {
+          "num": "0.3.2",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-01-20T03:20:40.843705Z"
+        },
+        {
+          "num": "0.3.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2025-11-11T08:32:55.929218Z"
+        },
+        {
+          "num": "0.3.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2025-07-02T03:38:17.195633Z"
+        },
+        {
+          "num": "0.2.4",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2025-02-13T06:22:52.593624Z"
+        }
+      ]
+    },
+    "dirs-sys": {
+      "max_stable_version": "0.5.0",
+      "newest_version": "0.5.0",
+      "stable_info": {
+        "num": "0.5.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "e01a3366d27ee9890022452ee61b2b63a67e6f13f58900b651ff5665f0bb1fab",
+        "created_at": "2025-01-11T22:10:02.119353Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.5.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "e01a3366d27ee9890022452ee61b2b63a67e6f13f58900b651ff5665f0bb1fab",
+        "created_at": "2025-01-11T22:10:02.119353Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/dirs-dev/dirs-sys-rs",
+      "updated_at": "2025-01-11T22:10:02.119353Z",
+      "recent_versions": [
+        {
+          "num": "0.5.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-01-11T22:10:02.119353Z"
+        },
+        {
+          "num": "0.4.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2023-04-30T21:46:08.792949Z"
+        },
+        {
+          "num": "0.4.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2023-03-03T19:55:44.888513Z"
+        },
+        {
+          "num": "0.3.7",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2022-03-17T21:01:07.315042Z"
+        },
+        {
+          "num": "0.3.6",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2021-04-23T22:27:43.428808Z"
+        },
+        {
+          "num": "0.3.5",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2020-06-05T17:09:10.389905Z"
+        },
+        {
+          "num": "0.3.4",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2019-07-28T12:32:54.22809Z"
+        },
+        {
+          "num": "0.3.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2019-05-30T22:17:25.892054Z"
+        }
+      ]
+    },
+    "option-ext": {
+      "max_stable_version": "0.2.0",
+      "newest_version": "0.2.0",
+      "stable_info": {
+        "num": "0.2.0",
+        "license": "MPL-2.0",
+        "checksum": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+        "created_at": "2023-01-11T19:28:05.598091Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.2.0",
+        "license": "MPL-2.0",
+        "checksum": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+        "created_at": "2023-01-11T19:28:05.598091Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/soc/option-ext.git",
+      "updated_at": "2023-01-11T19:28:05.598091Z",
+      "recent_versions": [
+        {
+          "num": "0.2.0",
+          "license": "MPL-2.0",
+          "yanked": false,
+          "created_at": "2023-01-11T19:28:05.598091Z"
+        },
+        {
+          "num": "0.1.0",
+          "license": "MPL-2.0",
+          "yanked": false,
+          "created_at": "2022-01-17T16:08:41.833631Z"
+        }
+      ]
+    },
+    "unicode-ident": {
+      "max_stable_version": "1.0.27",
+      "newest_version": "1.0.27",
+      "stable_info": {
+        "num": "1.0.27",
+        "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+        "checksum": "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563",
+        "created_at": "2026-10-12T04:20:27.796258Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "1.0.27",
+        "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+        "checksum": "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563",
+        "created_at": "2026-10-12T04:20:27.796258Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/dtolnay/unicode-ident",
+      "updated_at": "2026-10-12T04:20:27.796258Z",
+      "recent_versions": [
+        {
+          "num": "1.0.27",
+          "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+          "yanked": false,
+          "created_at": "2026-10-12T04:20:27.796258Z"
+        },
+        {
+          "num": "1.0.26",
+          "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+          "yanked": false,
+          "created_at": "2026-09-17T06:18:03.751388Z"
+        },
+        {
+          "num": "1.0.25",
+          "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+          "yanked": false,
+          "created_at": "2026-09-16T20:51:51.036829Z"
+        },
+        {
+          "num": "1.0.24",
+          "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+          "yanked": false,
+          "created_at": "2026-02-16T02:46:44.304053Z"
+        },
+        {
+          "num": "1.0.23",
+          "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+          "yanked": false,
+          "created_at": "2026-02-08T20:40:18.532867Z"
+        },
+        {
+          "num": "1.0.22",
+          "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+          "yanked": false,
+          "created_at": "2025-10-30T04:16:48.990239Z"
+        },
+        {
+          "num": "1.0.21",
+          "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+          "yanked": true,
+          "created_at": "2025-10-30T04:07:46.125316Z"
+        },
+        {
+          "num": "1.0.20",
+          "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+          "yanked": false,
+          "created_at": "2025-10-21T06:32:36.376556Z"
+        }
+      ]
+    },
+    "windows": {
+      "max_stable_version": "0.101.0",
+      "newest_version": "0.101.0",
+      "stable_info": {
+        "num": "0.101.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "fa86febe1d5f623619e56067e9c6f84c368cf94f9f36df738875a0dc5affd752",
+        "created_at": "2026-11-30T18:04:55.114507Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.101.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "fa86febe1d5f623619e56067e9c6f84c368cf94f9f36df738875a0dc5affd752",
+        "created_at": "2026-11-30T18:04:55.114507Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/microsoft/windows-rs",
+      "updated_at": "2026-11-30T18:04:55.114507Z",
+      "recent_versions": [
+        {
+          "num": "0.101.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-30T18:04:55.114507Z"
+        },
+        {
+          "num": "0.62.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-10-06T19:19:49.704461Z"
+        },
+        {
+          "num": "0.62.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-25T18:10:46.494047Z"
+        },
+        {
+          "num": "0.62.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-04T20:24:13.531582Z"
+        },
+        {
+          "num": "0.61.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-06-12T18:58:32.006216Z"
+        },
+        {
+          "num": "0.61.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": true,
+          "created_at": "2025-06-11T19:34:09.870357Z"
+        },
+        {
+          "num": "0.61.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-03-18T19:11:29.737188Z"
+        },
+        {
+          "num": "0.61.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": true,
+          "created_at": "2025-03-18T14:28:20.212145Z"
+        }
+      ]
+    },
+    "windows-capture": {
+      "max_stable_version": "2.0.1",
+      "newest_version": "2.0.1",
+      "stable_info": {
+        "num": "2.0.1",
+        "license": "MIT",
+        "checksum": "09046acbe9b6d039cde50e8c8178d95bb0f9b33ed7feccc4465dadc5404b31b4",
+        "created_at": "2026-08-08T15:57:20.658205Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "2.0.1",
+        "license": "MIT",
+        "checksum": "09046acbe9b6d039cde50e8c8178d95bb0f9b33ed7feccc4465dadc5404b31b4",
+        "created_at": "2026-08-08T15:57:20.658205Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/NiiightmareXD/windows-capture",
+      "updated_at": "2026-08-08T15:57:20.658205Z",
+      "recent_versions": [
+        {
+          "num": "2.0.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-08-08T15:57:20.658205Z"
+        },
+        {
+          "num": "2.0.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-04-14T17:11:44.535611Z"
+        },
+        {
+          "num": "2.0.0-alpha.7",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2025-09-28T16:31:37.807755Z"
+        },
+        {
+          "num": "2.0.0-alpha.6",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2025-09-27T21:25:24.476842Z"
+        },
+        {
+          "num": "2.0.0-alpha.5",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2025-09-26T14:38:27.241717Z"
+        },
+        {
+          "num": "2.0.0-alpha.4",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2025-09-26T14:30:49.799743Z"
+        },
+        {
+          "num": "2.0.0-alpha.3",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2025-09-26T07:58:30.621813Z"
+        },
+        {
+          "num": "2.0.0-alpha.2",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2025-09-25T15:36:57.401269Z"
+        }
+      ]
+    },
+    "tiny-skia": {
+      "max_stable_version": "0.12.0",
+      "newest_version": "0.12.0",
+      "stable_info": {
+        "num": "0.12.0",
+        "license": "BSD-3-Clause",
+        "checksum": "47ffee5eaaf5527f630fb0e356b90ebdec84d5d18d937c5e440350f88c5a91ea",
+        "created_at": "2026-02-02T20:46:06.26375Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.12.0",
+        "license": "BSD-3-Clause",
+        "checksum": "47ffee5eaaf5527f630fb0e356b90ebdec84d5d18d937c5e440350f88c5a91ea",
+        "created_at": "2026-02-02T20:46:06.26375Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/linebender/tiny-skia",
+      "updated_at": "2026-02-02T20:46:06.26375Z",
+      "recent_versions": [
+        {
+          "num": "0.12.0",
+          "license": "BSD-3-Clause",
+          "yanked": false,
+          "created_at": "2026-02-02T20:46:06.26375Z"
+        },
+        {
+          "num": "0.11.4",
+          "license": "BSD-3-Clause",
+          "yanked": false,
+          "created_at": "2024-02-04T15:18:19.393923Z"
+        },
+        {
+          "num": "0.11.3",
+          "license": "BSD-3-Clause",
+          "yanked": false,
+          "created_at": "2023-12-03T20:22:32.576282Z"
+        },
+        {
+          "num": "0.11.2",
+          "license": "BSD-3-Clause",
+          "yanked": false,
+          "created_at": "2023-10-01T06:22:38.984852Z"
+        },
+        {
+          "num": "0.11.1",
+          "license": "BSD-3-Clause",
+          "yanked": false,
+          "created_at": "2023-06-16T21:11:11.635642Z"
+        },
+        {
+          "num": "0.11.0",
+          "license": "BSD-3-Clause",
+          "yanked": false,
+          "created_at": "2023-06-08T10:50:21.680956Z"
+        },
+        {
+          "num": "0.10.0",
+          "license": "BSD-3-Clause",
+          "yanked": false,
+          "created_at": "2023-05-27T11:52:35.848261Z"
+        },
+        {
+          "num": "0.9.1",
+          "license": "BSD-3-Clause",
+          "yanked": false,
+          "created_at": "2023-05-17T19:46:09.088502Z"
+        }
+      ]
+    },
+    "image": {
+      "max_stable_version": "0.25.10",
+      "newest_version": "0.25.10",
+      "stable_info": {
+        "num": "0.25.10",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104",
+        "created_at": "2026-03-10T16:29:18.250581Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.25.10",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104",
+        "created_at": "2026-03-10T16:29:18.250581Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/image-rs/image",
+      "updated_at": "2026-03-10T16:29:18.250581Z",
+      "recent_versions": [
+        {
+          "num": "0.25.10",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-03-10T16:29:18.250581Z"
+        },
+        {
+          "num": "0.25.9",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-11-15T20:57:27.39485Z"
+        },
+        {
+          "num": "0.25.8",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-03T13:48:17.755476Z"
+        },
+        {
+          "num": "0.25.7",
+          "license": "MIT OR Apache-2.0",
+          "yanked": true,
+          "created_at": "2025-09-01T01:37:52.010367Z"
+        },
+        {
+          "num": "0.25.6",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-03-25T04:25:02.22151Z"
+        },
+        {
+          "num": "0.25.5",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-11-05T09:16:36.672249Z"
+        },
+        {
+          "num": "0.25.4",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-10-17T16:41:26.137286Z"
+        },
+        {
+          "num": "0.25.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": true,
+          "created_at": "2024-10-16T17:28:38.367185Z"
+        }
+      ]
+    },
+    "fast_image_resize": {
+      "max_stable_version": "6.2.0",
+      "newest_version": "6.2.0",
+      "stable_info": {
+        "num": "6.2.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "f056f6b866ac980e0ebf973c6579170fa03285cb79d448435bd4d8fa2a74b511",
+        "created_at": "2026-11-20T16:19:04.877813Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "6.2.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "f056f6b866ac980e0ebf973c6579170fa03285cb79d448435bd4d8fa2a74b511",
+        "created_at": "2026-11-20T16:19:04.877813Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/cykooz/fast_image_resize",
+      "updated_at": "2026-11-20T16:19:04.877813Z",
+      "recent_versions": [
+        {
+          "num": "6.2.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-20T16:19:04.877813Z"
+        },
+        {
+          "num": "6.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-21T22:56:36.383099Z"
+        },
+        {
+          "num": "6.0.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-01-13T20:37:48.021961Z"
+        },
+        {
+          "num": "5.6.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": true,
+          "created_at": "2026-01-07T17:29:42.444489Z"
+        },
+        {
+          "num": "5.5.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-01-02T23:31:43.96977Z"
+        },
+        {
+          "num": "5.4.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-11-28T21:20:14.488208Z"
+        },
+        {
+          "num": "5.3.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-02T19:43:53.710827Z"
+        },
+        {
+          "num": "5.2.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-08-29T20:12:38.964462Z"
+        }
+      ]
+    },
+    "imageproc": {
+      "max_stable_version": "0.27.0",
+      "newest_version": "0.27.0",
+      "stable_info": {
+        "num": "0.27.0",
+        "license": "MIT",
+        "checksum": "c7b27bc0867dc40df08deb53d6e96342db6e0702e7ae33ed09a4eba33e594b05",
+        "created_at": "2026-06-02T21:01:15.659944Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.27.0",
+        "license": "MIT",
+        "checksum": "c7b27bc0867dc40df08deb53d6e96342db6e0702e7ae33ed09a4eba33e594b05",
+        "created_at": "2026-06-02T21:01:15.659944Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/image-rs/imageproc.git",
+      "updated_at": "2026-06-02T21:01:15.659944Z",
+      "recent_versions": [
+        {
+          "num": "0.27.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-06-02T21:01:15.659944Z"
+        },
+        {
+          "num": "0.26.2",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-05-01T10:39:26.280981Z"
+        },
+        {
+          "num": "0.25.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-05-01T10:37:59.335577Z"
+        },
+        {
+          "num": "0.24.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-05-01T10:37:08.489019Z"
+        },
+        {
+          "num": "0.23.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-05-01T09:50:41.936955Z"
+        },
+        {
+          "num": "0.26.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-02-28T19:11:20.724568Z"
+        },
+        {
+          "num": "0.26.0",
+          "license": "MIT",
+          "yanked": true,
+          "created_at": "2026-01-05T00:36:52.847732Z"
+        },
+        {
+          "num": "0.25.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2024-05-19T11:02:39.544673Z"
+        }
+      ]
+    },
+    "clipboard-win": {
+      "max_stable_version": "5.5.0",
+      "newest_version": "5.5.0",
+      "stable_info": {
+        "num": "5.5.0",
+        "license": "BSL-1.0",
+        "checksum": "9b76efc7832e7f5d7c01ab24ca5cd8041a47dd58e2f6054bfb53a815a2b4bf6f",
+        "created_at": "2026-12-05T02:23:50.221732Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "5.5.0",
+        "license": "BSL-1.0",
+        "checksum": "9b76efc7832e7f5d7c01ab24ca5cd8041a47dd58e2f6054bfb53a815a2b4bf6f",
+        "created_at": "2026-12-05T02:23:50.221732Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/DoumanAsh/clipboard-win",
+      "updated_at": "2026-12-05T02:23:50.221732Z",
+      "recent_versions": [
+        {
+          "num": "5.5.0",
+          "license": "BSL-1.0",
+          "yanked": false,
+          "created_at": "2026-12-05T02:23:50.221732Z"
+        },
+        {
+          "num": "5.4.3",
+          "license": "BSL-1.0",
+          "yanked": false,
+          "created_at": "2026-10-23T05:43:13.895629Z"
+        },
+        {
+          "num": "5.4.2",
+          "license": "BSL-1.0",
+          "yanked": false,
+          "created_at": "2026-10-23T05:26:39.364031Z"
+        },
+        {
+          "num": "5.4.1",
+          "license": "BSL-1.0",
+          "yanked": true,
+          "created_at": "2025-07-17T23:38:58.532254Z"
+        },
+        {
+          "num": "5.4.0",
+          "license": "BSL-1.0",
+          "yanked": true,
+          "created_at": "2024-07-07T07:05:57.611833Z"
+        },
+        {
+          "num": "5.3.1",
+          "license": "BSL-1.0",
+          "yanked": true,
+          "created_at": "2024-04-16T12:25:48.381242Z"
+        },
+        {
+          "num": "5.3.0",
+          "license": "BSL-1.0",
+          "yanked": true,
+          "created_at": "2024-03-14T23:53:32.861261Z"
+        },
+        {
+          "num": "5.2.0",
+          "license": "BSL-1.0",
+          "yanked": true,
+          "created_at": "2024-02-20T14:27:34.066333Z"
+        }
+      ]
+    },
+    "rxing": {
+      "max_stable_version": "0.9.4",
+      "newest_version": "0.9.4",
+      "stable_info": {
+        "num": "0.9.4",
+        "license": "Apache-2.0",
+        "checksum": "6fbf2a0e464c316b30b4cab99e898f20a9d8e42ca3d7a767e670c9a330f2202f",
+        "created_at": "2026-11-08T15:27:04.965834Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.9.4",
+        "license": "Apache-2.0",
+        "checksum": "6fbf2a0e464c316b30b4cab99e898f20a9d8e42ca3d7a767e670c9a330f2202f",
+        "created_at": "2026-11-08T15:27:04.965834Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/rxing-core/rxing",
+      "updated_at": "2026-11-08T15:27:04.965834Z",
+      "recent_versions": [
+        {
+          "num": "0.9.4",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-08T15:27:04.965834Z"
+        },
+        {
+          "num": "0.9.3",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-09-16T19:08:24.700528Z"
+        },
+        {
+          "num": "0.9.2",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-22T20:37:42.546747Z"
+        },
+        {
+          "num": "0.9.1",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-06-08T22:25:53.428339Z"
+        },
+        {
+          "num": "0.9.0",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-04-30T15:03:24.14413Z"
+        },
+        {
+          "num": "0.8.6",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-04-30T14:26:08.49564Z"
+        },
+        {
+          "num": "0.8.5",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-02-24T22:22:15.065461Z"
+        },
+        {
+          "num": "0.8.3",
+          "license": "Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-12-03T15:51:19.326428Z"
+        }
+      ]
+    },
+    "quantette": {
+      "max_stable_version": "0.6.0",
+      "newest_version": "0.6.0",
+      "stable_info": {
+        "num": "0.6.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "ba5d37e94c17b8870a5b936001d2845a6782a22ebdb1706c84294eca777f6729",
+        "created_at": "2026-05-15T03:53:44.736428Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.6.0",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "ba5d37e94c17b8870a5b936001d2845a6782a22ebdb1706c84294eca777f6729",
+        "created_at": "2026-05-15T03:53:44.736428Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/IanManske/quantette",
+      "updated_at": "2026-05-15T03:53:44.736428Z",
+      "recent_versions": [
+        {
+          "num": "0.6.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-05-15T03:53:44.736428Z"
+        },
+        {
+          "num": "0.5.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-11-08T04:30:23.429378Z"
+        },
+        {
+          "num": "0.5.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-11-04T05:23:11.767376Z"
+        },
+        {
+          "num": "0.4.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-11-02T02:04:55.373467Z"
+        },
+        {
+          "num": "0.3.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-07-03T05:17:24.85032Z"
+        },
+        {
+          "num": "0.2.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-03-21T20:50:53.695081Z"
+        },
+        {
+          "num": "0.1.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2023-10-28T23:39:11.254454Z"
+        },
+        {
+          "num": "0.1.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2023-10-25T22:03:07.957908Z"
+        }
+      ]
+    },
+    "color_quant": {
+      "max_stable_version": "2.0.0",
+      "newest_version": "2.0.0",
+      "stable_info": {
+        "num": "2.0.0",
+        "license": "MIT",
+        "checksum": "00c1c79b421ca69d94677a49b2ccf389dab3409952aed790594de8fa03b07989",
+        "created_at": "2026-05-09T21:31:46.943812Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "2.0.0",
+        "license": "MIT",
+        "checksum": "00c1c79b421ca69d94677a49b2ccf389dab3409952aed790594de8fa03b07989",
+        "created_at": "2026-05-09T21:31:46.943812Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/image-rs/color_quant.git",
+      "updated_at": "2026-05-09T21:31:46.943812Z",
+      "recent_versions": [
+        {
+          "num": "2.0.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-05-09T21:31:46.943812Z"
+        },
+        {
+          "num": "1.1.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2020-10-09T19:17:17.742242Z"
+        },
+        {
+          "num": "1.0.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2018-06-13T18:26:45.293957Z"
+        },
+        {
+          "num": "1.0.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2015-05-29T12:14:41.935121Z"
+        }
+      ]
+    },
+    "serde": {
+      "max_stable_version": "1.0.230",
+      "newest_version": "1.0.230",
+      "stable_info": {
+        "num": "1.0.230",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9",
+        "created_at": "2026-12-08T22:29:31.624491Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "1.0.230",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9",
+        "created_at": "2026-12-08T22:29:31.624491Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/serde-rs/serde",
+      "updated_at": "2026-12-08T22:29:31.624491Z",
+      "recent_versions": [
+        {
+          "num": "1.0.230",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-08T22:29:31.624491Z"
+        },
+        {
+          "num": "1.0.229",
+          "license": "MIT OR Apache-2.0",
+          "yanked": true,
+          "created_at": "2026-07-18T23:05:13.266456Z"
+        },
+        {
+          "num": "1.0.228",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-27T16:51:35.265429Z"
+        },
+        {
+          "num": "1.0.227",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-25T23:43:08.742811Z"
+        },
+        {
+          "num": "1.0.226",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-20T23:37:58.558002Z"
+        },
+        {
+          "num": "1.0.225",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-16T03:43:57.050243Z"
+        },
+        {
+          "num": "1.0.224",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-15T15:47:07.829179Z"
+        },
+        {
+          "num": "1.0.223",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-14T20:21:05.232207Z"
+        }
+      ]
+    },
+    "serde_json": {
+      "max_stable_version": "1.0.157",
+      "newest_version": "1.0.157",
+      "stable_info": {
+        "num": "1.0.157",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
+        "created_at": "2026-12-07T03:08:15.10803Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "1.0.157",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
+        "created_at": "2026-12-07T03:08:15.10803Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/serde-rs/json",
+      "updated_at": "2026-12-07T03:08:15.10803Z",
+      "recent_versions": [
+        {
+          "num": "1.0.157",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-07T03:08:15.10803Z"
+        },
+        {
+          "num": "1.0.156",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-06T19:34:09.453424Z"
+        },
+        {
+          "num": "1.0.155",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-06T18:51:19.106342Z"
+        },
+        {
+          "num": "1.0.154",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-11T15:31:46.076577Z"
+        },
+        {
+          "num": "1.0.153",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-11T14:19:32.595262Z"
+        },
+        {
+          "num": "1.0.152",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-10T17:04:20.726768Z"
+        },
+        {
+          "num": "1.0.151",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-20T05:54:44.078083Z"
+        },
+        {
+          "num": "1.0.150",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-05-21T20:26:09.944672Z"
+        }
+      ]
+    },
+    "png": {
+      "max_stable_version": "0.18.1",
+      "newest_version": "0.18.1",
+      "stable_info": {
+        "num": "0.18.1",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61",
+        "created_at": "2026-02-14T16:24:10.825565Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.18.1",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61",
+        "created_at": "2026-02-14T16:24:10.825565Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/image-rs/image-png",
+      "updated_at": "2026-02-14T16:24:10.825565Z",
+      "recent_versions": [
+        {
+          "num": "0.18.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-02-14T16:24:10.825565Z"
+        },
+        {
+          "num": "0.18.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-08-29T16:47:32.311206Z"
+        },
+        {
+          "num": "0.18.0-rc.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-07-02T12:12:57.595078Z"
+        },
+        {
+          "num": "0.18.0-rc.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-06-10T07:29:55.278432Z"
+        },
+        {
+          "num": "0.18.0-rc",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-03-03T06:13:33.219893Z"
+        },
+        {
+          "num": "0.17.16",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-12-20T07:54:34.188924Z"
+        },
+        {
+          "num": "0.17.15",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-12-07T01:22:58.702953Z"
+        },
+        {
+          "num": "0.17.14",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2024-09-27T19:04:54.464723Z"
+        }
+      ]
+    },
+    "fontdue": {
+      "max_stable_version": "0.9.5",
+      "newest_version": "0.9.5",
+      "stable_info": {
+        "num": "0.9.5",
+        "license": "MIT OR Apache-2.0 OR Zlib",
+        "checksum": "e796cb6894e6418daacea84b28dd4f98d3b32c74d5bb452ba1ecfbf5ad8e84ca",
+        "created_at": "2026-10-19T00:33:48.433238Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.9.5",
+        "license": "MIT OR Apache-2.0 OR Zlib",
+        "checksum": "e796cb6894e6418daacea84b28dd4f98d3b32c74d5bb452ba1ecfbf5ad8e84ca",
+        "created_at": "2026-10-19T00:33:48.433238Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/mooman219/fontdue",
+      "updated_at": "2026-10-19T00:33:48.433238Z",
+      "recent_versions": [
+        {
+          "num": "0.9.5",
+          "license": "MIT OR Apache-2.0 OR Zlib",
+          "yanked": false,
+          "created_at": "2026-10-19T00:33:48.433238Z"
+        },
+        {
+          "num": "0.9.4",
+          "license": "MIT OR Apache-2.0 OR Zlib",
+          "yanked": false,
+          "created_at": "2026-07-29T08:12:14.845063Z"
+        },
+        {
+          "num": "0.9.3",
+          "license": "MIT OR Apache-2.0 OR Zlib",
+          "yanked": false,
+          "created_at": "2025-02-12T10:26:57.91822Z"
+        },
+        {
+          "num": "0.9.2",
+          "license": "MIT OR Apache-2.0 OR Zlib",
+          "yanked": false,
+          "created_at": "2024-06-10T08:12:11.222115Z"
+        },
+        {
+          "num": "0.9.1",
+          "license": "MIT OR Apache-2.0 OR Zlib",
+          "yanked": false,
+          "created_at": "2024-06-05T21:52:38.968653Z"
+        },
+        {
+          "num": "0.9.0",
+          "license": "MIT OR Apache-2.0 OR Zlib",
+          "yanked": false,
+          "created_at": "2024-05-13T23:02:02.315203Z"
+        },
+        {
+          "num": "0.8.0",
+          "license": "MIT OR Apache-2.0 OR Zlib",
+          "yanked": false,
+          "created_at": "2023-11-26T03:35:25.647673Z"
+        },
+        {
+          "num": "0.7.4",
+          "license": "MIT OR Apache-2.0 OR Zlib",
+          "yanked": true,
+          "created_at": "2023-11-26T00:13:28.025112Z"
+        }
+      ]
+    },
+    "libsqlite3-sys": {
+      "max_stable_version": "0.41.0",
+      "newest_version": "0.41.0",
+      "stable_info": {
+        "num": "0.41.0",
+        "license": "MIT",
+        "checksum": "7afda52a0fe64b054cb7027592478e1121f85e3a81cb767e9920eeb4578572aa",
+        "created_at": "2026-12-10T13:40:41.700443Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.41.0",
+        "license": "MIT",
+        "checksum": "7afda52a0fe64b054cb7027592478e1121f85e3a81cb767e9920eeb4578572aa",
+        "created_at": "2026-12-10T13:40:41.700443Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/rusqlite/rusqlite",
+      "updated_at": "2026-12-10T13:40:41.700443Z",
+      "recent_versions": [
+        {
+          "num": "0.41.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-12-10T13:40:41.700443Z"
+        },
+        {
+          "num": "0.40.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-11-11T06:46:44.116774Z"
+        },
+        {
+          "num": "0.39.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-10-25T05:20:35.644463Z"
+        },
+        {
+          "num": "0.39.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-10-24T10:35:02.137307Z"
+        },
+        {
+          "num": "0.38.2",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-08-08T14:21:30.774453Z"
+        },
+        {
+          "num": "0.38.1",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-06-06T06:21:27.20924Z"
+        },
+        {
+          "num": "0.38.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-05-26T04:29:23.726313Z"
+        },
+        {
+          "num": "0.37.0",
+          "license": "MIT",
+          "yanked": false,
+          "created_at": "2026-03-15T10:35:25.809035Z"
+        }
+      ]
+    },
+    "cargo-deny": {
+      "max_stable_version": "0.22.3",
+      "newest_version": "0.22.3",
+      "stable_info": {
+        "num": "0.22.3",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "39c10a2c29076ff15e0d74433ec96de99e81b24b8d96d1d45dd9cea2b6cfd506",
+        "created_at": "2026-12-03T09:23:25.251245Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.22.3",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "39c10a2c29076ff15e0d74433ec96de99e81b24b8d96d1d45dd9cea2b6cfd506",
+        "created_at": "2026-12-03T09:23:25.251245Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/EmbarkStudios/cargo-deny",
+      "updated_at": "2026-12-03T09:23:25.251245Z",
+      "recent_versions": [
+        {
+          "num": "0.22.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-12-03T09:23:25.251245Z"
+        },
+        {
+          "num": "0.22.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-27T15:37:04.210551Z"
+        },
+        {
+          "num": "0.22.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-24T16:12:39.176768Z"
+        },
+        {
+          "num": "0.22.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-19T16:23:37.310465Z"
+        },
+        {
+          "num": "0.21.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-11-16T14:28:12.176313Z"
+        },
+        {
+          "num": "0.20.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-09T17:58:09.303885Z"
+        },
+        {
+          "num": "0.20.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-09T17:53:05.777116Z"
+        },
+        {
+          "num": "0.20.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-07-09T17:27:30.251114Z"
+        }
+      ]
+    },
+    "cargo-about": {
+      "max_stable_version": "0.9.3",
+      "newest_version": "0.9.3",
+      "stable_info": {
+        "num": "0.9.3",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "f2309e4e7cd6fbb25c4c8d68e69c728936dec58a0cb7940dcb382d5be32aa52b",
+        "created_at": "2026-10-26T10:34:46.762471Z",
+        "yanked": false
+      },
+      "newest_info": {
+        "num": "0.9.3",
+        "license": "MIT OR Apache-2.0",
+        "checksum": "f2309e4e7cd6fbb25c4c8d68e69c728936dec58a0cb7940dcb382d5be32aa52b",
+        "created_at": "2026-10-26T10:34:46.762471Z",
+        "yanked": false
+      },
+      "repository": "https://github.com/EmbarkStudios/cargo-about",
+      "updated_at": "2026-10-26T10:34:46.762471Z",
+      "recent_versions": [
+        {
+          "num": "0.9.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-10-26T10:34:46.762471Z"
+        },
+        {
+          "num": "0.9.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-08-18T14:51:10.657384Z"
+        },
+        {
+          "num": "0.9.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-06-30T08:50:35.996285Z"
+        },
+        {
+          "num": "0.9.0",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2026-04-24T13:42:45.449852Z"
+        },
+        {
+          "num": "0.8.4",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-12-04T10:23:51.273335Z"
+        },
+        {
+          "num": "0.8.3",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-12-02T09:47:48.957323Z"
+        },
+        {
+          "num": "0.8.2",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-19T06:54:06.864252Z"
+        },
+        {
+          "num": "0.8.1",
+          "license": "MIT OR Apache-2.0",
+          "yanked": false,
+          "created_at": "2025-09-18T07:19:06.365128Z"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+# 日時(JST)	種別	検索語またはURL	備考
+2026-12-21T00:35:31	git-ls-remote	https://github.com/simmzl/QuickShot.git	refs のみ
+2026-12-21T00:35:40	api	https://api.github.com/repos/simmzl/QuickShot/git/trees/c4da0a5ec9f8287244600f827f8a64a0929ff831?recursive=1	ファイル名のみ
+2026-12-21T00:35:40	api	https://api.github.com/repos/simmzl/QuickShot	メタ情報
+2026-12-21T00:36:36	raw	https://raw.githubusercontent.com/simmzl/QuickShot/c4da0a5ec9f8287244600f827f8a64a0929ff831/{Cargo.toml,Cargo.lock,README.md,README.zh-CN.md,assets/fonts/LICENSE}	ソースコードは取得していない
+2026-12-21T00:36:57	url	https://www.apache.org/licenses/LICENSE-2.0.txt	自作分の LICENSE
+2026-12-21T00:37:35	api	https://crates.io/api/v1/crates/<42 クレート>	provenance/recheck/cratesio-2026-12-21.json
+2026-12-21T00:38〜00:49	cargo	crates.io index・配布物（cargo generate-lockfile／fetch）、RustSec advisory-db（cargo deny）	
+2026-12-21T00:50:15	git-ls-remote+api	vkardin/snapt, Busbar2297/screenit, finalpantasy/Snipping-Tool-Ultralite, bitcoin-verse/nano-snipper, ReviseTouch/snipdeck	tree はファイル名のみ
+2026-12-21T00:50:40	raw	上の5リポジトリの LICENSE*・README.md・Cargo.toml（Ultralite は THIRD_PARTY_NOTICES.md）	ソースコードは取得していない
+2026-12-21T00:51:14	git-ls-remote+api	Real-Fruit-Snacks/HydroShot（404）, lucide-icons/lucide	
+2026-12-21T00:51:20	raw	https://raw.githubusercontent.com/lucide-icons/lucide/800d7ece06c5849706e449a2de95437cdc769bf8/LICENSE	
+2026-12-21T00:52:48	url	https://static.crates.io/crates/{ocr-rs/2.4.1,clipboard-rs/0.3.6,directories/6.0.0,cosmic-text/0.19.0,opencv/0.102.0}	配布物
+2026-12-21T00:52	webfetch	learn.microsoft.com：setwindowdisplayaffinity, graphicscapturesession.isborderrequired, graphicscaptureaccess.requestaccessasync, graphicscaptureaccesskind, ocrengine.maximagedimension, registerhotkey, openclipboard, emptyclipboard, iuiautomation2, notifyicondataw	取得エージェント経由
+2026-12-21T00:52	webfetch	learn.microsoft.com/lifecycle/products/windows-10-home-and-pro, learn.microsoft.com/windows/whats-new/extended-security-updates, www.microsoft.com/en-us/windows/extended-security-updates, getsharex.com/changelog	取得エージェント経由。ShareX はソースを開いていない
+2026-12-21T01:00:44	api	repos/{DoumanAsh/clipboard-win,harfbuzz/harfrust,aclysma/profiling,IanManske/quantette,etemesi254/zune-image}/git/trees/<vcs_sha>	ファイル名のみ
+2026-12-21T01:01:06	raw	上の5リポジトリの該当 SHA の LICENSE 類	追補の本文
+# 自己記録（実行基盤の会話ログからの機械的な書き出しではない。PLAN-v2 4章 第7条4）

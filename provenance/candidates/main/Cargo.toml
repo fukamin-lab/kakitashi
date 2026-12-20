@@ -1,0 +1,46 @@
+# G0-3：本体候補の依存。依存の列挙と台帳作成のためだけの擬似パッケージ（ビルドしない）。
+# 本体のワークスペースには含めない（PLAN-v2 3.1：G3 まで本体のクレートに依存を足さない）。
+# 候補の出典：DESIGN 3.2、PLAN-v2 6章・ADR-006/009 の比較対象。2026-12-21 に G1a 報告 (c) c-2 の主な候補（9系統）を反映（下の「G1a より」）。
+[package]
+name = "kakitashi-candidates-main"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+path = "lib.rs"
+
+[workspace]
+
+[dependencies]
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectWrite", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Com", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_System_Performance", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Graphics_Imaging", "Media_Ocr", "Globalization", "Storage_Streams", "Foundation", "Foundation_Collections"] }
+windows-capture = "2.0.1"
+tiny-skia = "0.12"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+cosmic-text = "0.19"
+fast_image_resize = "6.2"
+imageproc = { version = "0.27", default-features = false }
+tray-icon = "0.28"
+muda = "0.22"
+global-hotkey = "0.11"
+arboard = "3.7"
+clipboard-win = "5.5"
+rqrr = "0.11"
+rxing = "0.9.4"  # 注：rxing 0.9.4 は image を =0.25.8 に固定する（2026-12-21 の解決で判明。ADR-006 の材料）
+gif = "0.14"
+quantette = "0.6"
+color_quant = "2.0"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1.2"
+# ---- G1a より（docs/g1a-report.md (c) c-2 の主な候補。2026-12-21 反映。版は crates.io の最新で解決。QuickShot の固定版ではない）----
+xcap = "0.10.2"            # G2(a) の比較経路。0.9 系との比較は U-4（未決定）。試作用集合に 0.9 系も置いた
+png = "0.18"               # image 経由ではなく直接の候補として
+windows-sys = { version = "0.61", features = ["Win32_Foundation"] }  # windows との一系統化は ADR-009
+windows-registry = "0.6"   # 自動起動を API で書く場合の候補（G1a b-12）
+rfd = "0.15"               # 保存ダイアログの候補（比べるかは U-5、未決定）
+
+[build-dependencies]
+winresource = "0.1"        # exe のアイコン埋め込みの候補（ビルド時に外部ツールを呼ぶ。台帳の書き方は U-6 として G0 で記録）

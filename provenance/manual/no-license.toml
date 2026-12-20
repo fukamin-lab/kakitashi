@@ -1,0 +1,177 @@
+# LICENSE 実物なしクレートの扱い（PLAN-v2 3.2.2-2）。build_ledger.py が台帳の該当項目へ反映する。
+# 確認：2026-12-21T01:00:44+09:00〜01:01:06+09:00、gh api repos/<repo>/git/trees/<vcs_sha>（ファイル名）と raw.githubusercontent.com/<repo>/<vcs_sha>/<file>（本文）。写しの git blob SHA は tree の値と一致。
+
+[[crate_override]]
+name = "block2"
+version = "0.6.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "clipboard-win"
+version = "5.5.0"
+notice = "cargo-about+supplement:clipboard-win-5.5.0.txt"
+treatment = "配布物の vcs SHA（a71229f8eab0…）の github.com/DoumanAsh/clipboard-win から本文（LICENSE）を取り、追補 notices-supplement/clipboard-win-5.5.0.txt で載せる（著作権行を含む）。写し：provenance/evidence/clipboard-win/<checksum>/repo-a71229f8eab05000491982a0e6b4b3e66b3e0c6c/"
+notes = "LICENSE 実物なし → リポジトリの該当 commit から本文を取得して追補（cargo about の汎用本文は著作権行を欠くため）"
+
+[[crate_override]]
+name = "cookie-factory"
+version = "0.3.3"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "dispatch2"
+version = "0.3.1"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "drm-fourcc"
+version = "2.2.0"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "gbm-sys"
+version = "0.4.0"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "gl"
+version = "0.14.0"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "gl_generator"
+version = "0.14.0"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "harfrust"
+version = "0.5.2"
+notice = "cargo-about+supplement:harfrust-0.5.2.txt"
+treatment = "配布物の vcs SHA（efdae3142ab7…）の github.com/harfbuzz/harfrust から本文（LICENSE）を取り、追補 notices-supplement/harfrust-0.5.2.txt で載せる（著作権行を含む）。写し：provenance/evidence/harfrust/<checksum>/repo-efdae3142ab76a2f1524d72cff9e3dfdc5afd7ca/"
+notes = "LICENSE 実物なし → リポジトリの該当 commit から本文を取得して追補（cargo about の汎用本文は著作権行を欠くため）"
+
+[[crate_override]]
+name = "khronos_api"
+version = "3.1.0"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "libappindicator-sys"
+version = "0.10.0"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "libwayshot-xcap"
+version = "0.3.3"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2"
+version = "0.6.5"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-app-kit"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-core-audio"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-core-audio-types"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-core-foundation"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-core-graphics"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-core-media"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-core-video"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-encode"
+version = "4.1.0"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-foundation"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-io-surface"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-screen-capture-kit"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "objc2-ui-kit"
+version = "0.3.2"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "profiling"
+version = "1.0.18"
+notice = "cargo-about+supplement:profiling-1.0.18.txt"
+treatment = "配布物の vcs SHA（8271551172eb…）の github.com/aclysma/profiling から本文（LICENSE-MIT, LICENSE-APACHE）を取り、追補 notices-supplement/profiling-1.0.18.txt で載せる（著作権行を含む）。写し：provenance/evidence/profiling/<checksum>/repo-8271551172eb6fa4cba47369aedd93790c623df9/"
+notes = "LICENSE 実物なし → リポジトリの該当 commit から本文を取得して追補（cargo about の汎用本文は著作権行を欠くため）"
+
+[[crate_override]]
+name = "profiling-procmacros"
+version = "1.0.18"
+notice = "cargo-about+supplement:profiling-procmacros-1.0.18.txt"
+treatment = "配布物の vcs SHA（8271551172eb…）の github.com/aclysma/profiling から本文（LICENSE-MIT, LICENSE-APACHE）を取り、追補 notices-supplement/profiling-procmacros-1.0.18.txt で載せる（著作権行を含む）。写し：provenance/evidence/profiling-procmacros/<checksum>/repo-8271551172eb6fa4cba47369aedd93790c623df9/"
+notes = "LICENSE 実物なし → リポジトリの該当 commit から本文を取得して追補（cargo about の汎用本文は著作権行を欠くため）"
+
+[[crate_override]]
+name = "quantette"
+version = "0.6.0"
+notice = "cargo-about+supplement:quantette-0.6.0.txt"
+treatment = "配布物の vcs SHA（066855ad3efb…）の github.com/IanManske/quantette から本文（LICENSE-MIT, LICENSE-APACHE）を取り、追補 notices-supplement/quantette-0.6.0.txt で載せる（著作権行を含む）。写し：provenance/evidence/quantette/<checksum>/repo-066855ad3efb4143c3b901c812f80b9b17f8f303/"
+notes = "LICENSE 実物なし → リポジトリの該当 commit から本文を取得して追補（cargo about の汎用本文は著作権行を欠くため）"
+
+[[crate_override]]
+name = "rsqlite-vfs"
+version = "0.2.0"
+treatment = "x86_64-pc-windows-msvc のビルドに入らない（cargo tree／cargo about で確認）。表示の対象外なので追補しない。将来ターゲットに入るなら、リポジトリの該当 SHA から本文を取って追補するか採用を見直す"
+
+[[crate_override]]
+name = "zune-core"
+version = "0.4.12"
+notice = "cargo-about+supplement:zune-core-0.4.12.txt"
+treatment = "配布物の vcs SHA（f8fbb123d5ed…）の github.com/etemesi254/zune-image から本文（LICENSE.md, LICENSE-ZLIB）を取り、追補 notices-supplement/zune-core-0.4.12.txt で載せる（著作権行を含む）。写し：provenance/evidence/zune-core/<checksum>/repo-f8fbb123d5ed04441e8324a555bfcda0cb1bd28f/"
+notes = "LICENSE 実物なし → リポジトリの該当 commit から本文を取得して追補（cargo about の汎用本文は著作権行を欠くため）"
+
+[[crate_override]]
+name = "zune-jpeg"
+version = "0.4.21"
+notice = "cargo-about+supplement:zune-jpeg-0.4.21.txt"
+treatment = "配布物の vcs SHA（fa2c767a01d7…）の github.com/etemesi254/zune-image から本文（LICENSE.md, LICENSE-ZLIB）を取り、追補 notices-supplement/zune-jpeg-0.4.21.txt で載せる（著作権行を含む）。写し：provenance/evidence/zune-jpeg/<checksum>/repo-fa2c767a01d7d9373911d0bf63e0588553d67e0e/"
+notes = "LICENSE 実物なし → リポジトリの該当 commit から本文を取得して追補（cargo about の汎用本文は著作権行を欠くため）"
+
+[[crate_override]]
+name = "libsqlite3-sys"
+version = "0.41.0"
+notice = "cargo-about+supplement:libsqlite3-sys-0.41.0-bundled-sqlite.txt"
+notes = "bundled 機能で SQLite 3.55.0（C、パブリックドメイン）を静的リンクする。Rust 以外のコードとして追補で載せる（PLAN-v2 5.4）"

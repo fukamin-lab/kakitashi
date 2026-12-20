@@ -1,0 +1,20 @@
+# Kakitashi workspace（段0の骨組み。G3 まで依存を足さない：PLAN-v2 3.1）
+[workspace]
+resolver = "3"
+members = [
+    "crates/doc",
+    "crates/render",
+    "crates/platform",
+    "crates/capture",
+    "crates/store",
+    "crates/features",
+    "crates/app",
+    "xtask",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+rust-version = "1.98"

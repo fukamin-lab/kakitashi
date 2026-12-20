@@ -1,0 +1,66 @@
+# 手で書く台帳項目：ツール（PLAN-v2 3.2.2-7）と、Cargo.lock に載らない表示対象（Rust 標準ライブラリ）。
+
+[[entry]]
+kind = "tool"
+name = "cargo-deny"
+version = "0.22.3"
+source = "https://crates.io/crates/cargo-deny/0.22.3"
+revision = "39c10a2c29076ff15e0d74433ec96de99e81b24b8d96d1d45dd9cea2b6cfd506"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/tools/cargo-deny-0.22.3/LICENSE-APACHE", sha256 = "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90" },
+  { path = "provenance/evidence/tools/cargo-deny-0.22.3/LICENSE-MIT", sha256 = "090a294a492ab2f41388252312a65cf2f0e423330b721a68c6665ac64766753b" },
+  { path = "provenance/evidence/tools/cargo-deny-0.22.3/Cargo.lock", sha256 = "768dcb312952d9dbf1464fa3c48514c477d9f4d62f4145aadf5d9aef2a268ad6" },
+]
+evidence = "provenance/evidence/tools/cargo-deny-0.22.3/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役）"
+checked_at = "2026-12-21T00:44:32+09:00（導入完了）"
+method = "cargo install --locked cargo-deny（rustc 1.98.1、既定の機能）。revision は crates.io API の checksum。依存は配布物の Cargo.lock（188 パッケージ）で固定"
+verdict = "allow"
+notice = "none"
+notice_file = "no"
+targets = "no"
+sets = ["tool"]
+notes = "開発時のツールで配布物に入らない。導入時に cargo が『serde／serde_core／serde_derive 1.0.229 は yanked』と警告（--locked のため同梱の Cargo.lock のまま）。"
+
+[[entry]]
+kind = "tool"
+name = "cargo-about"
+version = "0.9.3"
+source = "https://crates.io/crates/cargo-about/0.9.3"
+revision = "f2309e4e7cd6fbb25c4c8d68e69c728936dec58a0cb7940dcb382d5be32aa52b"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/tools/cargo-about-0.9.3/LICENSE-APACHE", sha256 = "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90" },
+  { path = "provenance/evidence/tools/cargo-about-0.9.3/LICENSE-MIT", sha256 = "090a294a492ab2f41388252312a65cf2f0e423330b721a68c6665ac64766753b" },
+  { path = "provenance/evidence/tools/cargo-about-0.9.3/Cargo.lock", sha256 = "49f19333a375e6034ab204cedb503fb58f217eadf822beae0d790ba146f1b6bf" },
+]
+evidence = "provenance/evidence/tools/cargo-about-0.9.3/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役）"
+checked_at = "2026-12-21T00:53:16+09:00（導入完了）"
+method = "cargo install --locked cargo-about --version 0.9.3 --features cli（rustc 1.98.1）。revision は crates.io API の checksum。依存は配布物の Cargo.lock（216 パッケージ）で固定"
+verdict = "allow"
+notice = "none"
+notice_file = "no"
+targets = "no"
+sets = ["tool"]
+notes = "0.9.3 は既定の機能では実行ファイルが入らず（『bin cargo-about requires the features: cli』）、--features cli が要った。about.toml の no-clearly-defined は 0.9.3 では真偽値として受け付けず、外した（生成は --frozen でネットワークを使わない）。serde 1.0.229 系の yanked 警告あり。"
+
+[[entry]]
+kind = "tool"
+name = "rust-toolchain（rustc／標準ライブラリ）"
+version = "1.98.1（48a229ceaefd4985c50990b14116b6d856af0985、2026-09-01）"
+source = "rustup stable-x86_64-pc-windows-msvc"
+revision = "48a229ceaefd4985c50990b14116b6d856af0985"
+license_spdx = "Apache-2.0 OR MIT（標準ライブラリ。例外は COPYRIGHT-library に列挙）"
+license_files = [ { path = "provenance/evidence/rust-toolchain/1.98.1-48a229ceaefd4985c50990b14116b6d856af0985/COPYRIGHT-library.html", sha256 = "68129500b616d5838629e68f55ff3aed5e096dacf60ce9eb41bbe599a563afa6" } ]
+evidence = "provenance/evidence/rust-toolchain/1.98.1-48a229ceaefd4985c50990b14116b6d856af0985/"
+checked_by = "claude-code/b0d03e0f-afb5-47b2-9161-792aabfbf1c8（調査・台帳役）"
+checked_at = "2026-12-21T01:02+09:00"
+method = "rustc -vV; ~/.rustup/toolchains/stable-x86_64-pc-windows-msvc/share/doc/rust/COPYRIGHT-library.html を写し、タグを機械的に除いた本文を追補にした"
+verdict = "allow"
+notice = "supplement:rust-std-1.98.1.txt"
+notice_file = "no"
+targets = "yes"
+sets = ["spikes", "main"]
+notes = "Cargo.lock に載らない標準ライブラリとその内部依存（PLAN-v2 5.4）。rust-toolchain.toml で 1.98.1 に固定。"

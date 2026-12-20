@@ -1,0 +1,11 @@
+[package]
+name = "xtask"
+description = "Kakitashi のローカル検査スクリプト（第三者表示の連結と鮮度検査、追補と台帳の対応、資産の持ち込み走査）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# 依存を持たない（PLAN-v2 3.1：G3 の前は依存を持たないワークスペースの骨組みだけ）

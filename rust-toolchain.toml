@@ -1,0 +1,6 @@
+# 段0 で使ったツールチェイン（G0 の記録：docs/environment.md）。変えるときは台帳と ADR-009 を更新する。
+[toolchain]
+channel = "1.98.1"
+targets = ["x86_64-pc-windows-msvc"]
+profile = "minimal"
+components = ["rustfmt", "clippy"]
