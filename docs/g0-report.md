@@ -110,3 +110,6 @@ c-1 にあって候補集合に足さなかったもの：
 - コミット前の検査（2026-12-21T08:57）：`cargo xtask check --set spikes|main` が両方 ok、`cargo test -p xtask` が通過、`cargo check --workspace` が ok、ワークスペースの `cargo deny check` が ok。
 - 秘密・私的データらしいファイル（.env、鍵、認証情報）と、監査用フォルダの差分メモは `kakitashi/` の中に無いことを確かめた（後者は開いていない。置き場は `kakitashi/` の外）。
 - 改行の扱い：この PC の git はシステム設定で `core.autocrlf=true`。最初のコミットでは CRLF や混在の 28 ファイル（根拠の写しの LICENSE 類 17、ledger.toml、候補集合の Cargo.toml・about-output.txt など）が LF に変えられて保存されたので、`.gitattributes`（`* -text`）を置いて変換を止め、`git add --renormalize .` で保存し直してから、そのコミットを直した（push 前のローカルのコミット）。直した後、保存した中身と作業ツリーのバイトが全ファイルで一致することを確かめた。
+- 別の場所への `git clone`（ローカル、スクラッチパッド）でも `cargo xtask check --set spikes|main` が両方 ok になり、取り出した中身が HEAD と一致した。ただし根拠の写しのパスが長い（最長でおよそ 200 文字）ため、深いフォルダに clone すると Windows の 260 文字制限で取り出しが失敗した。`git -c core.longpaths=true` を付けると取り出せた（設定は変えていない）。浅い場所（`C:\dev\…` 程度）なら問題ない。
+- **初回コミット（`git log -1` の先頭ハッシュ）：`3ce50925d998bf24f3ff35eb5c7177f3d637e019`**（2026-12-21 08:57:30 +0900、ブランチ main）。
+- この追記は、その後の2つ目のコミット（報告への追記だけ）に入れた。
