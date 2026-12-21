@@ -25,7 +25,7 @@ windows = { version = "=0.101.0", features = [
     "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture",
     "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_System_Performance",
     "Win32_System_ProcessStatus", "Win32_System_StationsAndDesktops", "Win32_System_SystemInformation",
-    "Win32_Security", "Win32_Globalization",
+    "Win32_Security", "Win32_Globalization", "Win32_Graphics_Dwm",
     "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Graphics_Imaging",
     "Media_Ocr", "Globalization", "Storage_Streams", "Foundation", "Foundation_Collections",
 ] }

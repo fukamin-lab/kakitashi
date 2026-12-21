@@ -1,0 +1,9 @@
+# 2026-12-21T22:25:16.539+09:00
+monitor	\\.\DISPLAY1	primary=true	rect=(0,0)-(1920,1080)	dpi=120 (125%)
+monitor	\\.\DISPLAY2	primary=false	rect=(1920,0)-(3840,1080)	dpi=96 (100%)
+total_pixels	4147200
+peak_memory_pass_line(px*4*3+50MiB)	102195200 bytes = 97.5 MiB
+peak_memory_floor(x1.5)	146.2 MiB
+GraphicsCaptureSession::IsSupported	Ok(true)
+dxgi_output	0	\\.\DISPLAY1	attached=true
+dxgi_output	1	\\.\DISPLAY2	attached=true

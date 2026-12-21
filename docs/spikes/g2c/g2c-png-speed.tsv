@@ -1,0 +1,7 @@
+image	compression	encode_ms(median of 5)	bytes	(2026-12-21T22:17:44.742+09:00)
+4K 3840x2160	Fastest	28.9	1632436
+4K 3840x2160	Fast	23.9	207495
+4K 3840x2160	Balanced	184.6	66060
+FHD 1920x1080	Fastest	8.6	624949
+FHD 1920x1080	Fast	7.2	58566
+FHD 1920x1080	Balanced	53.0	21505

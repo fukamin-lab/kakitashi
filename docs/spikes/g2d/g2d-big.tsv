@@ -1,0 +1,9 @@
+case	strategy	w	h	ocr_ms_total	lines_ocr	note	(2026-12-21T22:13:09.518+09:00; MaxImageDimension=10000)
+big2	direct	720	4528	2126.2	150	
+big2	downscale_to_2600(x0.574)	413	2600	2104.9	145	
+big2	downscale_to_10000(x1.000)	720	4528	2014.7	150	
+big2	tiles(h=2500,overlap=200,n=2)	720	4528	2214.8	150	
+big5	direct	720	11248	-	0	error HRESULT(0x80070057) Image dimensions are too large! Check MaxImageDimension for maximum allowed image dimensions.
+big5	downscale_to_2600(x0.231)	166	2600	48.4	0	
+big5	downscale_to_10000(x0.889)	640	10000	5283.5	391	
+big5	tiles(h=2500,overlap=200,n=5)	720	11248	5440.3	375	

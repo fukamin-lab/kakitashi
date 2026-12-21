@@ -1,0 +1,9 @@
+time	2026-12-21T21:58:01.189+09:00
+MaxImageDimension	10000
+AvailableRecognizerLanguages	ja
+TryCreateFromLanguage(ja)	IsLanguageSupported=true	Ok(engine lang=ja)
+TryCreateFromLanguage(ja-JP)	IsLanguageSupported=true	Ok(engine lang=ja)
+TryCreateFromLanguage(en-US)	IsLanguageSupported=false	Err(HRESULT(0x00000000) この操作を正しく終了しました。)
+TryCreateFromLanguage(en)	IsLanguageSupported=false	Err(HRESULT(0x00000000) この操作を正しく終了しました。)
+TryCreateFromLanguage(zh-Hans)	IsLanguageSupported=false	Err(HRESULT(0x00000000) この操作を正しく終了しました。)
+TryCreateFromUserProfileLanguages	Ok(lang=ja)

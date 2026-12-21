@@ -1,0 +1,12 @@
+# 日時(JST)	種別	検索語またはURL	備考
+# セッション：claude-code 0e72202d-0912-473d-9492-d7318ab27401（G2 実装・実測役）。自己記録（実行基盤のツール記録からの機械的な書き出しではない。PLAN-v2 4章 第7条4）。
+# Web 検索・Web 取得・リポジトリの clone は行っていない。区分 II・II' のファイルは開いていない（QuickShot は docs/g1a-report.md の文章だけ）。
+2026-12-21T21:30	local-read	docs/g1a-report.md, docs/g0-report.md, docs/environment.md, provenance/recheck/recheck-list.md	計画の入力（文章）
+2026-12-21T21:31	registry-read	HKCU\Software\Microsoft\Clipboard, HKLM\SOFTWARE\Policies\Microsoft\Windows\System, HKCU\Control Panel\Keyboard, HKLM App Paths, Get-AppxPackage	読み取りのみ
+2026-12-21T21:33	crate-source	~/.cargo/registry/src/…/xcap-0.9.11/{Cargo.toml,src/windows/capture.rs,src/windows/impl_monitor.rs}（features と分岐の確認）	F1。G0 台帳の allow のクレート
+2026-12-21T21:36	crate-source	~/.cargo/registry/src/…/windows-0.101.0/{Cargo.toml,src/Windows/**/mod.rs}（関数の型の確認）	G0 台帳の allow のクレート
+2026-12-21T21:38	crate-source	~/.cargo/registry/src/…/cosmic-text-0.19.0/src/{buffer.rs,layout.rs,attrs.rs,font/system.rs}、fontdb-0.23.0/src/lib.rs（公開 API の確認）	同上
+2026-12-21T21:47	registry-read	HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\FontLink\SystemLink（Segoe UI）	読み取りのみ
+2026-12-21T21:56	crate-source	~/.cargo/registry/src/…/windows-future-0.101.0/src/*.rs, windows-strings-0.101.0/src/hstring.rs	同上
+2026-12-21T22:14	crate-source	~/.cargo/registry/src/…/arboard-3.7.0/src/platform/windows.rs（exclude_* と image の経路）、png-0.18.1/src/common.rs（Compression）	F9・除外形式。同上
+2026-12-21T22:19	crate-source	~/.cargo/registry/src/…/global-hotkey-0.11.0/src/platform_impl/windows/mod.rs, src/hotkey.rs	同上

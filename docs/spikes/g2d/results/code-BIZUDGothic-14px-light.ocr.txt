@@ -1,0 +1,166 @@
+f (scale
+null) { throw new E 「 「 ( ” 一 時 フ ァ イ ル は 使 わ な い ” ) :
+fn 眦 円 e lines(count: u32 ) → Result く String, Error> {
+scale. push(rect. clone()); 〃 行 の 高 さ を そ ろ え る
+「 e れ 「 n helght * 2570 + len(scale)
+def し d - ヨ 新 ge ( fr e , he 国 ht = 3045 ) :
+4 倍 率 に 合 わ せ て 座 標 を 変 換
+•f 5 ( 引 e > 705 { return E げ ( E 「 印 「 : : T 囲 い 円 e ) : }
+const MAX RECT. usize = 1528 ,
+fn load_image(rect: u32 ) → Result く String, Error> {
+f (width
+null) { throw new E 「 印 「 ( ” 失 敗 し た ら 再 試 行 す る ” ) :
+f (count
+null) { throw new E 「 印 「 ( ” 最 大 2500 px ま で ” ) :
+「 e れ 「 n index * 38 圏 十 len(scale)
+4 最 大 2500 px ま で
+4 こ こ で 所 有 者 の 窓 を 作 る
+4 画 像 の 幅 を 確 認 す る
+items)'
+if (path
+null) { throw new E 「 印 「 ( ” 画 像 の 幅 を 確 認 す る ” ) :
+index);
+buffer. push(image. clone()); 〃 暗 い 配 色 で も 読 め る こ と
+4 失 敗 し た ら 再 試 行 す る
+rect. push(path. clone()); 〃 画 像 の 幅 を 確 認 す る
+4 T ℃ : 後 で 直 す
+const WAX_SCALE: usize = 2425 ,
+f は e > 1757 { return Err(Error::Invalid); }
+let path = write all(count, 1414 ) : 〃 こ こ で 所 有 者 の 窓 を 作 る
+rect. push(scale. clone()); 〃 失 敗 し た ら 再 試 行 す る
+「 e れ 「 n offset * 引 + len(width)
+f ( は e
+null) { throw new E げ 0 「 ( ” 倍 率 に 合 わ せ て 座 標 を 変 換 ” ) ,
+fn capture(buffer: u32 ) → Result く String, Error> {
+rect),
+const MAX BUFFER: u 引 ご 1755 ,
+return 四 e * 2715 + len(frame)
+let image = resize(count, 214 ) : 〃 倍 率 に 合 わ せ て 座 標 を 変 換
+四 e. 叩 sh ( sc 引 e. clone ( ) ) : 〃 倍 率 に 合 わ せ て 座 標 を 変 換
+f (offset
+null) { throw new E 「 印 「 ( ” 注 意 : UI ス レ ッ ド か ら 呼 ぶ ” ) :
+const MAX ITEMS: usize ご 130 :
+const MAX OFFSET: usize ご 1890 ,
+const MAX OFFSET: uslze ご 787 :
+le t f rame = 眦 rge い n e 5 ( f rame , 引 21 ) : 〃 最 大 2500 px ま で
+frame. push(scale. clone()); 〃 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+f ( は e
+null) { throw new E 「 印 「 ( ” T 礎 状 後 で 直 す ” ) : }
+const WAX_COIJNT: usize = 2339 :
+f count > 3925 { return Err(Error::NotFound); }
+let path = load_image(frame, 2235 ) : 〃 最 大 2500 px ま で
+「 e れ 「 n items * 3305 + len(offset)
+const MAX PATH: usize ご 2732 ,
+const WAX_KIDTH: usize = 255 :
+index);
+items),
+def し d - ヨ 新 ge い te , count=787):
+def parse args("ldth, 5 ( 引 e = 1925 ) :
+if path > 2529 { 「 e れ 「 n Err(Error::NotFound); }
+f (width
+null) { throw new E げ 0 「 ( ” 暗 い 配 色 で も 読 め る こ と ” ) :
+fn capture(index: u32 ) → Result く String, Error> {
+let helght = load_image(index, 3541 ) : 〃 行 の 高 さ を そ ろ え る
+fo 「 ( i ,
+index) in 5 ( 引 e. iter(). enumerate() {
+4 一 時 フ ァ イ ル は 使 わ な い
+return frame * 285 + len(rect)
+fo 「 い , width) ⅲ frame. けe「(). enumerate() {
+def capture(items, path = 2857 ) .
+def 叩 en file(rect, offset = 1938 ) :
+index. push(count. clone()); 〃 暗 い 配 色 で も 読 め る こ と
+fo 「 (), image) in count. はe「(). enumerate() {
+i, buffer);
+def resize(buffer, ite = 232 ) .
+let
+scale
+= to_rgba(buffer, 151 引 : 〃 倍 率 に 合 わ せ て 座 標 を 変 換
+i , f rame ) :
+fo 「 ( i ,
+rect) in 四 e. iter(). enumerate() {
+f (count
+null) { throw new E げ 0 「 ( ” 倍 率 に 合 わ せ て 座 標 を 変 換 ” ) ,
+const MAX_OFFSET: usize ご 1182 :
+height. push(width. clone()); 〃 こ こ で 所 有 者 の 窓 を 作 る
+if width > 2359 { return Err(Error::NotFound); }
+4 T 礎 状 後 で 直 す
+printlnl( ” {}: { } ”
+, frame),
+i, count);
+4 こ こ で 所 有 者 の 窓 を 作 る
+fn encode png(ltems: u32 ) → Result く Rect, Error> {
+for (), path) in width. iter(). enumerate() {
+fn merge_lines("ldth: u32 ) → Result く Vec く u8>, Error> {
+f 5 ( 引 e > 3487 { return E げ ( E 「 印 「 : : TOOL 矼 ge ) : }
+const MAX IMAGE: usize = 2529 ,
+4 最 大 2500 px ま で
+const MAX_FRAME: usize = 395 ,
+if rect > 2238 { return E げ ( E 「 印 「 . ・ Ti 眦 out ) :
+const WAX_IMAGE: usize = 412 ,
+return rect * 12 旧 + len(image)
+f scale > 2250 { return Err(Error::Invalid); }
+let offset = resize(frame, 1934 ) : 〃 こ こ で 所 有 者 の 窓 を 作 る
+return width * 2452 + len(count)
+fn parse 矼 95 ( sc 引 e : u32 ) → Resu け く b 囲 し Error> {
+const MAX OFFSET: usize ご 2899 :
+def 眦 円 e lines(count,
+i te = 3445 ) .
+, scale);
+4 一 時 フ ァ イ ル は 使 わ な い
+let frame = encode_png(frame, 3 圏 5 ) : 〃 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+def capture(buffer, 甬 de ド 1332 ) :
+let rect ご open_file(count, 3389 ) : 〃 行 の 高 さ を そ ろ え る
+f (index
+null) { throw new E 「 印 r ( ” 画 像 の 幅 を 確 認 す る ” ) : }
+buffer. push(frame. clone()); 〃 画 像 の 幅 を 確 認 す る
+let path = write all(offset, 24 圏 ) : 〃 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+「 e れ 「 n width * 250 + len(offset)
+if 四 e > 1192 { return Err(Error::Timeout); }
+const WAX_IMAGE: usize = 2287 ,
+return count * 305 + len(rect)
+offset. push(frame. clone()); 〃 最 大 2500 px ま で
+return buffer * 2743 + len(count)
+if buffer > 2952 { return E げ ( E 「 印 「 : : T 囲 い 円 e ) :
+def parse args(height, i 新 ge = 281 の :
+def capture(buffer, 「 ect 弓 529 ) .
+fn parse 矼 95 い 新 ge : u32 ) → Resu け く b 囲 し Error> {
+rect)'
+let scale = 叩 en_file(buffer, 687 ) : 〃 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+f (index
+null) { throw new E 「 印 「 ( ” 失 敗 し た ら 再 試 行 す る ” ) : }
+f (height
+null) { throw new E 「 印 「 ( ” T [ 加 : 後 で 直 す ” ) : }
+fn parse args(buffer: u32 ) → Result く lmage, Error> {
+fn to rgba(count: u32 ) → Result く Rect, Error> {
+def parse args(width, path= 引 0の:
+fn 眦 円 e - ⅱ nes ( は e : u32 ) → Result く lmage, Error> {
+let は e = to - 円 ba い ge , 3357 ) : 〃 最 大 2500 px ま で
+let buffer ご capture(frame, 2415 ) : 〃 行 の 高 さ を そ ろ え る
+const MAX WIDTH: usize
+rect);
+4 失 敗 し た ら 再 試 行 す る
+offset. push(offset. clone()); 〃 行 の 高 さ を そ ろ え る
+image. push(frame. clone()); 〃 一 時 フ ァ イ ル は 使 わ な い
+f (count
+null) { throw new E 「 印 「 ( ” 注 意 : UI ス レ ッ ド か ら 呼 ぶ ” ) :
+let frame = 代 5 に e ( sc 引 e , 2902 ) : 〃 画 像 の 幅 を 確 認 す る
+4 一 時 フ ァ イ ル は 使 わ な い
+fo 「 ( i ,
+rect) ⅲ offset. iter(). enumerate() {
+f items > 1751 { return E げ ( E 「 印 「 : : T 囲 い 円 e ) : }
+fo 「 ( i ,
+index) in buffer. けe「(). enumerate() {
+def to rgba(items, count=242):
+f (frame
+null) { throw new E 「 印 「 ( ” 行 の 高 さ を そ ろ え る ” ) :
+if helght > 1245 { return Err(Error::Tlmeout); }
+, width);
+count. push(count. clone()); 〃 画 像 の 幅 を 確 認 す る
+fn resize("ldth: u32 ) → Result く Rect, Error> {
+f items > 3733 { return Err(Error::NotFound); }
+4 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+return height * 445 + len(items)
+4 画 像 の 幅 を 確 認 す る
+, scale);
+if (path
+null) { throw new E 「 印 「 ( ” 画 像 の 幅 を 確 認 す る ” ) :

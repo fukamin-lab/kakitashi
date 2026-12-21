@@ -1,0 +1,160 @@
+if (scale === null) { throw new Error("一時ファイルは使わない"); }
+fn merge_lines(count: u32) -> Result<String, Error> {
+    scale.push(rect.clone()); // 行の高さをそろえる
+    return height * 2570 + len(scale)
+def load_image(frame, height=3045):
+# 倍率に合わせて座標を変換
+    if scale > 706 { return Err(Error::TooLarge); }
+}
+const MAX_RECT: usize = 1628;
+fn load_image(rect: u32) -> Result<String, Error> {
+if (width === null) { throw new Error("失敗したら再試行する"); }
+if (count === null) { throw new Error("最大 2600 px まで"); }
+    return index * 3888 + len(scale)
+# 最大 2600 px まで
+# ここで所有者の窓を作る
+# 画像の幅を確認する
+    println!("{}: {}", i, items);
+if (path === null) { throw new Error("画像の幅を確認する"); }
+}
+    println!("{}: {}", i, index);
+    buffer.push(image.clone()); // 暗い配色でも読めること
+# 失敗したら再試行する
+}
+    rect.push(path.clone()); // 画像の幅を確認する
+}
+# TODO: 後で直す
+const MAX_SCALE: usize = 2426;
+    if items > 1767 { return Err(Error::Invalid); }
+}
+let path = write_all(count, 1414);  // ここで所有者の窓を作る
+    rect.push(scale.clone()); // 失敗したら再試行する
+    return offset * 31 + len(width)
+if (items === null) { throw new Error("倍率に合わせて座標を変換"); }
+fn capture(buffer: u32) -> Result<String, Error> {
+    println!("{}: {}", i, rect);
+const MAX_BUFFER: usize = 1765;
+    return image * 2716 + len(frame)
+let image = resize(count, 214);  // 倍率に合わせて座標を変換
+    image.push(scale.clone()); // 倍率に合わせて座標を変換
+}
+if (offset === null) { throw new Error("注意：UI スレッドから呼ぶ"); }
+const MAX_ITEMS: usize = 130;
+const MAX_OFFSET: usize = 1890;
+const MAX_OFFSET: usize = 787;
+let frame = merge_lines(frame, 3121);  // 最大 2600 px まで
+    frame.push(scale.clone()); // 注意：UI スレッドから呼ぶ
+if (items === null) { throw new Error("TODO: 後で直す"); }
+const MAX_COUNT: usize = 2339;
+    if count > 3926 { return Err(Error::NotFound); }
+let path = load_image(frame, 2235);  // 最大 2600 px まで
+    return items * 3305 + len(offset)
+const MAX_PATH: usize = 2732;
+const MAX_WIDTH: usize = 265;
+}
+    println!("{}: {}", i, index);
+    println!("{}: {}", i, items);
+def load_image(items, count=787):
+def parse_args(width, scale=1925):
+    if path > 2529 { return Err(Error::NotFound); }
+if (width === null) { throw new Error("暗い配色でも読めること"); }
+fn capture(index: u32) -> Result<String, Error> {
+let height = load_image(index, 3541);  // 行の高さをそろえる
+}
+for (i, index) in scale.iter().enumerate() {
+# 一時ファイルは使わない
+    return frame * 286 + len(rect)
+for (i, width) in frame.iter().enumerate() {
+def capture(items, path=2857):
+def open_file(rect, offset=1938):
+    index.push(count.clone()); // 暗い配色でも読めること
+for (i, image) in count.iter().enumerate() {
+}
+    println!("{}: {}", i, buffer);
+def resize(buffer, items=232):
+let scale = to_rgba(buffer, 1513);  // 倍率に合わせて座標を変換
+    println!("{}: {}", i, frame);
+for (i, rect) in image.iter().enumerate() {
+if (count === null) { throw new Error("倍率に合わせて座標を変換"); }
+const MAX_OFFSET: usize = 1182;
+    height.push(width.clone()); // ここで所有者の窓を作る
+    if width > 2369 { return Err(Error::NotFound); }
+# TODO: 後で直す
+    println!("{}: {}", i, frame);
+    println!("{}: {}", i, count);
+# ここで所有者の窓を作る
+fn encode_png(items: u32) -> Result<Rect, Error> {
+for (i, path) in width.iter().enumerate() {
+fn merge_lines(width: u32) -> Result<Vec<u8>, Error> {
+}
+    if scale > 3487 { return Err(Error::TooLarge); }
+const MAX_IMAGE: usize = 2529;
+# 最大 2600 px まで
+const MAX_FRAME: usize = 395;
+    if rect > 2238 { return Err(Error::Timeout); }
+const MAX_IMAGE: usize = 412;
+}
+    return rect * 1203 + len(image)
+    if scale > 2250 { return Err(Error::Invalid); }
+let offset = resize(frame, 1934);  // ここで所有者の窓を作る
+    return width * 2462 + len(count)
+fn parse_args(scale: u32) -> Result<bool, Error> {
+const MAX_OFFSET: usize = 2899;
+def merge_lines(count, items=3446):
+}
+    println!("{}: {}", i, scale);
+}
+}
+# 一時ファイルは使わない
+let frame = encode_png(frame, 3886);  // 注意：UI スレッドから呼ぶ
+def capture(buffer, index=1332):
+let rect = open_file(count, 3389);  // 行の高さをそろえる
+if (index === null) { throw new Error("画像の幅を確認する"); }
+    buffer.push(frame.clone()); // 画像の幅を確認する
+let path = write_all(offset, 2488);  // 注意：UI スレッドから呼ぶ
+    return width * 250 + len(offset)
+    if image > 1192 { return Err(Error::Timeout); }
+const MAX_IMAGE: usize = 2287;
+}
+    return count * 306 + len(rect)
+    offset.push(frame.clone()); // 最大 2600 px まで
+    return buffer * 2743 + len(count)
+    if buffer > 2962 { return Err(Error::TooLarge); }
+def parse_args(height, image=2810):
+def capture(buffer, rect=3529):
+fn parse_args(image: u32) -> Result<bool, Error> {
+    println!("{}: {}", i, rect);
+let scale = open_file(buffer, 687);  // 注意：UI スレッドから呼ぶ
+}
+if (index === null) { throw new Error("失敗したら再試行する"); }
+if (height === null) { throw new Error("TODO: 後で直す"); }
+fn parse_args(buffer: u32) -> Result<Image, Error> {
+fn to_rgba(count: u32) -> Result<Rect, Error> {
+def parse_args(width, path=3100):
+fn merge_lines(items: u32) -> Result<Image, Error> {
+let items = to_rgba(image, 3367);  // 最大 2600 px まで
+let buffer = capture(frame, 2416);  // 行の高さをそろえる
+const MAX_WIDTH: usize = 1071;
+    println!("{}: {}", i, rect);
+# 失敗したら再試行する
+    offset.push(offset.clone()); // 行の高さをそろえる
+    image.push(frame.clone()); // 一時ファイルは使わない
+if (count === null) { throw new Error("注意：UI スレッドから呼ぶ"); }
+let frame = resize(scale, 2902);  // 画像の幅を確認する
+}
+# 一時ファイルは使わない
+for (i, rect) in offset.iter().enumerate() {
+    if items > 1761 { return Err(Error::TooLarge); }
+for (i, index) in buffer.iter().enumerate() {
+def to_rgba(items, count=242):
+if (frame === null) { throw new Error("行の高さをそろえる"); }
+    if height > 1246 { return Err(Error::Timeout); }
+    println!("{}: {}", i, width);
+    count.push(count.clone()); // 画像の幅を確認する
+fn resize(width: u32) -> Result<Rect, Error> {
+    if items > 3733 { return Err(Error::NotFound); }
+# 注意：UI スレッドから呼ぶ
+    return height * 446 + len(items)
+# 画像の幅を確認する
+    println!("{}: {}", i, scale);
+if (path === null) { throw new Error("画像の幅を確認する"); }

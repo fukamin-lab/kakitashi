@@ -1,0 +1,34 @@
+# 2026-12-21T22:21:11.877+09:00  PrintScreenKeyForSnippingEnabled(HKCU\Control Panel\Keyboard)=(値なし＝OS の既定)
+section	key	result	last_error	held_us(登録から解除まで)
+register(windows)	Win+Alt+S	OK	0	28
+register(windows)	Win+Shift+S	FAIL	1409	6
+register(windows)	PrtSc	OK	0	33
+register(windows)	Win+Alt+V	OK	0	13
+register(windows)	Win+V	FAIL	1409	1
+register(windows)	Win+PrtSc	FAIL	1409	1
+register(windows)	Alt+PrtSc	OK	0	6
+register(windows)	Win+Alt+PrtSc	FAIL	1409	1
+after-release check(other process)	Win+Alt+S	ok lasterr=0 held_us=70		
+after-release check(other process)	Win+Shift+S	fail lasterr=1409 held_us=14		
+after-release check(other process)	PrtSc	ok lasterr=0 held_us=39		
+after-release check(other process)	Win+Alt+V	ok lasterr=0 held_us=230		
+after-release check(other process)	Win+V	fail lasterr=1409 held_us=16		
+after-release check(other process)	Win+PrtSc	fail lasterr=1409 held_us=16		
+after-release check(other process)	Alt+PrtSc	ok lasterr=0 held_us=50		
+after-release check(other process)	Win+Alt+PrtSc	fail lasterr=1409 held_us=5		
+register(global-hotkey 0.11)	Win+Alt+S	OK		31
+register(global-hotkey 0.11)	Win+Shift+S	FAIL	HotKey already registered: HotKey { mods: Modifiers(META | SHIFT), key: KeyS, repeat: false, id: 37748773 }	12
+register(global-hotkey 0.11)	PrtSc	OK		43
+register(global-hotkey 0.11)	Win+Alt+V	OK		36
+section	step	result		
+rebind	register K1=Ctrl+Alt+Shift+F13	true		
+rebind	other process tries K1 (expect fail=held)	fail lasterr=1409 held_us=13		
+rebind	change K1->K2=Ctrl+Alt+Shift+F14: unregister K1, register K2	true		
+rebind	other process tries K1 (expect ok=released)	ok lasterr=0 held_us=17		
+rebind	other process tries K2 (expect fail=held)	fail lasterr=1409 held_us=15		
+rebind	another process holds K3=Ctrl+Alt+Shift+F15	holding		
+rebind	change K2->K3: register K3	false	lasterr=1409 (1409=ERROR_HOTKEY_ALREADY_REGISTERED)	
+rebind	rollback: re-register K2	true		
+rebind	other process tries K2 after rollback (expect fail=held)	fail lasterr=1409 held_us=13		
+rebind	cleanup: other process tries K2 (expect ok)	ok lasterr=0 held_us=36		
+# end 2026-12-21T22:21:15.358+09:00

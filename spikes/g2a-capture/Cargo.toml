@@ -8,6 +8,5 @@ publish.workspace = true
 [dependencies]
 g2common = { workspace = true }
 windows = { workspace = true }
-windows-capture = { workspace = true }
 xcap = { workspace = true }
 xcap09 = { workspace = true }

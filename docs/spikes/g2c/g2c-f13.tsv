@@ -1,0 +1,5 @@
+case	result	(2026-12-21T22:17:44.676+09:00)
+OpenClipboard(NULL)	open=true empty=true SetClipboardData=true lasterr=WIN32_ERROR(0)
+after close (NULL owner)	CF_UNICODETEXT available=true
+OpenClipboard(owner)	open=true SetClipboardData=true
+after close (owner)	CF_UNICODETEXT available=true owner_is_ours=true

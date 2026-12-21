@@ -1,0 +1,171 @@
+if (scale
+null) { throw new E げ 0 「 ( ” 一 時 フ ァ イ ル は 使 わ な い ” ) :
+fn 田 e 「 ge lines(count: u32 ) つ Result く String, Error> {
+scale. push(rect. clone()); 〃 行 の 高 さ を そ ろ え る
+return height * 2570 + len(scale)
+def load_image (f rame, h 朝 ght = 3045 ) :
+# 倍 率 に 合 わ せ て 座 標 を 変 換
+if scale > 705 { return E げ ( E げ 0 「 : : T00 い 「 ge ) : }
+const WAX_RECT. usize = 1628 ,
+fn load_image(rect: u32 ) つ Result く String, Error> {
+if (width
+null) { throw new Error ( ” 失 敗 し た ら 再 試 行 す る ” ) :
+if (count
+null) { throw new Error( ” 最 大 2600 px ま で ” ) :
+return index * 38 圏 十 len(scale)
+# 最 大 2600 px ま で
+# こ こ で 所 有 者 の 窓 を 作 る
+# 画 像 の 幅 を 確 認 す る
+items)'
+if (path
+null) { throw new Error ( ” 画 像 の 幅 を 確 認 す る ” ) :
+println!( ” {}: { ド ,
+i ndex) ,
+buffer. push(image. clone()); 〃 暗 い 配 色 で も 読 め る こ と
+# 失 敗 し た ら 再 試 行 す る
+rect. push(path. clone()); 〃 画 像 の 幅 を 確 認 す る
+# T ℃ . 後 で 直 す
+const HAX_SCALE: usize = 2426 :
+if は e > 1767 { return Err(Error::Invalid); }
+let path = write all(count, 1414 ) : 〃 こ こ で 所 有 者 の 窓 を 作 る
+rect. push(scale. clone()); 〃 失 敗 し た ら 再 試 行 す る
+return offset * 引 + len(width)
+i f ( i tems
+null) { throw new E 「 ro 「 ( ” 倍 率 に 合 わ せ て 座 標 を 変 換 ” ) :
+fn capture(buffer: u32 ) つ Result く String, Error> {
+rect)'
+const WAX_BUFFER: usize = 1 % 5 :
+return image * 2716 + len(frame)
+let image = resize(count, 214 ) : 〃 倍 率 に 合 わ せ て 座 標 を 変 換
+image. push(scale. clone()); 〃 倍 率 に 合 わ せ て 座 標 を 変 換
+if (offset
+null) { throw new E げ 0 「 ( ” 注 意 : UI ス レ ッ ド か ら 呼 ぶ ” ) :
+const MAX_ITEMS: usize = 130 :
+const WAX_OFFSET: usize = 1890 :
+const WAX_OFFSET: usize = 787 :
+let frame = merge_lines(frame, 引 21 ) : 〃 最 大 2600 px ま で
+行硼e. push(scale. clone()); 〃 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+i f ( i tems
+null) { throw new E げ 0 「 ( ” T 礎 状 後 で 直 す ” ) : }
+const 期 X - 工 0 州 ド usize = 2339 :
+if count > 3926 { return Err(Error::NotFound); }
+let path = load_image(frame, 2235 ) : 〃 最 大 2600 px ま で
+return items * 3305 + len(offset)
+const HAX_PATH. usize = 2732 ,
+const WAX_KIDTH: usize = 265 ,
+println!( ” {}: { ド ,
+index),
+println!( ” {}: { ド ,
+items)'
+def load_image(items, ( ount 響 8 の :
+def parse args(width, 5 ( ale = 1925 ) :
+if path > 25 四 { return Err(Error::NotFound); }
+if (width
+null) { throw new E げ 0 「 ( ” 暗 い 配 色 で も 読 め る こ と ” ) :
+fn capture(index: u32 ) つ Result く String, Error> {
+let height = load_image(index, 3541 ) : 〃 行 の 高 さ を そ ろ え る
+fo 「 ( i ,
+index) in scale. iter(). enumerate() {
+# 一 時 フ ァ イ ル は 使 わ な い
+return frame * 286 + len(rect)
+fo 「 (), width) in 行 e. iter(). enumerate() {
+def capture(items, path=2857):
+def 叩 en_file(rect, offset = 1938 ) :
+index. push(count. clone()); 〃 暗 い 配 色 で も 読 め る こ と
+fo 「 (), image) in count. iter(). enumerate() {
+println!( ” {}: { ド ,
+i, buffer);
+def resize(buffer, ite = 232 ) :
+let
+scale
+= to_rgba(buffer, 151 引 : 〃 倍 率 に 合 わ せ て 座 標 を 変 換
+i, 行 e ) ,
+fo r ( i ,
+rect) in image. iter(). enumerate() {
+if (count
+null) { throw new E げ 0 「 ( ” 倍 率 に 合 わ せ て 座 標 を 変 換 ” ) :
+const HAX_OFFSET: usize = 1182 ,
+height. push(width. clone()); 〃 こ こ で 所 有 者 の 窓 を 作 る
+if Kidth > 2359 { return Err(Error::NotFound); }
+# T ℃ . 後 で 直 す
+i, 行 e ) ,
+i, count)'
+# こ こ で 所 有 者 の 窓 を 作 る
+fn encode_png(items: u32 ) つ Result<Rect, Error> {
+for (), path) in width. iter(). enumerate() {
+fn merge_lines(width: u32) つ Result く Vec<u8>, Error> {
+if scale > 3487 { return E げ ( E げ 0 「 : : T00 い 「 ge ) : }
+const WAX_IMAGE: usize = 2529 :
+# 最 大 2500 px ま で
+const HAX_FRAME: usize = 395 :
+if rect > 2238 { return Eげ(Eげ0「 . :Timeout),
+const WAX_IWAGE: usize = 412 :
+return rect * 1203 + len(image)
+if scale > 2250 { return Err(Error::Invalid); }
+let offset = 代 5 に e ( 行 聞 e , 1934 ) : 〃 こ こ で 所 有 者 の 窓 を 作 る
+return Kidth * 24 + len(count)
+fn parse 計 95 ( 5 ( ale : u32 ) つ Result く b00し Error> {
+const MAX_OFFSET: usize = 2899 :
+def merge lines(count,
+i te 田 5 = 3445 ) :
+println!( ” {}: { ド ,
+i, scale),
+# 一 時 フ ァ イ ル は 使 わ な い
+let 行 e = encode_png(frame, 3886 ) : 〃 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+def capture(buffer, 朝 de ド 13 ) :
+let rect = 叩 en_file(count, 3389 ) : 〃 行 の 高 さ を そ ろ え る
+if (index
+null) { throw new E げ 0 「 ( ” 画 像 の 幅 を 確 認 す る ” ) : }
+buffer.push(frame. clone()); 〃 画 像 の 幅 を 確 認 す る
+let path = write all(offset, 24 圏 ) : 〃 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+return width * 250 + len(offset)
+if image > 1192 { return Err(Error::Timeout); }
+const HAX_IHAGE: usize = 2287 :
+return count * 305 + len(rect)
+offset. push(frame. clone()); 〃 最 大 2600 px ま で
+return buffer * 2743 + len(count)
+if buffer > 2962 { return E げ ( E げ 0 「 : : T00 い 「 ge ) ,
+def parse 計 95 (height, image = 2810 ) :
+def capture(buffer, 代 ( t 弓 5 四 ) :
+fn parse 計 95 い mage ・ u32 ) つ Result く b00し Error> {
+rect)'
+let scale = 叩 en_file(buffer, 68 の : 〃 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+i f ( i nde x
+null) { throw new E げ 0 「 ( ” 失 敗 し た ら 再 試 行 す る ” ) : }
+if (height
+null) { throw new E げ 0 「 ( ” T 礎 状 後 で 直 す ” ) : }
+fn parse args(buffer: u32 ) つ Result く lmage, Error> {
+fn to_rgba(count: u32 ) つ Result<Rect, Error> {
+def parse args(width, path= 引 0の:
+fn 田 e 「 ge lines(items: u32 ) つ Result く lmage, Error> {
+let は e = to_rgba(image, 3367 ) : 〃 最 大 2600 px ま で
+let buffer = ( 叩 tu 代 ( 行 e , 2416 ) : 〃 行 の 高 さ を そ ろ え る
+const HAX_KIDTH: usize = 1071 :
+rect)'
+# 失 敗 し た ら 再 試 行 す る
+offset. push(offset. clone()); 〃 行 の 高 さ を そ ろ え る
+image. push(frame. clone()); 〃 一 時 フ ァ イ ル は 使 わ な い
+if (count
+null) { throw new E げ 0 「 ( ” 注 意 : UI ス レ ッ ド か ら 呼 ぶ ” ) :
+let 行 e = 代 5 に e ( 5 ( ale , 2902 ) : 〃 画 像 の 幅 を 確 認 す る
+# 一 時 フ ァ イ ル は 使 わ な い
+fo 「 ( i ,
+rect) in offset. iter(). enumerate() {
+if items > 1 % 1 { return E げ ( E げ 0 「 : : T00 い 「 ge ) : }
+fo 「 ( i ,
+index) in buffer. iter(). enumerate() {
+def to_rgba(items, ( ount = 24 幻 :
+if ( 行 e
+null) { throw new Error ( ” 行 の 高 さ を そ ろ え る ” ) :
+if height > 1246 { return Err(Error::Timeout); }
+i, width);
+count. push(count. clone()); 〃 画 像 の 幅 を 確 認 す る
+fn resize(width: u32 ) つ Result<Rect, Error> {
+if items > 引 33 { return Err(Error::NotFound); }
+# 注 意 : UI ス レ ッ ド か ら 呼 ぶ
+return height * 6 + len(items)
+# 画 像 の 幅 を 確 認 す る
+println!( ” {}: { ド
+i, scale),
+if (path
+null) { throw new Error ( ” 画 像 の 幅 を 確 認 す る ” ) :

@@ -1,0 +1,120 @@
+OneDrive を使って表示の倍率を自動化する。ファイル名は report_369.png です。
+Microsoft Edge API の自動の更新について。ファイル名は report_493.png です。
+保存先（Microsoft Edge）の既定値は 373 です。PR #35 で DirectWrite の不具合を修正。
+ファイル名は report_552.png です。Microsoft Edge を使って画像の圧縮を自動化する。
+表示の倍率は Bluetooth に対応していません。Version 128.5 で 通知が改善されました。
+Excel の設定で 通知を選びます。文字の認識（USB-C）の既定値は 643 です。
+USB-C API の共有の設定について。Ctrl+Shift+A で通知を開く。
+ファイル名は report_806.png です。PDF を使って共有の設定を自動化する。
+通知（Wi-Fi）の既定値は 901 です。共有の設定は PowerShell に対応していません。
+通知は Microsoft Edge に対応していません。Ctrl+Shift+D で共有の設定を開く。
+GitHub の設定で 通知を選びます。PR #677 で Wi-Fi の不具合を修正。
+Excel を使って保存先を自動化する。履歴の削除は OneDrive に対応していません。
+Microsoft Edge API の通知について。Ctrl+Shift+F で保存先を開く。
+PR #117 で Bluetooth の不具合を修正。PowerShell API の保存先について。
+保存先は PDF に対応していません。OneDrive API の自動の更新について。
+Ctrl+Shift+M で通知を開く。PR #68 で Microsoft Edge の不具合を修正。
+Ctrl+Shift+N で履歴の削除を開く。Microsoft Edge API の通知について。
+Ctrl+Shift+D で画面の切り取りを開く。OCR の設定で 履歴の削除を選びます。
+PDF の設定で 共有の設定を選びます。画像の圧縮は USB-C に対応していません。
+PR #159 で Windows 11 の不具合を修正。Version 229.5 で 文字の認識が改善されました。
+OCR を使って画像の圧縮を自動化する。Version 928.1 で 画面の切り取りが改善されました。
+文字の認識は DirectWrite に対応していません。画像の圧縮は Microsoft Edge に対応していません。
+通知は OCR に対応していません。保存先（Microsoft Edge）の既定値は 447 です。
+Ctrl+Shift+J で自動の更新を開く。GitHub の設定で 画像の圧縮を選びます。
+GitHub API の履歴の削除について。DirectWrite を使って保存先を自動化する。
+Windows 11 を使って共有の設定を自動化する。PDF を使って文字の認識を自動化する。
+Version 976.3 で 共有の設定が改善されました。Version 578.8 で 保存先が改善されました。
+Ctrl+Shift+U で画像の圧縮を開く。自動の更新は PDF に対応していません。
+Ctrl+Shift+B で表示の倍率を開く。USB-C の設定で 表示の倍率を選びます。
+画像の圧縮（PowerShell）の既定値は 419 です。DirectWrite を使って文字の認識を自動化する。
+Wi-Fi を使って通知を自動化する。表示の倍率は Bluetooth に対応していません。
+Bluetooth の設定で 保存先を選びます。GitHub の設定で 通知を選びます。
+Bluetooth を使って通知を自動化する。USB-C API の保存先について。
+通知（OneDrive）の既定値は 246 です。PR #430 で USB-C の不具合を修正。
+PR #122 で GitHub の不具合を修正。Microsoft Edge を使って画像の圧縮を自動化する。
+USB-C の設定で 画像の圧縮を選びます。画像の圧縮は PowerShell に対応していません。
+PowerShell の設定で 共有の設定を選びます。Version 335.5 で 自動の更新が改善されました。
+ファイル名は report_540.png です。PR #782 で Windows 11 の不具合を修正。
+履歴の削除は Windows 11 に対応していません。PR #608 で DirectWrite の不具合を修正。
+OCR API の表示の倍率について。PR #48 で DirectWrite の不具合を修正。
+Wi-Fi を使って自動の更新を自動化する。GitHub を使って共有の設定を自動化する。
+PR #346 で OneDrive の不具合を修正。PR #879 で OCR の不具合を修正。
+Version 768.7 で 文字の認識が改善されました。Ctrl+Shift+V で画面の切り取りを開く。
+画面の切り取りは DirectWrite に対応していません。画像の圧縮（USB-C）の既定値は 110 です。
+Version 506.6 で 保存先が改善されました。Version 667.2 で 自動の更新が改善されました。
+PR #214 で DirectWrite の不具合を修正。Version 379.5 で 共有の設定が改善されました。
+Version 446.9 で 保存先が改善されました。GitHub の設定で 共有の設定を選びます。
+OCR の設定で 通知を選びます。画面の切り取り（USB-C）の既定値は 386 です。
+PowerShell を使って画像の圧縮を自動化する。画面の切り取りは Bluetooth に対応していません。
+Version 768.6 で 画面の切り取りが改善されました。Ctrl+Shift+H で保存先を開く。
+ファイル名は report_267.png です。Wi-Fi を使って表示の倍率を自動化する。
+Version 80.6 で 保存先が改善されました。履歴の削除（PDF）の既定値は 219 です。
+PR #130 で Bluetooth の不具合を修正。Windows 11 を使って保存先を自動化する。
+Version 784.7 で 表示の倍率が改善されました。画面の切り取り（OCR）の既定値は 3 です。
+Version 196.3 で 履歴の削除が改善されました。DirectWrite を使って保存先を自動化する。
+Ctrl+Shift+U で通知を開く。PR #612 で DirectWrite の不具合を修正。
+Ctrl+Shift+D で画面の切り取りを開く。Wi-Fi の設定で 通知を選びます。
+OCR の設定で 画面の切り取りを選びます。DirectWrite の設定で 保存先を選びます。
+画面の切り取りは PowerShell に対応していません。表示の倍率（PDF）の既定値は 579 です。
+Excel を使って共有の設定を自動化する。ファイル名は report_539.png です。
+PDF を使って履歴の削除を自動化する。Bluetooth を使って画像の圧縮を自動化する。
+Wi-Fi の設定で 表示の倍率を選びます。保存先（OneDrive）の既定値は 525 です。
+画面の切り取り（USB-C）の既定値は 65 です。PR #501 で Microsoft Edge の不具合を修正。
+保存先は Bluetooth に対応していません。PR #767 で Microsoft Edge の不具合を修正。
+GitHub API の通知について。画面の切り取り（OneDrive）の既定値は 127 です。
+Wi-Fi の設定で 画像の圧縮を選びます。DirectWrite の設定で 画面の切り取りを選びます。
+Ctrl+Shift+J で共有の設定を開く。Ctrl+Shift+T で共有の設定を開く。
+PowerShell API の表示の倍率について。ファイル名は report_730.png です。
+Bluetooth の設定で 自動の更新を選びます。Version 476.7 で 画像の圧縮が改善されました。
+自動の更新は GitHub に対応していません。Ctrl+Shift+S で画像の圧縮を開く。
+履歴の削除（Wi-Fi）の既定値は 220 です。Excel API の履歴の削除について。
+PR #314 で Microsoft Edge の不具合を修正。Bluetooth の設定で 通知を選びます。
+Version 652.6 で 文字の認識が改善されました。PR #609 で Excel の不具合を修正。
+保存先（PowerShell）の既定値は 961 です。ファイル名は report_599.png です。
+共有の設定（OneDrive）の既定値は 605 です。表示の倍率は PowerShell に対応していません。
+Version 267.8 で 画像の圧縮が改善されました。自動の更新（USB-C）の既定値は 600 です。
+文字の認識は PDF に対応していません。OCR の設定で 文字の認識を選びます。
+Ctrl+Shift+T で画像の圧縮を開く。PDF の設定で 通知を選びます。
+GitHub API の文字の認識について。PowerShell API の共有の設定について。
+PR #998 で PowerShell の不具合を修正。ファイル名は report_846.png です。
+DirectWrite の設定で 表示の倍率を選びます。ファイル名は report_651.png です。
+文字の認識は GitHub に対応していません。Excel の設定で 共有の設定を選びます。
+ファイル名は report_792.png です。OneDrive を使って自動の更新を自動化する。
+Version 519.1 で 画面の切り取りが改善されました。PR #554 で USB-C の不具合を修正。
+PR #668 で PDF の不具合を修正。PR #898 で Excel の不具合を修正。
+自動の更新（USB-C）の既定値は 328 です。文字の認識は GitHub に対応していません。
+表示の倍率は OneDrive に対応していません。Ctrl+Shift+Q で履歴の削除を開く。
+Version 337.2 で 履歴の削除が改善されました。Excel API の保存先について。
+通知（DirectWrite）の既定値は 424 です。ファイル名は report_809.png です。
+PR #189 で Microsoft Edge の不具合を修正。Wi-Fi API の画面の切り取りについて。
+ファイル名は report_187.png です。Windows 11 を使って共有の設定を自動化する。
+Windows 11 を使って共有の設定を自動化する。PR #522 で USB-C の不具合を修正。
+Version 683.0 で 自動の更新が改善されました。画面の切り取りは DirectWrite に対応していません。
+履歴の削除は USB-C に対応していません。GitHub の設定で 共有の設定を選びます。
+PDF の設定で 文字の認識を選びます。PR #56 で PowerShell の不具合を修正。
+Version 967.9 で 保存先が改善されました。USB-C の設定で 表示の倍率を選びます。
+保存先は Bluetooth に対応していません。Ctrl+Shift+T で共有の設定を開く。
+PR #763 で Excel の不具合を修正。文字の認識（OneDrive）の既定値は 863 です。
+保存先（GitHub）の既定値は 537 です。Bluetooth の設定で 共有の設定を選びます。
+画面の切り取り（USB-C）の既定値は 767 です。共有の設定（OneDrive）の既定値は 265 です。
+文字の認識は PDF に対応していません。表示の倍率（OCR）の既定値は 54 です。
+PowerShell を使って文字の認識を自動化する。Version 568.9 で 履歴の削除が改善されました。
+USB-C を使って保存先を自動化する。Ctrl+Shift+T で表示の倍率を開く。
+PR #519 で Microsoft Edge の不具合を修正。Ctrl+Shift+F で文字の認識を開く。
+Version 220.3 で 画像の圧縮が改善されました。履歴の削除（PDF）の既定値は 725 です。
+Ctrl+Shift+C で通知を開く。ファイル名は report_397.png です。
+Version 857.4 で 自動の更新が改善されました。Bluetooth API の画面の切り取りについて。
+GitHub を使って画面の切り取りを自動化する。DirectWrite API の共有の設定について。
+通知は GitHub に対応していません。ファイル名は report_352.png です。
+自動の更新は PDF に対応していません。画像の圧縮は Microsoft Edge に対応していません。
+PR #368 で DirectWrite の不具合を修正。保存先は USB-C に対応していません。
+文字の認識は GitHub に対応していません。Version 214.9 で 画面の切り取りが改善されました。
+Version 274.3 で 共有の設定が改善されました。自動の更新（Excel）の既定値は 983 です。
+ファイル名は report_502.png です。ファイル名は report_842.png です。
+PDF API の画像の圧縮について。DirectWrite を使って画面の切り取りを自動化する。
+Ctrl+Shift+F で通知を開く。ファイル名は report_177.png です。
+ファイル名は report_568.png です。Version 431.3 で 表示の倍率が改善されました。
+ファイル名は report_876.png です。保存先（GitHub）の既定値は 428 です。
+Version 146.4 で 画面の切り取りが改善されました。PDF の設定で 保存先を選びます。
+Version 594.8 で 保存先が改善されました。画面の切り取りは Bluetooth に対応していません。

@@ -1,0 +1,120 @@
+OneDnve を 使 っ て 表 示 の 倍 率 を 自 動 化 す る 。 フ ァ イ ル 名 は 「 epo 戊 -359. png で す 。
+Mic 「 0S0代 EdgeA 円 の 自 動 の 更 新 に つ い て 。 フ ァ イ ル 名 は 「 epo 戊 -493. png で す 。
+保 存 先 (Mic 「 0S0代 Edge) の 既 定 値 は 373 で す 。 PR # 35 で Di 「 ectWnte の 不 具 合 を 修 正 。
+フ ァ イ ル 名 は 「 epo 戊 -552. png で す 。 Mic 「 0S0代 Edge を 使 っ て 画 像 の 圧 縮 を 自 動 化 す る 。
+表 示 の 倍 率 は Bluetooth に 対 応 し て い ま せ ん 。 Ve 「 sion 128.5 で 通 知 が 改 善 さ れ ま し た 。
+Excel の 設 定 で 通 知 を 選 び ま す 。 文 字 の 認 識 (USB-C) の 既 定 値 は 543 で す 。
+USB-C API の 共 有 の 言 殳 定 に つ い て 。 Ctrl + Shift + A で 通 知 を 開 く 。
+フ ァ イ ル 名 は 「 epo 戊 -805. png で す 。 PDF を 使 っ て 共 有 の 設 定 を 自 動 化 す る 。
+通 知 (Wi-Fi) の 既 定 値 は 901 で す 。 共 有 の 設 定 は PowerShell に 対 応 し て い ま せ ん 。
+通 知 は Mic 「 0S0代 Edge に 対 応 し て い ま せ ん 。 Ctrl + Shi 代 + D で 共 有 の 言 殳 定 を 開 く 。
+GitHub の 設 定 で 通 知 を 選 び ま す 。 PR # 577 で Wi-Fi の 不 具 合 を 修 正 。
+Excel を 使 っ て 保 存 先 を 自 動 化 す る 。 歴 の 削 除 は OneDnve に 対 応 し て い ま せ ん 。
+Microsoft Edge API の 通 知 に つ い て 。 Ctrl + Shift + F で 保 存 先 を 開 く 。
+PR # 117 で Bluetooth の 不 具 合 を 修 正 。 PowerShell A 円 の 保 存 先 に つ い て 。
+保 存 先 は PDF に 対 応 し て い ま せ ん 。 OneDnve API の 自 動 の 更 新 に つ い て 。
+Ctrl + Shift + M で 通 知 を 開 く 。 PR # 58 で Mic 「 0S0代 Edge の 不 具 合 を 修 正 。
+Ctrl + Shift + N で 歴 の 削 除 を 開 く 。 Microsoft EdgeA 円 の 通 知 に つ い て 。
+Ctrl + Shift + D で 画 面 の 切 り 取 り を 開 く 。 OCR の 設 定 で 歴 の 削 除 を 選 び ま す 。
+PDF の 設 定 で 共 有 の 設 定 を 選 び ま す 。 画 像 の 圧 縮 は USB-C に 対 応 し て い ま せ ん 。
+PR # 159 で Windows 11 の 不 具 合 を 修 正 。 Ve 「 sion 229.5 で 文 字 の 認 識 が 改 善 さ れ ま し た 。
+OCR を 使 っ て 画 像 の 圧 縮 を 自 動 化 す る 。 Ve 「 sion 928.1 で 画 面 の 切 り 取 り が 改 善 さ れ ま し た 。
+文 字 の 認 識 は DirectWnte に 対 応 し て い ま せ ん 。 画 像 の 圧 縮 は Microsoft Edge に 対 応 し て い ま せ ん 。
+通 知 は OCR に 対 応 し て い ま せ ん 。 保 存 先 (Mic 「 0S0代 Edge) の 既 定 値 は 447 で す 。
+Ctrl + Shift + 」 で 自 動 の 更 新 を 開 く 。 GitHub の 設 定 で 画 像 の 圧 縮 を 選 び ま す 。
+GitHub API の 歴 の 削 除 に つ い て 。 DirectWnte を 使 っ て 保 存 先 を 自 動 化 す る 。
+Windows 11 を 使 っ て 共 有 の 設 定 を 自 動 化 す る 。 PDF を 使 っ て 文 字 の 認 識 を 自 動 化 す る 。
+Ve 「 sion 975.3 で 共 有 の 言 殳 定 が 改 善 さ れ ま し た 。 Ve 「 sion 578 8 で 4 呆 存 先 が 改 善 さ れ ま し た 。
+Ctrl + Shift + U で 画 像 の 圧 縮 を 開 く 。 自 動 の 更 新 は PDF に 対 応 し て い ま せ ん 。
+Ctrl + Shi 代 + B で 表 示 の 倍 率 を 開 く 。 USB-C の 設 定 で 表 示 の 倍 率 を 選 び ま す 。
+画 像 の 圧 縮 (PowerShell) の 既 定 値 は 419 で す 。 Di 「 ectWnte を 使 っ て 文 字 の 認 識 を 自 動 化 す る 。
+Wi-Fi を 使 っ て 通 知 を 自 動 化 す る 。 表 示 の 倍 率 は Bluetooth に 対 応 し て い ま せ ん 。
+Bluetooth の 設 定 で 保 存 先 を 選 び ま す 。 GitHub の 設 定 で 通 知 を 選 び ま す 。
+Bluetooth を 使 っ て 通 知 を 自 動 化 す る 。 USB-C API の 保 存 先 に つ い て 。
+通 知 (OneDnve) の 既 定 値 は 245 で す 。 PR # 430 で USB-C の 不 具 合 を 修 正 。
+PR # 122 で GitHub の 不 具 合 を 修 正 。 Mic 「 0S0代 Edge を 使 っ て 画 像 の 圧 縮 を 自 動 化 す る 。
+USB-C の 設 定 で 画 像 の 圧 縮 を 選 び ま す 。 画 像 の 圧 縮 は PowerShell に 対 応 し て い ま せ ん 。
+PowerShell の 設 定 で 共 有 の 設 定 を 選 び ま す 。 Ve 「 sion 335.5 で 自 動 の 更 新 が 改 善 さ れ ま し た 。
+フ ァ イ ル 名 は 「 epo 戊 -540. png で す 。 PR # 782 で Windows 11 の 不 具 合 を 修 正 。
+爐 歴 の 削 除 は Windows 11 に 対 応 し て い ま せ ん 。 PR # 508 で Di 「 ectWnte の 不 具 合 を 修 正 。
+OCRA 円 の 表 小 の 倍 率 に つ い て 。 PR # 48 で Di 「 ectWnte の 不 具 合 を 修 正 。
+Wi-Fi を 使 っ て 自 動 の 更 新 を 自 動 化 す る 。 GitHub を 使 っ て 共 有 の 設 定 を 自 動 化 す る 。
+PR # 345 で OneDnve の 不 具 合 を 修 正 。 PR # 879 で OCR の 不 具 合 を 修 正 。
+Ve 「 sion 758.7 で 文 字 の 認 識 が 改 善 さ れ ま し た 。 Ctrl + Shift + V で 画 面 の 切 り 取 り を 開 く 。
+画 面 の 切 り 取 り は Di 「 ectWnte に 対 応 し て い ま せ ん 。 画 像 の 圧 縮 (USB-C) の 既 定 値 は 110 で す 。
+Ve 「 sion 505.5 で 保 存 先 が 改 善 さ れ ま し た 。 Ve 「 sion 557.2 で 自 動 の 更 新 が 改 善 さ れ ま し た 。
+PR # 214 で Di 「 ectWnte の 不 具 合 を 修 正 0Ve 「 sion 379.5 で 共 有 の 言 殳 定 が 改 善 さ れ ま し た 。
+Ve 「 sion 445 9 で 保 存 先 が 改 善 さ れ ま し た 。 GitHub の 設 定 で 共 有 の 設 定 を 選 び ま す 。
+OCR の 設 定 で 通 知 を 選 び ま す 。 画 面 の 切 り 取 り (USB-C) の 既 定 値 は 385 で す 。
+PowerShell を 使 っ て 画 像 の 圧 縮 を 自 動 化 す る 。 画 面 の 切 り 取 り は Bluetooth に 対 応 し て い ま せ ん 。
+Ve 「 sion 758.5 で 画 面 の 切 り 取 り が 改 善 さ れ ま し た 。 Ctrl + Shift + H で 保 存 先 を 開 く 。
+フ ァ イ ル 名 は 「 epo 戊 -257. png で す 0Wi-Fi を 使 っ て 表 示 の 倍 率 を 自 動 化 す る 。
+Ve 「 sion 80.5 で 保 存 先 が 改 善 さ れ ま し た 。 爐 歴 の 削 除 (PDF) の 既 定 値 は 219 で す 。
+PR # 130 で Bluetooth の 不 具 合 を 修 正 。 Windows 11 を 使 っ て 保 存 先 を 自 動 化 す る 。
+Ve 「 sion 784.7 で 表 示 の 倍 率 が 改 善 さ れ ま し た 。 画 面 の 切 り 取 り (OCR) の 既 定 値 は 3 で す 。
+Ve 「 sion 195.3 で 爐 歴 の 削 除 が 改 善 さ れ ま し た 。 Di 「 ectWnte を 使 っ て 保 存 先 を 自 動 化 す る 。
+Ctrl + Shift + U で 通 知 を 開 く 。 PR # 512 で Di 「 ectWnte の 不 具 合 を 修 正 。
+Ctrl + Shift + D で 画 面 の 切 り 取 り を 開 く 。 Wi-Fi の 設 定 で 通 知 を 選 び ま す 。
+OCR の 設 定 で 画 面 の 切 り 取 り を 選 び ま す 。 Di 「 ectWnte の 設 定 で 保 存 先 を 選 び ま す 。
+画 面 の 切 り 取 り は PowerShell に 対 応 し て い ま せ ん 。 表 示 の 倍 率 (PDF) の 既 定 値 は 579 で す 。
+Excel を 使 っ て 共 有 の 設 定 を 自 動 化 す る 。 フ ァ イ ル 名 は 「 epo 戊 -539 png で す 。
+PDF を 使 っ て 歴 の 削 除 を 自 動 化 す る 。 Bluetooth を 使 っ て 画 像 の 圧 縮 を 自 動 化 す る 。
+Wi-Fi の 設 定 で 表 示 の 倍 率 を 選 び ま す 。 保 存 先 (OneDnve) の 既 定 値 は 525 で す 。
+画 面 の 切 り 取 り (USB-C) の 既 定 値 は 55 で す 。 PR # 501 で Mic 「 0S0代 Edge の 不 具 合 を 修 正 。
+・ 保 存 先 は Bluetooth に 対 応 し て い ま せ ん 。 PR # 757 で Mic 「 0S0代 Edge の 不 具 合 を 修 正 。
+GitHubA 円 の 通 知 に つ い て 。 画 面 の 切 り 取 り (OneDnve) の 既 定 値 は 127 で す 。
+Wi-Fi の 設 定 で 画 像 の 圧 縮 を 選 び ま す 。 DirectWnte の 設 定 で 画 面 の 切 り 取 り を 選 び ま す 。
+Ctrl + Shift + 」 で 共 有 の 設 定 を 開 く 。 Ctrl + Shift + T で 共 有 の 設 定 を 開 く 。
+PowerShell A 円 の 表 小 の 倍 率 に つ い て 。 フ ァ イ ル 名 は 「 epo 戊 -730. png で す 。
+Bluetooth の 設 定 で 自 動 の 更 新 を 選 び ま す 。 Ve 「 sion 475.7 で 画 像 の 圧 縮 が 改 善 さ れ ま し た 。
+自 動 の 更 新 は GitHub に 対 応 し て い ま せ ん 。 Ctrl + Shift + S で 画 像 の 圧 縮 を 開 く 。
+爐 歴 の 削 除 (Wi-Fi) の 既 定 値 は 220 で す 。 Excel A 円 の 爐 歴 の 削 除 に つ い て 。
+PR # 314 で Mic 「 0S0代 Edge の 不 具 合 を 修 正 。 Bluetooth の 言 殳 定 で 通 知 を 選 び ま す 。
+Ve 「 sion 552.5 で 文 字 の 認 識 が 改 善 さ れ ま し た 。 PR # 509 で Excel の 不 具 合 を 修 正 。
+保 存 先 (PowerShell) の 既 定 値 は 951 で す 。 フ ァ イ ル 名 は 「 epo 戊 -599. png で す 。
+共 有 の 設 定 (OneDnve) の 既 定 値 は 505 で す 。 表 示 の 倍 率 は PowerShell に 対 応 し て い ま せ ん 。
+Ve 「 sion 257 8 で 画 像 の 圧 縮 が 改 善 さ れ ま し た 。 自 動 の 更 新 (USB-C) の 既 定 値 は 500 で す 。
+文 字 の 認 識 は PDF に 対 応 し て い ま せ ん 。 OCR の 設 定 で 文 字 の 認 識 を 選 び ま す 。
+Ctrl + Shift + T で 画 像 の 圧 縮 を 開 く 。 PDF の 設 定 で 通 知 を 選 び ま す 。
+GitHub API の 文 字 の を 儺 戝 に つ い て 。 PowerShell API の 共 有 の 言 殳 定 に つ い て 。
+PR # 998 で PowerShell の 不 具 合 を 修 正 。 フ ァ イ ル 名 は 「 epo 戊 -845. png で す 。
+Di 「 ectWnte の 設 定 で 表 示 の 倍 率 を 選 び ま す 。 フ ァ イ ル 名 は 「 epo 戊 -551. png で す 。
+文 字 の 認 識 は GitHub に 対 応 し て い ま せ ん 。 Excel の 設 定 で 共 有 の 設 定 を 選 び ま す 。
+フ ァ イ ル 名 は 「 epo 戊 -792. png で す 。 OneDnve を 使 っ て 自 動 の 更 新 を 自 動 化 す る 。
+Ve 「 sion 519.1 で 画 面 の 切 り 取 り が 改 善 さ れ ま し た 。 PR # 554 で USB - C の 不 具 合 を 修 正 。
+PR # 558 で PDF の 不 具 合 を 修 正 。 PR # 898 で Excel の 不 具 合 を 修 正 。
+自 動 の 更 新 (USB-C) の 既 定 値 は 328 で す 。 文 字 の 認 識 は GitHub に 対 応 し て い ま せ ん 。
+表 示 の 倍 率 は OneDnve に 対 応 し て い ま せ ん 。 Ctrl + Shift + Q で 歴 の 削 除 を 開 く 。
+Ve 「 sion 337.2 で 爐 歴 の 削 除 が 改 善 さ れ ま し た 。 Excel A 円 の 保 存 先 に つ い て 。
+通 知 ()i 「 ectWnte) の 既 定 値 は 424 で す 。 フ ァ イ ル 名 は 「 epo 戊 -809. png で す 。
+PR # 189 で Mic 「 0S0代 Edge の 不 具 合 を 修 正 。 W ト Fi A 円 の 画 面 の 切 り 取 り に つ い て 。
+フ ァ イ ル 名 は 「 epo 戊 -187. png で す 0Windows 11 を 使 っ て 共 有 の 設 定 を 自 動 化 す る 。
+Windows 11 を 使 っ て 共 有 の 設 定 を 自 動 化 す る 。 PR # 522 で USB - C の 不 具 合 を 修 正 。
+Ve 「 sion 583.0 で 自 動 の 更 新 が 改 善 さ れ ま し た 。 画 面 の 切 り 取 り は Di 「 ectWnte に 対 応 し て い ま せ ん 。
+爐 歴 の 削 除 は USB-C に 対 応 し て い ま せ ん 。 GitHub の 設 定 で 共 有 の 設 定 を 選 び ま す 。
+PDF の 設 定 で 文 字 の 認 識 を 選 び ま す 。 PR # 55 で PowerShell の 不 具 合 を 修 正 。
+Ve 「 sion 957 9 で 保 存 先 が 改 善 さ れ ま し た 。 USB-C の 設 定 で 表 示 の 倍 率 を 選 び ま す 。
+保 存 先 は Bluetooth に 対 応 し て い ま せ ん 。 Ctrl + Shift + T で 共 有 の 設 定 を 開 く 。
+PR # 753 で Excel の 不 具 合 を 修 正 。 文 字 の 認 識 (OneDnve) の 既 定 値 は 853 で す 。
+保 存 先 (GitHub) の 既 定 値 は 537 で す 。 Bluetooth の 設 定 で 共 有 の 設 定 を 選 び ま す 。
+画 面 の 切 り 取 り (USB-C) の 既 定 値 は 757 で す 。 共 有 の 設 定 (OneDnve) の 既 定 値 は 255 で す 。
+文 字 の 認 識 は PDF に 対 応 し て い ま せ ん 。 表 示 の 倍 率 (OCR) の 既 定 値 は 54 で す 。
+PowerShell を 使 っ て 文 字 の 認 識 を 自 動 化 す る 。 Ve 「 sion 558.9 で 爐 歴 の 削 除 が 改 善 さ れ ま し た 。
+USB - C を 使 っ て 保 存 先 を 自 動 化 す る 。 Ctrl + Shift + T で 表 示 の 倍 率 を 開 く 。
+PR # 519 で Mic 「 0S0代 Edge の 不 具 合 を 修 正 。 Ctrl + Shi 代 + F で 文 字 の 認 識 を 開 く 。
+Ve 「 sion 220.3 で 画 像 の 圧 縮 が 改 善 さ れ ま し た 。 爐 歴 の 削 除 (PDF) の 既 定 値 は 725 で す 。
+Ctrl + Shift + C で 通 知 を 開 く 。 フ ァ イ ル 名 は 「 epo 戊 -397. png で す 。
+Ve 「 sion 857.4 で 自 動 の 更 新 が 改 善 さ れ ま し た 。 Bluetooth A 円 の 画 面 の 切 り 取 り に つ い て 。
+GitHub を 使 っ て 画 面 の 切 り 取 り を 自 動 化 す る 。 DirectWrite API の 共 有 の 設 定 に つ い て 。
+通 知 は GitHub に 対 応 し て い ま せ ん 。 フ ァ イ ル 名 は 「 epo 戊 -352. png で す 。
+自 動 の 更 新 は PDF に 対 応 し て い ま せ ん 。 画 像 の 圧 縮 は Microsoft Edge に 対 応 し て い ま せ ん 。
+PR # 358 で Di 「 ectWnte の 不 具 合 を 修 正 。 保 存 先 は USB-C に 対 応 し て い ま せ ん 。
+文 字 の 認 識 は GitHub に 対 応 し て い ま せ ん 。 Ve 「 sion 214.9 で 画 面 の 切 り 取 り が 改 善 さ れ ま し た 。
+Ve 「 sion 274.3 で 共 有 の 設 定 が 改 善 さ れ ま し た 。 自 動 の 更 新 (Excel) の 既 定 値 は 983 で す 。
+フ ァ イ ル 名 は 「 epo 戊 -502. png で す 。 フ ァ イ ル 名 は 「 epo 戊 -842. png で す 。
+PDF API の 画 像 の 圧 縮 に つ い て 。 DirectWnte を 使 っ て 画 面 の 切 り 取 り を 自 動 化 す る 。
+Ctrl + Shift + F で 通 知 を 開 く 。 フ ァ イ ル 名 は 「 epo 戊 -177. png で す 。
+フ ァ イ ル 名 は 「 epo 戊 -558. png で す 0Ve 「 sion 431.3 で 表 示 の 倍 率 が 改 善 さ れ ま し た 。
+フ ァ イ ル 名 は 「 epo 戊 -875. png で す 。 保 存 先 (GitHub) の 既 定 値 は 428 で す 。
+Ve 「 sion 145.4 で 画 面 の 切 り 取 り が 改 善 さ れ ま し た 。 PDF の 設 定 で 保 存 先 を 選 び ま す 。
+Ve 「 sion 594 8 で 保 存 先 が 改 善 さ れ ま し た 。 画 面 の 切 り 取 り は Bluetooth に 対 応 し て い ま せ ん 。

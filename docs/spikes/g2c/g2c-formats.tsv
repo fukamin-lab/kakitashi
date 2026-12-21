@@ -1,0 +1,9 @@
+combo	set_ms	formats_after_close(in enum order)	read CF_DIB	read CF_DIBV5	read PNG	(2026-12-21T22:17:44.687+09:00)
+PNG only	0.14	PNG	n/a	n/a	size=17350
+CF_DIBV5 only	1.38	CF_DIBV5,CF_BITMAP,CF_DIB	size=1920052 hdr=40 800x600 bpp=32 comp=3 xppm=3780 px(topright)=BGRA(160,0,254,2)	size=1920124 hdr=124 800x600 bpp=32 comp=3 xppm=3780 alphaMask=FF000000 cs=73524742 px(topright)=BGRA(160,0,254,2)	n/a
+CF_DIB only	1.22	CF_DIB,CF_BITMAP,CF_DIBV5	size=1920040 hdr=40 800x600 bpp=32 comp=0 xppm=3780 px(topright)=BGRA(160,0,254,2)	size=1920124 hdr=124 800x600 bpp=32 comp=0 xppm=3780 alphaMask=00000000 cs=73524742 px(topright)=BGRA(160,0,254,2)	n/a
+PNG,CF_DIBV5,CF_DIB	2.75	PNG,CF_DIBV5,CF_DIB,CF_BITMAP	size=1920040 hdr=40 800x600 bpp=32 comp=0 xppm=3780 px(topright)=BGRA(160,0,254,2)	size=1920124 hdr=124 800x600 bpp=32 comp=3 xppm=3780 alphaMask=FF000000 cs=73524742 px(topright)=BGRA(160,0,254,2)	size=17350
+CF_DIBV5,PNG,CF_DIB	3.34	CF_DIBV5,PNG,CF_DIB,CF_BITMAP	size=1920040 hdr=40 800x600 bpp=32 comp=0 xppm=3780 px(topright)=BGRA(160,0,254,2)	size=1920124 hdr=124 800x600 bpp=32 comp=3 xppm=3780 alphaMask=FF000000 cs=73524742 px(topright)=BGRA(160,0,254,2)	size=17350
+CF_DIB,CF_DIBV5,PNG	3.10	CF_DIB,CF_DIBV5,PNG,CF_BITMAP	size=1920040 hdr=40 800x600 bpp=32 comp=0 xppm=3780 px(topright)=BGRA(160,0,254,2)	size=1920124 hdr=124 800x600 bpp=32 comp=3 xppm=3780 alphaMask=FF000000 cs=73524742 px(topright)=BGRA(160,0,254,2)	size=17350
+PNG,CF_DIBV5 + exclusion formats	1.11	PNG,CF_DIBV5,CanIncludeInClipboardHistory,CanUploadToCloudClipboard,ExcludeClipboardContentFromMonitorProcessing,CF_BITMAP,CF_DIB	size=1920052 hdr=40 800x600 bpp=32 comp=3 xppm=3780 px(topright)=BGRA(160,0,254,2)	size=1920124 hdr=124 800x600 bpp=32 comp=3 xppm=3780 alphaMask=FF000000 cs=73524742 px(topright)=BGRA(160,0,254,2)	size=17350
+# sizes: PNG(Fast)=17350 bytes, DIBV5=1920124 bytes, DIB=1920040 bytes (800x600, 半分透過)

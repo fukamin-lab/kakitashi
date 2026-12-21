@@ -1,0 +1,8 @@
+step	value	(2026-12-21T22:17:46.371+09:00)
+synth rgba ms	813
+png(Fast) encode ms	196	bytes=1875040
+dibv5 build ms	757	bytes=320000124
+set PNG+DIBV5 ms	246	png_ok=true dibv5_ok=true
+read synthesized CF_DIB ms	629	size=320000052 hdr=40 4000x20000 bpp=32 comp=3 xppm=3780 px(topright)=BGRA(160,0,254,1)
+read synthesized CF_BITMAP ms	497	ok=true
+peak private MiB (process)	1727	before=5
