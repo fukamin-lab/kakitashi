@@ -1,0 +1,49 @@
+method	run	init_ms	private_delta_MiB	workingset_delta_MiB
+gdi	0	10.93	0.28515625	1.421875
+gdi	1	19.34	0.19140625	1.39453125
+gdi	2	19.95	0.19921875	1.40625
+gdi	3	20.17	0.19140625	1.40234375
+gdi	4	18.68	0.1953125	1.40625
+gdi	5	20.12	0.1953125	1.40234375
+gdi	6	17.39	0.19140625	1.40234375
+# gdi	median_ms=19.34	p95_ms=20.17	private_median_MiB=0.20	private_max_MiB=0.29	ws_median_MiB=1.40	ws_max_MiB=1.42
+dwrite-layout	0	7.61	0.25	2.1328125
+dwrite-layout	1	6.61	0.2578125	2.140625
+dwrite-layout	2	7.25	0.25390625	2.1328125
+dwrite-layout	3	6.74	0.25	2.1328125
+dwrite-layout	4	7.50	0.25	2.1328125
+dwrite-layout	5	7.77	0.25390625	2.13671875
+dwrite-layout	6	7.97	0.25390625	2.1328125
+# dwrite-layout	median_ms=7.50	p95_ms=7.97	private_median_MiB=0.25	private_max_MiB=0.26	ws_median_MiB=2.13	ws_max_MiB=2.14
+dwrite-d2d-sw	0	109.13	4.40234375	10.47265625
+dwrite-d2d-sw	1	67.99	4.11328125	10.30859375
+dwrite-d2d-sw	2	87.33	4.7421875	10.65234375
+dwrite-d2d-sw	3	85.93	4.6640625	10.609375
+dwrite-d2d-sw	4	85.86	4.8984375	10.71484375
+dwrite-d2d-sw	5	85.81	4.34375	10.5078125
+dwrite-d2d-sw	6	92.78	4.48046875	10.50390625
+# dwrite-d2d-sw	median_ms=85.93	p95_ms=109.13	private_median_MiB=4.48	private_max_MiB=4.90	ws_median_MiB=10.51	ws_max_MiB=10.71
+dwrite	0	292.13	31.02734375	43.60546875
+dwrite	1	277.97	30.6875	43.31640625
+dwrite	2	301.81	30.6875	43.32421875
+dwrite	3	277.73	30.9609375	43.40625
+dwrite	4	279.42	30.828125	43.39453125
+dwrite	5	262.48	30.859375	43.453125
+dwrite	6	284.80	31	43.4296875
+# dwrite	median_ms=279.42	p95_ms=301.81	private_median_MiB=30.86	private_max_MiB=31.03	ws_median_MiB=43.41	ws_max_MiB=43.61
+cosmic-text	0	257.05	0.12890625	1.26953125
+cosmic-text	1	279.94	0.07421875	1.25
+cosmic-text	2	289.50	0.07421875	1.25
+cosmic-text	3	291.43	0.12109375	1.2578125
+cosmic-text	4	273.57	0.1875	1.265625
+cosmic-text	5	296.63	0.12109375	1.26953125
+cosmic-text	6	291.33	0.07421875	1.25
+# cosmic-text	median_ms=289.50	p95_ms=296.63	private_median_MiB=0.12	private_max_MiB=0.19	ws_median_MiB=1.26	ws_max_MiB=1.27
+edit	0	27.99	0.390625	2.16796875
+edit	1	27.49	0.390625	2.16015625
+edit	2	27.73	0.39453125	2.16796875
+edit	3	26.82	0.39453125	2.1640625
+edit	4	28.36	0.39453125	2.16796875
+edit	5	29.43	0.39453125	2.1640625
+edit	6	30.58	0.38671875	2.1640625
+# edit	median_ms=27.99	p95_ms=30.58	private_median_MiB=0.39	private_max_MiB=0.39	ws_median_MiB=2.16	ws_max_MiB=2.17

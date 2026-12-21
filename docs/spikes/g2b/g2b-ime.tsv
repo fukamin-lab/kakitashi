@@ -1,0 +1,5 @@
+step	parent_has_ctx	edit_has_ctx	(2026-12-21T21:45:58.502+09:00)
+initial	true	true
+after ImmAssociateContextEx(parent, NULL, IACE_CHILDREN)=true	false	false
+after ImmAssociateContextEx(edit, NULL, IACE_DEFAULT)=true	false	true
+after ImmAssociateContextEx(edit, NULL, 0)=true	false	false

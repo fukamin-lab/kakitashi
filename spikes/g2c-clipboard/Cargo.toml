@@ -1,0 +1,12 @@
+[package]
+name = "g2c-clipboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+g2common = { workspace = true }
+windows = { workspace = true }
+arboard = { workspace = true }
+png = { workspace = true }

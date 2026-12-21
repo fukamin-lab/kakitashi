@@ -1,0 +1,13 @@
+[package]
+name = "g2a-capture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+g2common = { workspace = true }
+windows = { workspace = true }
+windows-capture = { workspace = true }
+xcap = { workspace = true }
+xcap09 = { workspace = true }

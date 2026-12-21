@@ -1,0 +1,62 @@
+# 5400 組み合わせ、2026-12-21T21:50:40.312+09:00
+method	zoom	font	line_start_max	char_max	baseline_max	pitch_max
+cosmic-text	0.5	(all)	0.000	288.469	10.281	5.047
+cosmic-text	1	(all)	0.000	265.469	2.461	3.047
+cosmic-text	2	(all)	0.000	262.969	5.250	4.047
+cosmic-text-hinted	0.5	(all)	0.000	288.000	10.281	5.047
+cosmic-text-hinted	1	(all)	0.000	265.000	2.461	3.047
+cosmic-text-hinted	2	(all)	0.000	262.500	5.250	4.047
+dwrite-gdiclassic	0.5	(all)	0.000	100.000	11.000	4.000
+dwrite-gdiclassic	1	(all)	0.000	125.000	0.000	0.000
+dwrite-gdiclassic	2	(all)	0.000	127.500	5.500	2.000
+dwrite-natural	0.5	(all)	0.000	101.168	6.785	2.602
+dwrite-natural	1	(all)	0.000	123.891	6.344	2.438
+dwrite-natural	2	(all)	0.000	126.391	3.172	1.219
+gdi	0.5	(all)	0.000	54.000	11.000	4.000
+gdi	1	(all)	0.000	3.000	0.000	0.000
+gdi	2	(all)	0.000	26.500	5.500	2.000
+cosmic-text	0.5	Meiryo	0.000	46.606	2.919	1.000
+cosmic-text	0.5	Segoe UI	0.000	288.469	9.612	5.047
+cosmic-text	0.5	Yu Gothic UI	0.000	39.848	10.281	4.000
+cosmic-text	1	Meiryo	0.000	7.748	0.441	0.000
+cosmic-text	1	Segoe UI	0.000	265.469	2.461	3.047
+cosmic-text	1	Yu Gothic UI	0.000	19.924	0.812	0.000
+cosmic-text	2	Meiryo	0.000	3.622	1.453	0.500
+cosmic-text	2	Segoe UI	0.000	262.969	4.410	4.047
+cosmic-text	2	Yu Gothic UI	0.000	7.641	5.250	2.000
+cosmic-text-hinted	0.5	Meiryo	0.000	54.000	2.919	1.000
+cosmic-text-hinted	0.5	Segoe UI	0.000	288.000	9.612	5.047
+cosmic-text-hinted	0.5	Yu Gothic UI	0.000	43.000	10.281	4.000
+cosmic-text-hinted	1	Meiryo	0.000	2.000	0.441	0.000
+cosmic-text-hinted	1	Segoe UI	0.000	265.000	2.461	3.047
+cosmic-text-hinted	1	Yu Gothic UI	0.000	16.000	0.812	0.000
+cosmic-text-hinted	2	Meiryo	0.000	9.500	1.453	0.500
+cosmic-text-hinted	2	Segoe UI	0.000	262.500	4.410	4.047
+cosmic-text-hinted	2	Yu Gothic UI	0.000	15.000	5.250	2.000
+dwrite-gdiclassic	0.5	Meiryo	0.000	54.000	3.000	1.000
+dwrite-gdiclassic	0.5	Segoe UI	0.000	100.000	11.000	4.000
+dwrite-gdiclassic	0.5	Yu Gothic UI	0.000	43.000	11.000	4.000
+dwrite-gdiclassic	1	Meiryo	0.000	0.000	0.000	0.000
+dwrite-gdiclassic	1	Segoe UI	0.000	125.000	0.000	0.000
+dwrite-gdiclassic	1	Yu Gothic UI	0.000	16.000	0.000	0.000
+dwrite-gdiclassic	2	Meiryo	0.000	9.500	1.500	0.500
+dwrite-gdiclassic	2	Segoe UI	0.000	127.500	5.500	2.000
+dwrite-gdiclassic	2	Yu Gothic UI	0.000	12.500	5.500	2.000
+dwrite-natural	0.5	Meiryo	0.000	46.606	3.099	1.500
+dwrite-natural	0.5	Segoe UI	0.000	101.168	6.785	2.602
+dwrite-natural	0.5	Yu Gothic UI	0.000	39.848	6.785	2.602
+dwrite-natural	1	Meiryo	0.000	7.748	1.695	0.500
+dwrite-natural	1	Segoe UI	0.000	123.891	6.344	2.438
+dwrite-natural	1	Yu Gothic UI	0.000	19.924	6.344	2.438
+dwrite-natural	2	Meiryo	0.000	3.622	1.594	0.000
+dwrite-natural	2	Segoe UI	0.000	126.391	3.172	1.219
+dwrite-natural	2	Yu Gothic UI	0.000	7.641	3.172	1.219
+gdi	0.5	Meiryo	0.000	54.000	3.000	1.000
+gdi	0.5	Segoe UI	0.000	46.000	11.000	4.000
+gdi	0.5	Yu Gothic UI	0.000	43.000	11.000	4.000
+gdi	1	Meiryo	0.000	3.000	0.000	0.000
+gdi	1	Segoe UI	0.000	0.000	0.000	0.000
+gdi	1	Yu Gothic UI	0.000	0.000	0.000	0.000
+gdi	2	Meiryo	0.000	9.500	1.500	0.500
+gdi	2	Segoe UI	0.000	26.500	5.500	2.000
+gdi	2	Yu Gothic UI	0.000	21.500	5.500	2.000

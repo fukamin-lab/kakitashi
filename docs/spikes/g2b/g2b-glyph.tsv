@@ -1,0 +1,85 @@
+method	base_font	char	closest_ref	closest_sad	second_ref	second_sad	lang_of_closest	ct_font_used
+edit	Segoe UI	直	Meiryo UI	271227	Meiryo	271227	JP	
+edit	Segoe UI	骨	Meiryo UI	280322	Meiryo	280322	JP	
+edit	Segoe UI	海	Meiryo UI	259810	Meiryo	259810	JP	
+edit	Segoe UI	誤	Meiryo UI	312221	Meiryo	312221	JP	
+edit	Segoe UI	画	Malgun Gothic	256020	Meiryo UI	391524	KO	
+edit	Segoe UI	今	Meiryo UI	143827	Meiryo	143827	JP	
+edit	Segoe UI	写	Malgun Gothic	108120	Meiryo UI	237875	KO	
+edit	Tahoma	直	Microsoft JhengHei UI	475877	Meiryo UI	480223	TC	
+edit	Tahoma	骨	Microsoft JhengHei UI	462443	MS UI Gothic	491072	TC	
+edit	Tahoma	海	Meiryo UI	406150	Meiryo	406150	JP	
+edit	Tahoma	誤	Microsoft JhengHei UI	549731	Meiryo UI	570791	TC	
+edit	Tahoma	画	Meiryo UI	527013	Meiryo	527013	JP	
+edit	Tahoma	今	Yu Gothic UI	269947	MS UI Gothic	295230	JP	
+edit	Tahoma	写	Meiryo UI	400980	Meiryo	400980	JP	
+edit	Arial	直	MS UI Gothic	293882	PMingLiU	293882	JP	
+edit	Arial	骨	MS UI Gothic	273060	PMingLiU	273060	JP	
+edit	Arial	海	MS UI Gothic	353754	PMingLiU	353754	JP	
+edit	Arial	誤	MS UI Gothic	366900	PMingLiU	366900	JP	
+edit	Arial	画	MS UI Gothic	404332	PMingLiU	404332	JP	
+edit	Arial	今	MS UI Gothic	191193	PMingLiU	191193	JP	
+edit	Arial	写	MS UI Gothic	206790	PMingLiU	206790	JP	
+gdi	Segoe UI	直	Meiryo UI	271227	Meiryo	271227	JP	
+gdi	Segoe UI	骨	Meiryo UI	280322	Meiryo	280322	JP	
+gdi	Segoe UI	海	Meiryo UI	259810	Meiryo	259810	JP	
+gdi	Segoe UI	誤	Meiryo UI	312221	Meiryo	312221	JP	
+gdi	Segoe UI	画	Malgun Gothic	0	Meiryo UI	391524	KO	
+gdi	Segoe UI	今	Meiryo UI	143827	Meiryo	143827	JP	
+gdi	Segoe UI	写	Malgun Gothic	0	Meiryo UI	237875	KO	
+gdi	Tahoma	直	Yu Gothic UI	206366	Malgun Gothic	250854	JP	
+gdi	Tahoma	骨	Yu Gothic UI	221444	Malgun Gothic	249054	JP	
+gdi	Tahoma	海	Yu Gothic UI	280685	Malgun Gothic	296309	JP	
+gdi	Tahoma	誤	Yu Gothic UI	293255	Meiryo UI	329083	JP	
+gdi	Tahoma	画	Yu Gothic UI	349967	Meiryo UI	419291	JP	
+gdi	Tahoma	今	Yu Gothic UI	197965	Malgun Gothic	224969	JP	
+gdi	Tahoma	写	Yu Gothic UI	209024	Meiryo UI	351020	JP	
+gdi	Arial	直	MS UI Gothic	121872	PMingLiU	121872	JP	
+gdi	Arial	骨	MS UI Gothic	91642	PMingLiU	91642	JP	
+gdi	Arial	海	MS UI Gothic	93188	PMingLiU	93188	JP	
+gdi	Arial	誤	MS UI Gothic	112986	PMingLiU	112986	JP	
+gdi	Arial	画	MS UI Gothic	129486	PMingLiU	129486	JP	
+gdi	Arial	今	MS UI Gothic	52033	PMingLiU	52033	JP	
+gdi	Arial	写	MS UI Gothic	85490	PMingLiU	85490	JP	
+dwrite	Segoe UI	直	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Segoe UI	骨	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Segoe UI	海	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Segoe UI	誤	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Segoe UI	画	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Segoe UI	今	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Segoe UI	写	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Tahoma	直	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Tahoma	骨	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Tahoma	海	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Tahoma	誤	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Tahoma	画	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Tahoma	今	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Tahoma	写	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Arial	直	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Arial	骨	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Arial	海	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Arial	誤	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Arial	画	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Arial	今	Yu Gothic UI	0	PMingLiU	0	JP	
+dwrite	Arial	写	Yu Gothic UI	0	PMingLiU	0	JP	
+cosmic-text	Segoe UI	直	Microsoft YaHei UI	0	Meiryo UI	506477	SC	Microsoft YaHei UI
+cosmic-text	Segoe UI	骨	Microsoft YaHei UI	0	Meiryo UI	377532	SC	Microsoft YaHei UI
+cosmic-text	Segoe UI	海	Microsoft YaHei UI	0	Meiryo UI	475764	SC	Microsoft YaHei UI
+cosmic-text	Segoe UI	誤	Microsoft YaHei UI	0	Microsoft JhengHei UI	453675	SC	Microsoft YaHei UI
+cosmic-text	Segoe UI	画	Microsoft YaHei UI	0	Malgun Gothic	0	SC	Microsoft YaHei UI
+cosmic-text	Segoe UI	今	Microsoft YaHei UI	0	Meiryo UI	230901	SC	Microsoft YaHei UI
+cosmic-text	Segoe UI	写	Microsoft YaHei UI	0	Malgun Gothic	0	SC	Microsoft YaHei UI
+cosmic-text	Tahoma	直	Microsoft YaHei UI	0	Meiryo UI	506477	SC	Microsoft YaHei UI
+cosmic-text	Tahoma	骨	Microsoft YaHei UI	0	Meiryo UI	377532	SC	Microsoft YaHei UI
+cosmic-text	Tahoma	海	Microsoft YaHei UI	0	Meiryo UI	475764	SC	Microsoft YaHei UI
+cosmic-text	Tahoma	誤	Microsoft YaHei UI	0	Microsoft JhengHei UI	429413	SC	Microsoft YaHei UI
+cosmic-text	Tahoma	画	Microsoft YaHei UI	0	Malgun Gothic	0	SC	Microsoft YaHei UI
+cosmic-text	Tahoma	今	Microsoft YaHei UI	0	Meiryo UI	230901	SC	Microsoft YaHei UI
+cosmic-text	Tahoma	写	Microsoft YaHei UI	0	Malgun Gothic	0	SC	Microsoft YaHei UI
+cosmic-text	Arial	直	PMingLiU	0	Microsoft YaHei UI	389852	TC	Microsoft YaHei UI
+cosmic-text	Arial	骨	PMingLiU	0	Microsoft YaHei UI	332438	TC	Microsoft YaHei UI
+cosmic-text	Arial	海	PMingLiU	0	Microsoft YaHei UI	350344	TC	Microsoft YaHei UI
+cosmic-text	Arial	誤	PMingLiU	0	Microsoft YaHei UI	377912	TC	Microsoft YaHei UI
+cosmic-text	Arial	画	PMingLiU	0	Microsoft YaHei UI	271188	TC	Microsoft YaHei UI
+cosmic-text	Arial	今	PMingLiU	0	Microsoft YaHei UI	197404	TC	Microsoft YaHei UI
+cosmic-text	Arial	写	PMingLiU	0	Microsoft YaHei UI	321536	TC	Microsoft YaHei UI

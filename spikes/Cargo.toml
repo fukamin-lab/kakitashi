@@ -1,0 +1,43 @@
+# G2 の試作（PLAN-v2 3.4）。本体のワークスペースとは別のワークスペース。
+# 本体のクレートからは参照しない（PLAN-v2 3.1「G3 の前に許すもの」）。クリーンルーム条文（4章）の対象。
+# 依存は G0-2 の試作用候補集合（provenance/candidates/spikes/）にあるものだけ。
+# 確かめ方：spikes/check_lock_subset.py（Cargo.lock の全パッケージが候補集合の Cargo.lock に同じ版・checksum で在ること）。
+[workspace]
+resolver = "3"
+members = ["common", "g2a-capture", "g2b-text", "g2c-clipboard", "g2d-ocr", "g2e-hotkey"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+g2common = { path = "common" }
+# 版は G0-2 の台帳の版に固定（= で書く）
+windows = { version = "=0.101.0", features = [
+    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Imaging",
+    "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Controls", "Win32_UI_Shell",
+    "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Com",
+    "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture",
+    "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_System_Performance",
+    "Win32_System_ProcessStatus", "Win32_System_StationsAndDesktops", "Win32_System_SystemInformation",
+    "Win32_Security", "Win32_Globalization",
+    "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Graphics_Imaging",
+    "Media_Ocr", "Globalization", "Storage_Streams", "Foundation", "Foundation_Collections",
+] }
+windows-capture = "=2.0.1"
+xcap = "=0.10.2"
+xcap09 = { package = "xcap", version = "=0.9.11" }
+cosmic-text = "=0.19.0"
+tiny-skia = "=0.12.0"
+arboard = "=3.7.0"
+png = "=0.18.1"
+global-hotkey = "=0.11.0"
+windows-numerics = "=0.101.0"
+
+[profile.release]
+debug = 1

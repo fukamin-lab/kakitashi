@@ -1,0 +1,13 @@
+[package]
+name = "g2b-text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+g2common = { workspace = true }
+windows = { workspace = true }
+cosmic-text = { workspace = true }
+png = { workspace = true }
+windows-numerics = { workspace = true }
