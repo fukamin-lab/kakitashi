@@ -1,0 +1,11 @@
+# 日時(JST、自己記録の概算)	種別	検索語またはURL	備考
+# 最小版実装セッション astra-min-20261221。実行基盤の全呼出ログを機械出力できないため自己記録。別セッション走査は未実施。
+# 公開Web検索、clone、区分II・II'のファイル閲覧なし。ローカルの分離された監査領域は未参照。
+2026-12-21T23:46	local-read	../thread-msg-minimal-impl.txt, ../thread-msg-decisions.txt, ../PLAN-v2.md	依頼と該当節（4章、6.5、6.6、6.9、6.10、7.6、8章、16章ほか）
+2026-12-21T23:46	context	goal-gate-guide.md, MEMORY.md（プロジェクト名で検索、一致なし）, second_brain（Kakitashi 最小版の既存の決定のみ）	手順と文脈確認。指定のOSS相談スキルは所定位置に見当たらず
+2026-12-21T23:47	reader	fukamin-lab/agent-skills@ebb4fae3e89ead15277eb33320b58b309a5894db	START_HERE.md, policies/common-policy.md, CATALOG.md（該当箇所）, skills/fukamin-change-review/SKILL.md, references/behavioral-proof.md, references/web-ai-security-review.md
+2026-12-21T23:47	local-read	docs/environment.md, docs/g0-report.md, docs/g2-report.md, docs/spikes/g2a.md, docs/spikes/g2b.md, docs/spikes/g2c.md, docs/spikes/g2d.md, docs/spikes/g2e.md	実測と既存調査の該当箇所
+2026-12-21T23:48	local-read	docs/algorithms.md, provenance/ledger.toml, provenance/access-log/G2-claude-code-0e72202d.tsv	台帳と記録方式
+2026-12-21T23:48	local-read	Cargo.toml, .cargo/config.toml, crates/*/Cargo.toml, crates/*/src/*.rs, deny.toml, rust-toolchain.toml, .gitignore	自リポジトリの骨組みと環境
+2026-12-21T23:49	local-build	Cargo.lock, provenance/ledger.toml, crates/{app,platform,capture,doc,store,render}, xtask	オフライン解決、依存照合、差分確認、試験とビルド。レジストリは版の列挙とコンパイラ診断
+2026-12-22T00:01	local-check	crates/app/src/{main,session,edit}.rs, crates/platform/src/{host,gfx,clipboard}.rs, target/release/kakitashi.exe	自作コード、非表示EDIT試験、成果物のサイズとハッシュ
