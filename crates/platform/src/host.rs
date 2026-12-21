@@ -45,11 +45,25 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                 return 0;
             }
             WM_ERASEBKGND => return 1,
+            WM_CTLCOLOREDIT => {
+                let dc = w as HDC;
+                let color = GetWindowLongPtrW(l as HWND, GWLP_USERDATA) as u32;
+                let brightness = 3 * (color & 255) + 6 * ((color >> 8) & 255) + (color >> 16);
+                let bg = if brightness > 1200 {
+                    0x221a14
+                } else {
+                    0xffffff
+                };
+                SetTextColor(dc, color);
+                SetBkColor(dc, bg);
+                SetDCBrushColor(dc, bg);
+                return GetStockObject(DC_BRUSH) as isize;
+            }
             WM_CLOSE => {
                 PostMessageW(hwnd, CANCEL, 0, 0);
                 return 0;
             }
-            WM_ACTIVATEAPP if w == 0 => {
+            WM_ACTIVATEAPP if w == 0 && IsWindowVisible(hwnd) != 0 => {
                 PostMessageW(hwnd, CANCEL, 0, 0);
             }
             WM_DISPLAYCHANGE | WM_CANCELMODE => {

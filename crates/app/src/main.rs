@@ -1,6 +1,379 @@
 // SPDX-License-Identifier: Apache-2.0
-//! バイナリ、状態機械、2つのホスト
-//!
-//! 段0の骨組み。実装は段1から（PLAN-v2 8章）。
 
-fn main() {}
+#![windows_subsystem = "windows"]
+mod edit;
+mod session;
+use kakitashi_capture::{CaptureBackend, Gdi};
+use kakitashi_doc::Point;
+use kakitashi_platform::{
+    clipboard::{Attempt, Clipboard},
+    host::*,
+    wide,
+};
+use kakitashi_store::{Hotkey, parse, settings};
+use session::{Action, Session};
+use std::{fs, path::PathBuf, ptr::null_mut};
+use windows_sys::Win32::{
+    Graphics::Gdi::*,
+    UI::{Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
+};
+
+const CAPTURE: i32 = 1;
+const RETRY: usize = 2;
+
+fn notice(s: &str) {
+    unsafe {
+        MessageBoxW(
+            null_mut(),
+            wide(s).as_ptr(),
+            wide("Kakitashi").as_ptr(),
+            MB_OK | MB_ICONINFORMATION,
+        );
+    }
+}
+
+// Keep the live binding separate from the user's requested TOML value.
+fn change(
+    current: &mut Option<Hotkey>,
+    new: Hotkey,
+    mut register: impl FnMut(Option<Hotkey>) -> bool,
+) -> Result<(), &'static str> {
+    if *current == Some(new) {
+        return Ok(());
+    }
+    let old = *current;
+    if old.is_some() && !register(None) {
+        return Err("元の起動キーを解除できません。");
+    }
+    if register(Some(new)) {
+        *current = Some(new);
+        return Ok(());
+    }
+    if old.is_some() && register(old) {
+        return Err(
+            "新しいキーは登録できないため元のキーに戻しました。設定を修正し、再読み込みしてください。",
+        );
+    }
+    *current = None;
+    Err(
+        "起動キーを登録できません。トレイの「設定フォルダーを開く」で settings.toml を修正し、再読み込みしてください。",
+    )
+}
+
+struct App {
+    host: Host,
+    path: Option<PathBuf>,
+    binding: Option<Hotkey>,
+    session: Option<Session>,
+    retry: Option<(Clipboard, u8)>,
+}
+impl App {
+    fn reload(&mut self) {
+        if self.path.is_none() {
+            match settings() {
+                Ok((p, fallback)) => {
+                    self.path = Some(p);
+                    if fallback {
+                        notice("data に書けないため標準の設定フォルダーを使います。")
+                    }
+                }
+                Err(_) => {
+                    notice("設定ファイルを開けません。トレイから撮影できます。");
+                    return;
+                }
+            }
+        }
+        let Some(key) = self
+            .path
+            .as_ref()
+            .and_then(|p| fs::read_to_string(p).ok())
+            .and_then(|s| parse(&s))
+        else {
+            notice(
+                "settings.toml の [hotkeys] capture_region を確認してください。現在の登録は変更しません。",
+            );
+            return;
+        };
+        let owner = self.host.owner;
+        if let Err(msg) = change(&mut self.binding, key, |k| unsafe {
+            match k {
+                None => UnregisterHotKey(owner, CAPTURE) != 0,
+                Some(k) => RegisterHotKey(owner, CAPTURE, k.modifiers | MOD_NOREPEAT, k.vk) != 0,
+            }
+        }) {
+            notice(msg)
+        }
+    }
+    fn capture(&mut self, backend: &dyn CaptureBackend) {
+        if self.session.is_some() {
+            return;
+        }
+        let Some(s) = backend.capture().and_then(Session::new) else {
+            notice("画面を取得できません。");
+            return;
+        };
+        s.paint();
+        self.session = Some(s);
+        let s = self.session.as_ref().unwrap();
+        // The boxed backing store stays at a fixed address until detach().
+        unsafe {
+            if !self.host.show(s.bounds, &s.view) {
+                self.cancel();
+                return;
+            }
+            InvalidateRect(self.host.overlay, null_mut(), 0);
+        }
+    }
+    fn cancel(&mut self) {
+        unsafe {
+            KillTimer(self.host.owner, RETRY);
+        }
+        self.retry = None;
+        self.host.detach();
+        self.session = None;
+    }
+    fn publish(&mut self, clip: Clipboard, left: u8) {
+        unsafe {
+            match clip.publish(self.host.owner) {
+                Attempt::Done => {
+                    self.cancel();
+                    return;
+                }
+                Attempt::Busy(c) if left > 0 && SetTimer(self.host.owner, RETRY, 30, None) != 0 => {
+                    self.retry = Some((c, left - 1));
+                    if left == 34 {
+                        self.action(Action::Refresh);
+                    }
+                    return;
+                }
+                _ => {}
+            }
+        }
+        self.cancel();
+        notice("クリップボードにコピーできませんでした。ほかのアプリの使用状況を確認してください。")
+    }
+    fn action(&mut self, a: Action) {
+        let Some(s) = self.session.as_mut() else {
+            return;
+        };
+        match a {
+            Action::Cancel => self.cancel(),
+            Action::Wait => {}
+            Action::Copy => {
+                if s.pending {
+                    return;
+                }
+                if let Some(c) = s.output() {
+                    s.pending = true;
+                    self.publish(c, 34)
+                } else if !s.dragging() {
+                    self.cancel();
+                    notice("画像を作成できません。")
+                }
+            }
+            Action::Refresh | Action::Grab => {
+                s.paint();
+                unsafe {
+                    if matches!(a, Action::Grab) {
+                        SetCapture(self.host.overlay);
+                    }
+                    InvalidateRect(self.host.overlay, null_mut(), 0);
+                }
+            }
+        }
+    }
+    fn tray(&mut self, event: u32) -> bool {
+        if self.session.is_some() {
+            return true;
+        }
+        let cmd = match event {
+            WM_RBUTTONUP => self.host.menu(),
+            WM_LBUTTONUP => 1,
+            _ => 0,
+        };
+        match cmd {
+            1 => self.capture(&Gdi),
+            2 => {
+                if self.path.is_none() {
+                    self.reload()
+                }
+                if let Some(dir) = self.path.as_ref().and_then(|p| p.parent()) {
+                    use std::os::windows::ffi::OsStrExt;
+                    let path: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+                    unsafe {
+                        ShellExecuteW(
+                            null_mut(),
+                            wide("open").as_ptr(),
+                            path.as_ptr(),
+                            null_mut(),
+                            null_mut(),
+                            SW_SHOWNORMAL,
+                        );
+                    }
+                }
+            }
+            3 => self.reload(),
+            4 => return false,
+            _ => {}
+        }
+        true
+    }
+    fn input(&mut self, msg: &MSG) -> bool {
+        let Some(s) = self.session.as_mut() else {
+            return false;
+        };
+        let h = self.host.overlay;
+        let key = msg.wParam as u16;
+        let ctrl = unsafe { GetKeyState(VK_CONTROL as _) < 0 };
+        let shift = unsafe { GetKeyState(VK_SHIFT as _) < 0 };
+        if msg.hwnd == h && msg.message == CANCEL {
+            self.cancel();
+            return true;
+        }
+        if let Some(e) = s.edit.as_ref() {
+            if msg.message == RESIZE_EDIT && msg.lParam == e.hwnd as isize {
+                e.resize(&s.view);
+                return true;
+            }
+            if msg.hwnd == e.hwnd && msg.message == WM_KEYDOWN && !e.composing() {
+                match key {
+                    VK_RETURN if !shift => s.finish_edit(),
+                    VK_ESCAPE => {
+                        s.edit.take();
+                    }
+                    _ => return false,
+                }
+                self.action(Action::Refresh);
+                return true;
+            }
+        }
+        if msg.hwnd != h {
+            return false;
+        }
+        if msg.message == WM_KEYDOWN && key == VK_ESCAPE {
+            self.cancel();
+            return true;
+        }
+        if s.pending {
+            return false;
+        }
+        let p = Point(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32);
+        let a = match msg.message {
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => s.down(h, p, msg.message == WM_LBUTTONDBLCLK),
+            WM_MOUSEMOVE if s.dragging() => {
+                s.motion(p);
+                Action::Refresh
+            }
+            WM_LBUTTONUP if s.dragging() => {
+                unsafe {
+                    ReleaseCapture();
+                }
+                s.up(p)
+            }
+            WM_KEYDOWN if s.region.is_some() && !s.dragging() && s.edit.is_none() => match key {
+                VK_RETURN if msg.lParam & (1 << 30) != 0 => Action::Wait,
+                VK_RETURN => Action::Copy,
+                VK_C if ctrl => Action::Copy,
+                VK_Z if ctrl && !shift => s.command(7),
+                VK_Y | VK_Z if ctrl => s.command(8),
+                VK_SPACE => {
+                    s.hide_bar = true;
+                    Action::Refresh
+                }
+                VK_1..=VK_7 if !ctrl => s.command((key - VK_1) as usize),
+                _ => return false,
+            },
+            WM_KEYUP if key == VK_SPACE => {
+                s.hide_bar = false;
+                Action::Refresh
+            }
+            _ => return false,
+        };
+        self.action(a);
+        true
+    }
+    fn run(&mut self) {
+        self.reload();
+        let mut msg = MSG::default();
+        unsafe {
+            while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+                if msg.hwnd == self.host.owner {
+                    match msg.message {
+                        TRAY_EVENT => {
+                            if !self.tray(msg.lParam as u32) {
+                                break;
+                            }
+                            continue;
+                        }
+                        RESTART => {
+                            self.host.tray(NIM_ADD);
+                            continue;
+                        }
+                        WM_HOTKEY if msg.wParam == CAPTURE as usize => {
+                            self.capture(&Gdi);
+                            continue;
+                        }
+                        WM_TIMER if msg.wParam == RETRY => {
+                            KillTimer(self.host.owner, RETRY);
+                            if let Some((c, n)) = self.retry.take() {
+                                self.publish(c, n)
+                            }
+                            continue;
+                        }
+                        _ => {}
+                    }
+                }
+                if !self.input(&msg) {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+            self.cancel();
+            if self.binding.is_some() {
+                UnregisterHotKey(self.host.owner, CAPTURE);
+            }
+        }
+    }
+}
+fn main() {
+    match Host::start() {
+        Ok(Some(host)) => App {
+            host,
+            path: None,
+            binding: None,
+            session: None,
+            retry: None,
+        }
+        .run(),
+        Ok(None) => {}
+        Err(e) => notice(e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rollback_and_race() {
+        let old = parse(kakitashi_store::DEFAULT);
+        let new = Hotkey {
+            modifiers: 2,
+            vk: 54,
+        };
+        let mut current = old;
+        let mut calls = vec![];
+        assert!(
+            change(&mut current, new, |k| {
+                calls.push(k);
+                k != Some(new)
+            })
+            .is_err()
+        );
+        assert_eq!(calls, [None, Some(new), old]);
+        assert_eq!(current, old);
+        assert!(change(&mut current, new, |k| k.is_none()).is_err());
+        assert_eq!(current, None);
+        change(&mut current, new, |k| k == Some(new)).unwrap();
+        assert_eq!(current, Some(new));
+    }
+}
