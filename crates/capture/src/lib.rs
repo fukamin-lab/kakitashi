@@ -55,7 +55,7 @@ impl CaptureBackend for Gdi {
             if pixels.is_empty() {
                 return None;
             }
-            for p in pixels.chunks_exact_mut(4) {
+            for p in pixels.as_chunks_mut::<4>().0 {
                 p[3] = 255;
             }
             Some(Frame {

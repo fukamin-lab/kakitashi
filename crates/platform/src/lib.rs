@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Win32：窓、DPI、クリップボード、ホットキー、トレイ、IME、安全装置
-//!
-//! 段0の骨組み。実装は段1から（PLAN-v2 8章）。
+
+pub mod clipboard;
+pub mod gfx;
+pub mod host;
+
+pub fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}

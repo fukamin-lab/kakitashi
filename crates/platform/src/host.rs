@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use crate::{gfx::Surface, wide};
+use kakitashi_doc::{Point, Rect};
+use std::ptr::{null, null_mut};
+use windows_sys::Win32::{
+    Foundation::*,
+    Graphics::Gdi::*,
+    System::{LibraryLoader::GetModuleHandleW, Threading::CreateMutexW},
+    UI::{
+        HiDpi::*,
+        Input::{Ime::*, KeyboardAndMouse::*},
+        Shell::*,
+        WindowsAndMessaging::*,
+    },
+};
+
+pub const TRAY: u32 = WM_APP + 1;
+pub const CANCEL: u32 = WM_APP + 2;
+pub const TRAY_EVENT: u32 = TRAY + 20;
+pub const RESTART: u32 = WM_APP + 4;
+pub const RESIZE_EDIT: u32 = WM_APP + 5;
+
+unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    unsafe {
+        match msg {
+            WM_PAINT => {
+                let p = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const Surface;
+                let mut ps = PAINTSTRUCT::default();
+                let dc = BeginPaint(hwnd, &mut ps);
+                if !p.is_null() {
+                    let r = ps.rcPaint;
+                    (*p).blit(
+                        dc,
+                        Point(r.left, r.top),
+                        Rect {
+                            x: r.left,
+                            y: r.top,
+                            w: r.right - r.left,
+                            h: r.bottom - r.top,
+                        },
+                    );
+                }
+                EndPaint(hwnd, &ps);
+                return 0;
+            }
+            WM_ERASEBKGND => return 1,
+            WM_CLOSE => {
+                PostMessageW(hwnd, CANCEL, 0, 0);
+                return 0;
+            }
+            WM_ACTIVATEAPP if w == 0 => {
+                PostMessageW(hwnd, CANCEL, 0, 0);
+            }
+            WM_DISPLAYCHANGE | WM_CANCELMODE => {
+                PostMessageW(hwnd, CANCEL, 0, 0);
+            }
+            WM_COMMAND if w >> 16 == EN_CHANGE as usize => {
+                PostMessageW(hwnd, RESIZE_EDIT, 0, l);
+            }
+            TRAY => {
+                PostMessageW(hwnd, TRAY_EVENT, w, l);
+                return 0;
+            }
+            _ if msg >= 0xc000
+                && msg == RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) =>
+            {
+                PostMessageW(hwnd, RESTART, 0, 0);
+            }
+            _ => {}
+        }
+        DefWindowProcW(hwnd, msg, w, l)
+    }
+}
+
+pub struct Host {
+    pub owner: HWND,
+    pub overlay: HWND,
+    mutex: HANDLE,
+    icon: HICON,
+}
+impl Host {
+    pub fn start() -> Result<Option<Self>, &'static str> {
+        unsafe {
+            let mutex = CreateMutexW(null(), 0, wide("Local\\Kakitashi.Region").as_ptr());
+            if mutex.is_null() {
+                return Err("二重起動の確認に失敗しました。");
+            }
+            if GetLastError() == ERROR_ALREADY_EXISTS {
+                CloseHandle(mutex);
+                return Ok(None);
+            }
+            SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+            let class = wide("Kakitashi.Region");
+            let module = GetModuleHandleW(null());
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(proc),
+                hInstance: module,
+                lpszClassName: class.as_ptr(),
+                hCursor: LoadCursorW(null_mut(), IDC_CROSS),
+                style: CS_DBLCLKS,
+                ..Default::default()
+            };
+            if RegisterClassW(&wc) == 0 {
+                return Err("ウィンドウを登録できません。");
+            }
+            let create = |ex| {
+                CreateWindowExW(
+                    ex,
+                    class.as_ptr(),
+                    wide("Kakitashi").as_ptr(),
+                    WS_POPUP | WS_CLIPCHILDREN,
+                    0,
+                    0,
+                    0,
+                    0,
+                    null_mut(),
+                    null_mut(),
+                    module,
+                    null(),
+                )
+            };
+            let owner = create(WS_EX_TOOLWINDOW);
+            let overlay = create(WS_EX_TOOLWINDOW | WS_EX_TOPMOST);
+            let host = Self {
+                owner,
+                overlay,
+                mutex,
+                icon: icon(),
+            };
+            if owner.is_null() || overlay.is_null() || !host.tray(NIM_ADD) {
+                return Err("トレイを開始できません。");
+            }
+            ImmAssociateContext(overlay, null_mut());
+            Ok(Some(host))
+        }
+    }
+    pub fn tray(&self, action: u32) -> bool {
+        let mut n = NOTIFYICONDATAW {
+            cbSize: size_of::<NOTIFYICONDATAW>() as _,
+            hWnd: self.owner,
+            uID: 1,
+            uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
+            uCallbackMessage: TRAY,
+            hIcon: self.icon,
+            ..Default::default()
+        };
+        let tip = wide("Kakitashi  •  右クリックで設定");
+        n.szTip[..tip.len()].copy_from_slice(&tip);
+        unsafe { Shell_NotifyIconW(action, &n) != 0 }
+    }
+    pub fn menu(&self) -> i32 {
+        unsafe {
+            let menu = CreatePopupMenu();
+            for (id, name) in [
+                (1, "範囲を撮影"),
+                (2, "設定フォルダーを開く"),
+                (3, "設定を再読み込み"),
+                (4, "終了"),
+            ] {
+                AppendMenuW(menu, MF_STRING, id, wide(name).as_ptr());
+            }
+            let mut p = POINT::default();
+            GetCursorPos(&mut p);
+            SetForegroundWindow(self.owner);
+            let choice = TrackPopupMenu(
+                menu,
+                TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                p.x,
+                p.y,
+                0,
+                self.owner,
+                null(),
+            );
+            PostMessageW(self.owner, WM_NULL, 0, 0);
+            DestroyMenu(menu);
+            choice
+        }
+    }
+    /// The frame must remain alive until detach, even across nested paints.
+    /// # Safety
+    /// Caller must detach before dropping the boxed surface.
+    pub unsafe fn show(&self, b: Rect, frame: &Surface) -> bool {
+        unsafe {
+            SetWindowLongPtrW(
+                self.overlay,
+                GWLP_USERDATA,
+                frame as *const Surface as isize,
+            );
+            SetWindowPos(
+                self.overlay,
+                HWND_TOPMOST,
+                b.x,
+                b.y,
+                b.w,
+                b.h,
+                SWP_SHOWWINDOW,
+            );
+            SetForegroundWindow(self.overlay);
+            SetFocus(self.overlay);
+            GetForegroundWindow() == self.overlay
+        }
+    }
+    pub fn detach(&self) {
+        unsafe {
+            SetWindowLongPtrW(self.overlay, GWLP_USERDATA, 0);
+            if GetCapture() == self.overlay {
+                ReleaseCapture();
+            }
+            ShowWindow(self.overlay, SW_HIDE);
+        }
+    }
+}
+impl Drop for Host {
+    fn drop(&mut self) {
+        unsafe {
+            self.tray(NIM_DELETE);
+            DestroyWindow(self.overlay);
+            DestroyWindow(self.owner);
+            DestroyIcon(self.icon);
+            CloseHandle(self.mutex);
+        }
+    }
+}
+fn icon() -> HICON {
+    // Own aperture and diagonal pen, in a 32px square.
+    let mut color = [0u32; 1024];
+    let mut mask = [255u8; 128];
+    for y in 0..32i32 {
+        for x in 0..32i32 {
+            let edge = x.min(31 - x).min(y).min(31 - y);
+            if edge < 1 || (edge < 4 && (x.min(31 - x) + y.min(31 - y)) < 6) {
+                continue;
+            }
+            let i = (y * 32 + x) as usize;
+            mask[i / 8] &= !(128 >> (i % 8));
+            let line = (x + y - 31).abs() <= 2 && (8..=23).contains(&x);
+            let corner = (5..=6).contains(&edge) && (x.min(31 - x) + y.min(31 - y)) < 18;
+            color[i] = if line || corner {
+                0xffffffff
+            } else {
+                0xff1267cf
+            };
+        }
+    }
+    unsafe {
+        CreateIcon(
+            null_mut(),
+            32,
+            32,
+            1,
+            32,
+            mask.as_ptr(),
+            color.as_ptr().cast(),
+        )
+    }
+}
