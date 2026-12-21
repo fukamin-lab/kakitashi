@@ -8,4 +8,5 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-# G3 まで空のまま（PLAN-v2 3.1「本体のクレートに依存を足すこと」は禁止）
+windows-sys.workspace = true
+toml = { version = "=1.2.3", default-features = false, features = ["parse", "std", "serde"] }

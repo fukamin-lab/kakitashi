@@ -8,4 +8,4 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-# G3 まで空のまま（PLAN-v2 3.1「本体のクレートに依存を足すこと」は禁止）
+kakitashi-doc = { path = "../doc" }

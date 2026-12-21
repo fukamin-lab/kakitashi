@@ -1,4 +1,4 @@
-# Kakitashi workspace（段0の骨組み。G3 まで依存を足さない：PLAN-v2 3.1）
+# Kakitashi minimal (2026-12-21). External versions from the G0 ledger.
 [workspace]
 resolver = "3"
 members = [
@@ -18,3 +18,12 @@ edition = "2024"
 license = "Apache-2.0"
 publish = false
 rust-version = "1.98"
+
+[workspace.dependencies]
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security",
+    "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_LibraryLoader",
+    "Win32_System_Memory", "Win32_System_Threading", "Win32_UI_Controls",
+    "Win32_UI_HiDpi", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+] }
