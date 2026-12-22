@@ -24,6 +24,36 @@ pub enum End {
     Exit,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShowBranch {
+    ColdHotkey,
+    WarmHotkey,
+    TrayLeft,
+    TrayMenu,
+    HotkeyRetry,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Foreground {
+    None,
+    Overlay,
+    Original,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShowStop {
+    Hidden,
+    Minimized,
+    Switched,
+    Limit,
+    Deadline,
+    Superseded,
+    TimerFailed,
+    MessageFailed,
+    Tray,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub enum Event {
     Start,
@@ -31,7 +61,14 @@ pub enum Event {
         attempt: u8,
         cold: bool,
         elapsed_ms: u128,
+        prepare_ms: u128,
+        branch: ShowBranch,
+        positioned: bool,
+        before: Foreground,
+        before_request: Foreground,
+        after: Foreground,
     },
+    ShowStopped(ShowStop),
     ShowRecovered,
     Loss,
     Gain,
@@ -102,10 +139,17 @@ impl Trace {
                 attempt,
                 cold,
                 elapsed_ms,
+                prepare_ms,
+                branch,
+                positioned,
+                before,
+                before_request,
+                after,
             } => format!(
-                "event=Show end=- attempt={attempt} cold={} elapsed_ms={elapsed_ms}",
-                cold as u8
+                "event=Show end=- attempt={attempt} cold={} elapsed_ms={elapsed_ms} prepare_ms={prepare_ms} branch={branch:?} pos={} fg_before={before:?} fg_pre_sfg={before_request:?} fg_after={after:?}",
+                cold as u8, positioned as u8
             ),
+            Event::ShowStopped(reason) => format!("event=ShowStopped end=- reason={reason:?}"),
             Event::End(reason) => format!("event=End end={reason:?}"),
             Event::CopyFailed(reason) => format!("event=CopyFailed end=- reason={reason:?}"),
             other => format!("event={other:?} end=-"),
@@ -196,8 +240,18 @@ mod tests {
                     attempt: 2,
                     cold: true,
                     elapsed_ms: 91,
+                    prepare_ms: 28,
+                    branch: ShowBranch::HotkeyRetry,
+                    positioned: true,
+                    before: Foreground::Original,
+                    before_request: Foreground::Overlay,
+                    after: Foreground::Overlay,
                 },
-                "event=Show end=- attempt=2 cold=1 elapsed_ms=91",
+                "event=Show end=- attempt=2 cold=1 elapsed_ms=91 prepare_ms=28 branch=HotkeyRetry pos=1 fg_before=Original fg_pre_sfg=Overlay fg_after=Overlay",
+            ),
+            (
+                Event::ShowStopped(ShowStop::Switched),
+                "event=ShowStopped end=- reason=Switched",
             ),
             (Event::ShowRecovered, "event=ShowRecovered end=-"),
             (Event::End(End::ShowFailed), "event=End end=ShowFailed"),

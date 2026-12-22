@@ -124,6 +124,15 @@ impl WindowState {
     }
 }
 
+// Foreground handles are short-lived comparisons only, never log their values.
+pub struct ShowResult {
+    pub before: HWND,
+    pub positioned: bool,
+    pub before_request: HWND,
+    pub requested: bool,
+    pub after: HWND,
+}
+
 #[derive(Clone, Copy)]
 pub enum PauseReason {
     LostFocus,
@@ -394,38 +403,38 @@ impl Host {
     /// The frame must remain alive until detach, even across nested paints.
     /// # Safety
     /// Caller must detach before dropping the boxed surface.
-    pub unsafe fn show(&self, b: Rect, frame: &Surface, explicit_activation: bool) -> bool {
+    pub unsafe fn show(&self, b: Rect, frame: &Surface) -> ShowResult {
         unsafe {
+            let before = GetForegroundWindow();
             SetWindowLongPtrW(
                 self.overlay,
                 GWLP_USERDATA,
                 frame as *const Surface as isize,
             );
-            SetWindowPos(
+            // Allow activation during placement on every route, including retries.
+            let positioned = SetWindowPos(
                 self.overlay,
                 HWND_TOPMOST,
                 b.x,
                 b.y,
                 b.w,
                 b.h,
-                SWP_SHOWWINDOW
-                    | if explicit_activation {
-                        SWP_NOACTIVATE
-                    } else {
-                        0
-                    },
-            );
-            self.activate_overlay()
-        }
-    }
-    pub fn activate_overlay(&self) -> bool {
-        unsafe {
+                SWP_SHOWWINDOW,
+            ) != 0;
+            let before_request = GetForegroundWindow();
             let requested = SetForegroundWindow(self.overlay) != 0;
+            let after = GetForegroundWindow();
             if self.foreground() {
                 SetFocus(self.overlay);
                 SetCursor(LoadCursorW(null_mut(), IDC_CROSS));
             }
-            requested
+            ShowResult {
+                before,
+                positioned,
+                before_request,
+                requested,
+                after,
+            }
         }
     }
     pub fn state(&self) -> WindowState {

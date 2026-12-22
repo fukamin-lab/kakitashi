@@ -2,7 +2,7 @@
 
 #![windows_subsystem = "windows"]
 mod diagnostics;
-use diagnostics::{End, Event, Trace};
+use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, Trace};
 mod edit;
 mod loupe;
 mod selection;
@@ -91,8 +91,21 @@ fn needs_return(paused: bool, state: WindowState) -> bool {
     paused || !state.ready()
 }
 
-// Only an unconfirmed new hotkey capture can enter this state. The previous
-// foreground handle stays in memory solely to avoid fighting a later switch.
+fn foreground_kind(current: HWND, original: HWND, overlay: HWND) -> Foreground {
+    if current.is_null() {
+        Foreground::None
+    } else if current == overlay {
+        Foreground::Overlay
+    } else if current == original {
+        Foreground::Original
+    } else {
+        Foreground::Other
+    }
+}
+
+// Compare against the window at show time, after the potentially long capture.
+// A null foreground is a transition, not evidence of a user switch.
+#[derive(Clone, Copy)]
 struct PendingShow {
     previous: HWND,
     started: Instant,
@@ -105,21 +118,37 @@ enum ShowStep {
     Ready,
     Wait,
     Retry,
-    Failed,
+    Failed(ShowStop),
 }
 
 impl PendingShow {
-    fn step(&self, state: WindowState, current: HWND, elapsed: Duration, tick: bool) -> ShowStep {
+    fn step(
+        &mut self,
+        state: WindowState,
+        current: HWND,
+        elapsed: Duration,
+        tick: bool,
+    ) -> ShowStep {
         if state.ready() {
             return ShowStep::Ready;
         }
-        if !state.visible
-            || state.minimized
-            || self.attempts >= MAX_SHOW_ATTEMPTS
-            || elapsed >= SHOW_LIMIT
-            || (!current.is_null() && current != self.previous)
-        {
-            return ShowStep::Failed;
+        if !state.visible {
+            return ShowStep::Failed(ShowStop::Hidden);
+        }
+        if state.minimized {
+            return ShowStep::Failed(ShowStop::Minimized);
+        }
+        if self.attempts >= MAX_SHOW_ATTEMPTS {
+            return ShowStep::Failed(ShowStop::Limit);
+        }
+        if elapsed >= SHOW_LIMIT {
+            return ShowStep::Failed(ShowStop::Deadline);
+        }
+        if self.previous.is_null() {
+            self.previous = current;
+        }
+        if !current.is_null() && current != self.previous {
+            return ShowStep::Failed(ShowStop::Switched);
         }
         // A null foreground can be an in-progress switch. Let it settle.
         if tick && !current.is_null() {
@@ -129,7 +158,7 @@ impl PendingShow {
         }
     }
 
-    fn poll(&self, host: &Host, tick: bool) -> ShowStep {
+    fn poll(&mut self, host: &Host, tick: bool) -> ShowStep {
         let (state, current) = host.state_with_foreground();
         self.step(state, current, self.first_attempt.elapsed(), tick)
     }
@@ -235,7 +264,6 @@ impl App {
         }
         let started = Instant::now();
         let hotkey = matches!(source, Event::Hotkey);
-        let previous = unsafe { GetForegroundWindow() };
         if !matches!(source, Event::TrayMenu) {
             self.trace.start(self.path.as_deref());
             self.record(source, None);
@@ -251,40 +279,59 @@ impl App {
         };
         s.paint();
         self.session = Some(s);
-        let s = self.session.as_ref().unwrap();
-        // Separate placement and activation on the first hotkey show. Keep
-        // the established tray and warm paths, including D13 above, intact.
-        let first_attempt = Instant::now();
-        // The boxed backing store stays at a fixed address until detach().
-        let requested = unsafe { self.host.show(s.bounds, &s.view, hotkey && !self.has_shown) };
-        self.log_show(1, started, requested);
-        let pending = PendingShow {
-            previous,
+        let mut pending = PendingShow {
+            previous: unsafe { GetForegroundWindow() },
             started,
-            first_attempt,
+            first_attempt: Instant::now(),
             attempts: 1,
         };
+        let branch = match source {
+            Event::TrayLeft => ShowBranch::TrayLeft,
+            Event::TrayMenu => ShowBranch::TrayMenu,
+            _ if self.has_shown => ShowBranch::WarmHotkey,
+            _ => ShowBranch::ColdHotkey,
+        };
+        self.show_frame(pending, branch);
         match pending.poll(&self.host, false) {
             ShowStep::Ready => self.finish_show(),
-            ShowStep::Wait
-                if hotkey
-                    && unsafe { SetTimer(self.host.owner, SHOW_RETRY, SHOW_INTERVAL_MS, None) }
-                        != 0 =>
-            {
-                self.pending_show = Some(pending);
+            ShowStep::Failed(reason) => self.fail_show(reason),
+            _ if !hotkey => self.fail_show(ShowStop::Tray),
+            _ => {
+                if unsafe { SetTimer(self.host.owner, SHOW_RETRY, SHOW_INTERVAL_MS, None) } != 0 {
+                    self.pending_show = Some(pending);
+                } else {
+                    self.fail_show(ShowStop::TimerFailed);
+                }
             }
-            _ => self.cancel(End::ShowFailed),
         }
     }
-    fn log_show(&mut self, attempt: u8, started: Instant, requested: bool) {
+    // All attempts use the same window and frozen frame. Branch is diagnostic only.
+    fn show_frame(&mut self, pending: PendingShow, branch: ShowBranch) {
+        let s = self.session.as_ref().unwrap();
+        // The boxed backing store stays at a fixed address until detach().
+        let result = unsafe { self.host.show(s.bounds, &s.view) };
+        let kind = |hwnd| foreground_kind(hwnd, pending.previous, self.host.overlay);
         self.record(
             Event::Show {
-                attempt,
+                attempt: pending.attempts,
                 cold: !self.has_shown,
-                elapsed_ms: started.elapsed().as_millis(),
+                elapsed_ms: pending.started.elapsed().as_millis(),
+                prepare_ms: pending
+                    .first_attempt
+                    .duration_since(pending.started)
+                    .as_millis(),
+                branch,
+                positioned: result.positioned,
+                before: kind(result.before),
+                before_request: kind(result.before_request),
+                after: kind(result.after),
             },
-            Some(requested),
+            Some(result.requested),
         );
+    }
+    fn fail_show(&mut self, reason: ShowStop) {
+        self.record(Event::ShowStopped(reason), None);
+        self.cancel(End::ShowFailed);
     }
     fn stop_show_timer(&mut self) {
         if self.pending_show.take().is_some() {
@@ -329,23 +376,24 @@ impl App {
             && ((msg.message == WM_HOTKEY && msg.wParam == CAPTURE as usize)
                 || (msg.message == TRAY_EVENT
                     && matches!(msg.lParam as u32, WM_LBUTTONUP | WM_RBUTTONUP)));
-        if new_request
-            || (overlay && msg.message == ACTIVATION && msg.wParam == 0)
-            || step == ShowStep::Failed
-        {
-            self.cancel(End::ShowFailed);
+        if new_request {
+            self.fail_show(ShowStop::Superseded);
             return false;
         }
+        if let ShowStep::Failed(reason) = step {
+            self.fail_show(reason);
+            return false;
+        }
+        // WM_ACTIVATEAPP can lag behind the foreground state. Only the live
+        // comparison above can establish that a different window took over.
         if step == ShowStep::Retry {
             pending.attempts += 1;
-            let attempt = pending.attempts;
-            let started = pending.started;
-            let requested = self.host.activate_overlay();
-            self.log_show(attempt, started, requested);
-            if self.host.foreground() {
-                self.finish_show();
-            } else if attempt >= MAX_SHOW_ATTEMPTS {
-                self.cancel(End::ShowFailed);
+            let mut attempt = *pending;
+            self.show_frame(attempt, ShowBranch::HotkeyRetry);
+            match attempt.poll(&self.host, false) {
+                ShowStep::Ready => self.finish_show(),
+                ShowStep::Failed(reason) => self.fail_show(reason),
+                _ => {}
             }
             return true;
         }
@@ -646,7 +694,7 @@ impl App {
                     -1 => {
                         // A failed read is not a request to terminate the resident.
                         if self.pending_show.is_some() {
-                            self.cancel(End::ShowFailed);
+                            self.fail_show(ShowStop::MessageFailed);
                         } else if let Some(s) = self.session.as_mut()
                             && !s.paused
                         {
@@ -755,28 +803,63 @@ mod tests {
     }
 
     #[test]
+    fn show_foreground_log_uses_relative_states_only() {
+        let original = std::ptr::without_provenance_mut(1);
+        let overlay = std::ptr::without_provenance_mut(2);
+        let other = std::ptr::without_provenance_mut(3);
+        let kind = |hwnd| foreground_kind(hwnd, original, overlay);
+        assert_eq!(kind(null_mut()), Foreground::None);
+        assert_eq!(kind(original), Foreground::Original);
+        assert_eq!(kind(overlay), Foreground::Overlay);
+        assert_eq!(kind(other), Foreground::Other);
+    }
+
+    #[test]
+    fn show_waits_for_a_baseline_before_treating_foreground_as_a_switch() {
+        let (mut p, w) = opening_fixture();
+        p.previous = null_mut();
+        let original = std::ptr::without_provenance_mut(1);
+        let next = std::ptr::without_provenance_mut(2);
+        let elapsed = Duration::from_millis(60);
+        assert_eq!(p.step(w, null_mut(), elapsed, true), ShowStep::Wait);
+        assert_eq!(p.step(w, original, elapsed, false), ShowStep::Wait);
+        assert_eq!(p.step(w, original, elapsed, true), ShowStep::Retry);
+        assert_eq!(p.step(w, null_mut(), elapsed, true), ShowStep::Wait);
+        assert_eq!(
+            p.step(w, next, elapsed, true),
+            ShowStep::Failed(ShowStop::Switched)
+        );
+    }
+
+    #[test]
     fn show_accepts_immediate_or_delayed_foreground_and_retries_only_on_ticks() {
         let (mut p, mut w) = opening_fixture();
         let elapsed = Duration::from_millis(60);
-        let check = |p: &PendingShow, w, tick| p.step(w, p.previous, elapsed, tick);
+        let check = |p: &mut PendingShow, w, tick| p.step(w, p.previous, elapsed, tick);
         w.foreground = true;
         assert_eq!(p.step(w, null_mut(), elapsed, false), ShowStep::Ready);
         w.foreground = false;
-        assert_eq!(check(&p, w, false), ShowStep::Wait);
+        assert_eq!(check(&mut p, w, false), ShowStep::Wait);
         assert_eq!(p.step(w, null_mut(), elapsed, true), ShowStep::Wait);
-        assert_eq!(check(&p, w, true), ShowStep::Retry);
+        assert_eq!(check(&mut p, w, true), ShowStep::Retry);
         p.attempts += 1;
         w.foreground = true;
-        assert_eq!(check(&p, w, false), ShowStep::Ready);
-        assert_eq!(check(&p, w, true), ShowStep::Ready);
+        assert_eq!(check(&mut p, w, false), ShowStep::Ready);
+        assert_eq!(check(&mut p, w, true), ShowStep::Ready);
     }
 
     #[test]
     fn show_stops_on_user_switch_hidden_window_deadline_or_attempt_limit() {
         let (mut p, w) = opening_fixture();
         let other = std::ptr::without_provenance_mut(2);
-        assert_eq!(p.step(w, other, Duration::ZERO, true), ShowStep::Failed);
-        assert_eq!(p.step(w, p.previous, SHOW_LIMIT, true), ShowStep::Failed);
+        assert_eq!(
+            p.step(w, other, Duration::ZERO, true),
+            ShowStep::Failed(ShowStop::Switched)
+        );
+        assert_eq!(
+            p.step(w, p.previous, SHOW_LIMIT, true),
+            ShowStep::Failed(ShowStop::Deadline)
+        );
         for invalid in [
             WindowState::default(),
             WindowState {
@@ -786,7 +869,11 @@ mod tests {
         ] {
             assert_eq!(
                 p.step(invalid, p.previous, Duration::ZERO, true),
-                ShowStep::Failed
+                ShowStep::Failed(if invalid.visible {
+                    ShowStop::Minimized
+                } else {
+                    ShowStop::Hidden
+                })
             );
         }
         for i in 1..4 {
@@ -798,7 +885,7 @@ mod tests {
         }
         assert_eq!(
             p.step(w, p.previous, Duration::from_millis(240), true),
-            ShowStep::Failed
+            ShowStep::Failed(ShowStop::Limit)
         );
         assert_eq!(
             p.step(
