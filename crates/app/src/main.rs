@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![windows_subsystem = "windows"]
+mod diagnostics;
+use diagnostics::{End, Event, Trace};
 mod edit;
 mod session;
 use kakitashi_capture::{CaptureBackend, Gdi};
@@ -66,8 +68,17 @@ struct App {
     binding: Option<Hotkey>,
     session: Option<Session>,
     retry: Option<(Clipboard, u8)>,
+    trace: Trace,
 }
 impl App {
+    fn record(&mut self, event: Event, sfg: Option<bool>) {
+        let draft = self.session.as_ref().map(Into::into).unwrap_or_default();
+        self.trace.record(event, draft, self.host.state(), sfg);
+    }
+    fn request_return(&mut self) {
+        let result = self.host.request_return();
+        self.record(Event::ReturnRequest, Some(result));
+    }
     fn reload(&mut self) {
         if self.path.is_none() {
             match settings() {
@@ -104,14 +115,20 @@ impl App {
             notice(msg)
         }
     }
-    fn capture(&mut self, backend: &dyn CaptureBackend) {
+    fn capture(&mut self, backend: &dyn CaptureBackend, source: Event) {
         if let Some(s) = &self.session {
-            if s.paused {
-                self.host.request_return();
+            let paused = s.paused;
+            self.record(source, None);
+            if paused {
+                self.request_return();
             }
             return;
         }
+        self.trace.start(self.path.as_deref());
+        self.record(Event::Start, None);
+        self.record(source, None);
         let Some(s) = backend.capture().and_then(Session::new) else {
+            self.record(Event::End(End::CaptureFailed), None);
             notice("画面を取得できません。");
             return;
         };
@@ -120,14 +137,19 @@ impl App {
         let s = self.session.as_ref().unwrap();
         // The boxed backing store stays at a fixed address until detach().
         unsafe {
-            if !self.host.show(s.bounds, &s.view) {
-                self.cancel();
+            let requested = self.host.show(s.bounds, &s.view);
+            self.record(Event::Show, Some(requested));
+            if !self.host.foreground() {
+                self.cancel(End::ShowFailed);
                 return;
             }
             InvalidateRect(self.host.overlay, null_mut(), 0);
         }
     }
-    fn cancel(&mut self) {
+    fn cancel(&mut self, reason: End) {
+        if self.session.is_some() {
+            self.record(Event::End(reason), None);
+        }
         unsafe {
             KillTimer(self.host.owner, RETRY);
         }
@@ -136,12 +158,14 @@ impl App {
         self.session = None;
     }
     fn activation(&mut self, active: bool) {
+        self.record(if active { Event::Gain } else { Event::Loss }, None);
         let Some(s) = self.session.as_mut() else {
             return;
         };
         if active {
             if self.host.foreground() && s.resume() {
                 self.host.resume(s.edit.as_ref().map(|e| e.hwnd));
+                self.record(Event::Resumed, None);
                 self.action(Action::Refresh);
             }
             return;
@@ -157,8 +181,10 @@ impl App {
                 // Loss and return can both be queued before we run.
                 s.resume();
                 self.host.resume(s.edit.as_ref().map(|e| e.hwnd));
+                self.record(Event::Resumed, None);
             } else {
                 self.host.pause();
+                self.record(Event::Kept, None);
             }
         }
         self.action(action);
@@ -167,7 +193,7 @@ impl App {
         unsafe {
             match clip.publish(self.host.owner) {
                 Attempt::Done => {
-                    self.cancel();
+                    self.cancel(End::Copied);
                     return;
                 }
                 Attempt::Busy(c) if left > 0 && SetTimer(self.host.owner, RETRY, 30, None) != 0 => {
@@ -180,7 +206,7 @@ impl App {
                 _ => {}
             }
         }
-        self.cancel();
+        self.cancel(End::ClipboardFailed);
         notice("クリップボードにコピーできませんでした。ほかのアプリの使用状況を確認してください。")
     }
     fn action(&mut self, a: Action) {
@@ -188,7 +214,7 @@ impl App {
             return;
         };
         match a {
-            Action::Cancel => self.cancel(),
+            Action::Cancel(reason) => self.cancel(reason),
             Action::Wait => {}
             Action::Copy => {
                 if s.pending {
@@ -198,7 +224,7 @@ impl App {
                     s.pending = true;
                     self.publish(c, 34)
                 } else if !s.dragging() {
-                    self.cancel();
+                    self.cancel(End::ImageFailed);
                     notice("画像を作成できません。")
                 }
             }
@@ -214,19 +240,30 @@ impl App {
         }
     }
     fn tray(&mut self, event: u32) -> bool {
-        if let Some(s) = &self.session {
-            if s.paused && event == WM_LBUTTONUP {
-                self.host.request_return();
+        if self.session.is_some() {
+            if event == WM_LBUTTONUP {
+                self.capture(&Gdi, Event::TrayLeft);
             }
             return true;
         }
         let cmd = match event {
-            WM_RBUTTONUP => self.host.menu(),
+            WM_RBUTTONUP => {
+                let (choice, requested) = self.host.menu();
+                self.record(Event::TrayMenu, Some(requested));
+                choice
+            }
             WM_LBUTTONUP => 1,
             _ => 0,
         };
         match cmd {
-            1 => self.capture(&Gdi),
+            1 => self.capture(
+                &Gdi,
+                if event == WM_LBUTTONUP {
+                    Event::TrayLeft
+                } else {
+                    Event::TrayMenu
+                },
+            ),
             2 => {
                 if self.path.is_none() {
                     self.reload()
@@ -261,7 +298,11 @@ impl App {
         let ctrl = unsafe { GetKeyState(VK_CONTROL as _) < 0 };
         let shift = unsafe { GetKeyState(VK_SHIFT as _) < 0 };
         if msg.hwnd == h && msg.message == CANCEL {
-            self.cancel();
+            self.cancel(if msg.wParam == WM_DISPLAYCHANGE as usize {
+                End::DisplayChange
+            } else {
+                End::WindowClose
+            });
             return true;
         }
         if msg.hwnd == h && msg.message == ACTIVATION {
@@ -278,6 +319,7 @@ impl App {
         if msg.hwnd == h && msg.message == INTERRUPT {
             if s.dragging() && unsafe { GetCapture() } != h {
                 s.interrupt_drag();
+                self.record(Event::Interrupted, None);
                 self.action(Action::Refresh);
             }
             return true;
@@ -291,7 +333,7 @@ impl App {
                 match key {
                     VK_RETURN if !shift => s.finish_edit(),
                     VK_ESCAPE => {
-                        self.cancel();
+                        self.cancel(End::EscapeEdit);
                         return true;
                     }
                     _ => return false,
@@ -304,7 +346,7 @@ impl App {
             return false;
         }
         if msg.message == WM_KEYDOWN && key == VK_ESCAPE {
-            self.cancel();
+            self.cancel(End::Escape);
             return true;
         }
         if s.pending {
@@ -363,12 +405,12 @@ impl App {
                             continue;
                         }
                         WM_HOTKEY if msg.wParam == CAPTURE as usize => {
-                            self.capture(&Gdi);
+                            self.capture(&Gdi, Event::Hotkey);
                             continue;
                         }
                         WM_HOTKEY if msg.wParam == PAUSED_ESCAPE as usize => {
                             if self.session.as_ref().is_some_and(|s| s.paused) {
-                                self.cancel();
+                                self.cancel(End::EscapeBackground);
                             }
                             continue;
                         }
@@ -391,7 +433,7 @@ impl App {
                     DispatchMessageW(&msg);
                 }
             }
-            self.cancel();
+            self.cancel(End::Exit);
             if self.binding.is_some() {
                 UnregisterHotKey(self.host.owner, CAPTURE);
             }
@@ -406,6 +448,7 @@ fn main() {
             binding: None,
             session: None,
             retry: None,
+            trace: Trace::default(),
         }
         .run(),
         Ok(None) => {}

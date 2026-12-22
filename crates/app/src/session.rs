@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::edit::Edit;
+use crate::{diagnostics::End, edit::Edit};
 use kakitashi_capture::Frame;
 use kakitashi_doc::{AnnotDoc, Mark, Point, Rect, Shape, Style, Tool, path};
 use kakitashi_platform::{
@@ -41,7 +41,7 @@ pub struct Session {
 pub enum Action {
     Refresh,
     Copy,
-    Cancel,
+    Cancel(End),
     Grab,
     Wait,
 }
@@ -280,7 +280,7 @@ impl Session {
             7 => self.doc.undo(),
             8 => self.doc.redo(),
             9 => return Action::Copy,
-            10 => return Action::Cancel,
+            10 => return Action::Cancel(End::CancelButton),
             _ => return Action::Wait,
         }
         Action::Refresh
@@ -305,6 +305,9 @@ impl Session {
             }
         }
     }
+    pub fn has_history(&self) -> bool {
+        self.doc.has_history()
+    }
     pub fn dragging(&self) -> bool {
         !self.drag.is_empty()
     }
@@ -325,7 +328,7 @@ impl Session {
         }
         self.interrupt_drag();
         if self.region.is_none() || !(self.doc.has_history() || self.edit.is_some()) {
-            return Action::Cancel;
+            return Action::Cancel(End::NoDraft);
         }
         self.pending = false;
         self.paused = true;
@@ -366,7 +369,7 @@ impl Session {
         } else if let Some(r) = self.selection() {
             self.layer = Surface::new(r.w, r.h);
             if self.layer.is_none() {
-                return Action::Cancel;
+                return Action::Cancel(End::LayerFailed);
             }
             self.region = Some(r);
             self.bar = bar_at(self.bounds, r, p);
@@ -438,11 +441,11 @@ mod tests {
     #[test]
     fn focus_loss_preserves_partial_stroke_and_history_without_copying() {
         let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
-        assert!(matches!(s.pause(), Action::Cancel));
+        assert!(matches!(s.pause(), Action::Cancel(End::NoDraft)));
         let h = std::ptr::null_mut();
         s.down(h, Point(10, 5), false);
         s.up(Point(150, 95));
-        assert!(matches!(s.pause(), Action::Cancel));
+        assert!(matches!(s.pause(), Action::Cancel(End::NoDraft)));
         for tool in 0..3 {
             s.command(tool);
             s.hide_bar = true;

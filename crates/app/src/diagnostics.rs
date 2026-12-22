@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: Apache-2.0
+//! State only. Never pass window titles, pixel data, keys, EDIT text or paths.
+use crate::session::Session;
+use kakitashi_platform::host::WindowState;
+use std::{
+    fs::OpenOptions,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+const LIMIT: u64 = 64 * 1024;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum End {
+    CaptureFailed,
+    ShowFailed,
+    NoDraft,
+    DisplayChange,
+    WindowClose,
+    CancelButton,
+    Escape,
+    EscapeEdit,
+    EscapeBackground,
+    LayerFailed,
+    ImageFailed,
+    ClipboardFailed,
+    Copied,
+    Exit,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Event {
+    Start,
+    Show,
+    Loss,
+    Gain,
+    Interrupted,
+    Kept,
+    Resumed,
+    Hotkey,
+    TrayLeft,
+    TrayMenu,
+    ReturnRequest,
+    End(End),
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct Draft {
+    pub region: bool,
+    pub history: bool,
+    pub edit: bool,
+    pub dragging: bool,
+    pub paused: bool,
+}
+impl From<&Session> for Draft {
+    fn from(s: &Session) -> Self {
+        Self {
+            region: s.region.is_some(),
+            history: s.has_history(),
+            edit: s.edit.is_some(),
+            dragging: s.dragging(),
+            paused: s.paused,
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Trace {
+    path: Option<PathBuf>,
+    id: u128,
+    order: u64,
+}
+impl Trace {
+    pub fn start(&mut self, settings: Option<&Path>) {
+        if self.path.is_none() {
+            self.path = kakitashi_store::diagnostic_path(settings).ok();
+        }
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        self.id = now.max(self.id + 1);
+        self.order = 0;
+    }
+    pub fn record(&mut self, event: Event, d: Draft, w: WindowState, sfg: Option<bool>) {
+        self.order += 1;
+        if let Some(path) = &self.path {
+            // Failure to log must never abort or discard the user's work.
+            let _ = append(path, &self.line(event, d, w, sfg));
+        }
+    }
+    fn line(&self, event: Event, d: Draft, w: WindowState, sfg: Option<bool>) -> String {
+        let (name, end) = match event {
+            Event::End(reason) => ("End".to_owned(), format!("{reason:?}")),
+            other => (format!("{other:?}"), "-".to_owned()),
+        };
+        let result = match sfg {
+            Some(true) => "1",
+            Some(false) => "0",
+            None => "-",
+        };
+        format!(
+            "sid={} seq={} event={} end={} region={} history={} edit={} drag={} paused={} visible={} minimized={} foreground={} esc={} sfg={}\n",
+            self.id,
+            self.order,
+            name,
+            end,
+            d.region as u8,
+            d.history as u8,
+            d.edit as u8,
+            d.dragging as u8,
+            d.paused as u8,
+            w.visible as u8,
+            w.minimized as u8,
+            w.foreground as u8,
+            w.escape_registered as u8,
+            result
+        )
+    }
+}
+fn append(path: &Path, line: &str) -> io::Result<()> {
+    let mut file = OpenOptions::new().create(true).append(true).open(path)?;
+    if file.metadata()?.len() + line.len() as u64 > LIMIT {
+        file.set_len(0)?;
+    }
+    file.write_all(line.as_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn log_has_fixed_fields_and_no_payload() {
+        let trace = Trace {
+            id: 42,
+            order: 3,
+            ..Default::default()
+        };
+        let d = Draft {
+            region: true,
+            edit: true,
+            paused: true,
+            ..Default::default()
+        };
+        let w = WindowState {
+            visible: true,
+            escape_registered: true,
+            ..Default::default()
+        };
+        let line = trace.line(Event::ReturnRequest, d, w, Some(false));
+        assert_eq!(
+            line,
+            "sid=42 seq=3 event=ReturnRequest end=- region=1 history=0 edit=1 drag=0 paused=1 visible=1 minimized=0 foreground=0 esc=1 sfg=0\n"
+        );
+        assert!(
+            trace
+                .line(Event::End(End::EscapeBackground), d, w, None)
+                .contains("event=End end=EscapeBackground")
+        );
+    }
+}

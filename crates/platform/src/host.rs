@@ -65,7 +65,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                 return GetStockObject(DC_BRUSH) as isize;
             }
             WM_CLOSE => {
-                PostMessageW(hwnd, CANCEL, 0, 0);
+                PostMessageW(hwnd, CANCEL, WM_CLOSE as _, 0);
                 return 0;
             }
             WM_ACTIVATEAPP if IsWindowVisible(hwnd) != 0 => {
@@ -79,7 +79,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                 PostMessageW(hwnd, INTERRUPT, 0, 0);
             }
             WM_DISPLAYCHANGE => {
-                PostMessageW(hwnd, CANCEL, 0, 0);
+                PostMessageW(hwnd, CANCEL, WM_DISPLAYCHANGE as _, 0);
             }
             WM_COMMAND if w >> 16 == EN_CHANGE as usize => {
                 PostMessageW(hwnd, RESIZE_EDIT, 0, l);
@@ -96,6 +96,19 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
             _ => {}
         }
         DefWindowProcW(hwnd, msg, w, l)
+    }
+}
+
+#[derive(Default, Debug, Clone, Copy)]
+pub struct WindowState {
+    pub visible: bool,
+    pub minimized: bool,
+    pub foreground: bool,
+    pub escape_registered: bool,
+}
+impl WindowState {
+    pub fn ready(self) -> bool {
+        self.visible && !self.minimized && self.foreground
     }
 }
 
@@ -194,7 +207,7 @@ impl Host {
         n.szTip[..tip.len()].copy_from_slice(&tip);
         unsafe { Shell_NotifyIconW(action, &n) != 0 }
     }
-    pub fn menu(&self) -> i32 {
+    pub fn menu(&self) -> (i32, bool) {
         unsafe {
             let menu = CreatePopupMenu();
             for (id, name) in [
@@ -207,7 +220,7 @@ impl Host {
             }
             let mut p = POINT::default();
             GetCursorPos(&mut p);
-            SetForegroundWindow(self.owner);
+            let requested = SetForegroundWindow(self.owner) != 0;
             let choice = TrackPopupMenu(
                 menu,
                 TPM_RETURNCMD | TPM_RIGHTBUTTON,
@@ -219,7 +232,7 @@ impl Host {
             );
             PostMessageW(self.owner, WM_NULL, 0, 0);
             DestroyMenu(menu);
-            choice
+            (choice, requested)
         }
     }
     /// The frame must remain alive until detach, even across nested paints.
@@ -241,23 +254,34 @@ impl Host {
                 b.h,
                 SWP_SHOWWINDOW,
             );
-            SetForegroundWindow(self.overlay);
+            let requested = SetForegroundWindow(self.overlay) != 0;
             SetFocus(self.overlay);
-            GetForegroundWindow() == self.overlay
+            requested
+        }
+    }
+    pub fn state(&self) -> WindowState {
+        unsafe {
+            WindowState {
+                visible: IsWindowVisible(self.overlay) != 0,
+                minimized: IsIconic(self.overlay) != 0,
+                foreground: GetForegroundWindow() == self.overlay,
+                escape_registered: self.escape_registered,
+            }
         }
     }
     pub fn foreground(&self) -> bool {
-        unsafe { GetForegroundWindow() == self.overlay && IsIconic(self.overlay) == 0 }
+        self.state().ready()
     }
-    pub fn request_return(&self) {
+    pub fn request_return(&self) -> bool {
         unsafe {
             if IsIconic(self.overlay) != 0 {
                 ShowWindow(self.overlay, SW_RESTORE);
             }
-            SetForegroundWindow(self.overlay);
+            let requested = SetForegroundWindow(self.overlay) != 0;
             if self.foreground() {
                 PostMessageW(self.overlay, ACTIVATION, 1, 0);
             }
+            requested
         }
     }
     pub fn pause(&mut self) {

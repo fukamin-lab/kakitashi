@@ -77,12 +77,31 @@ pub fn settings() -> io::Result<(PathBuf, bool)> {
     if portable && let Ok(path) = prepare(&dir.join("data"), true) {
         return Ok((path, false));
     }
-    let roaming = unsafe {
+    let roaming = app_data(&FOLDERID_RoamingAppData)?;
+    Ok((prepare(&roaming.join("kakitashi"), false)?, portable))
+}
+
+pub fn diagnostic_path(settings: Option<&Path>) -> io::Result<PathBuf> {
+    let portable = std::env::current_exe()?
+        .parent()
+        .ok_or(io::ErrorKind::NotFound)?
+        .join("data");
+    let dir = if settings.and_then(Path::parent) == Some(portable.as_path()) {
+        portable
+    } else {
+        app_data(&FOLDERID_LocalAppData)?.join("kakitashi")
+    };
+    fs::create_dir_all(&dir)?;
+    Ok(dir.join("d13.log"))
+}
+
+fn app_data(folder: &windows_sys::core::GUID) -> io::Result<PathBuf> {
+    unsafe {
         let mut raw = null_mut();
-        let hr = SHGetKnownFolderPath(&FOLDERID_RoamingAppData, 0, null_mut(), &mut raw);
+        let hr = SHGetKnownFolderPath(folder, 0, null_mut(), &mut raw);
         if hr < 0 || raw.is_null() {
             CoTaskMemFree(raw.cast());
-            return Err(io::Error::other("RoamingAppData"));
+            return Err(io::Error::other("AppData"));
         }
         let mut n = 0;
         while *raw.add(n) != 0 {
@@ -90,9 +109,8 @@ pub fn settings() -> io::Result<(PathBuf, bool)> {
         }
         let path = OsString::from_wide(std::slice::from_raw_parts(raw, n));
         CoTaskMemFree(raw.cast());
-        PathBuf::from(path)
-    };
-    Ok((prepare(&roaming.join("kakitashi"), false)?, portable))
+        Ok(PathBuf::from(path))
+    }
 }
 
 #[cfg(test)]
