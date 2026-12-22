@@ -7,9 +7,7 @@ use std::{
 };
 
 // RGB in toolbar order. Persist the values, so reordering presets is harmless.
-const COLORS: [u32; 8] = [
-    0xf44933, 0xe56600, 0xaf8b00, 0x009747, 0x008fa3, 0x1c67ed, 0x9d46d8, 0x727272,
-];
+const COLORS: [u32; 4] = [0xf44933, 0x1c67ed, 0x000000, 0xffffff];
 const WIDTHS: [i32; 3] = [2, 5, 9];
 const COLOR: &str = "annotation_color";
 const WIDTH: &str = "annotation_line_width";
@@ -21,6 +19,14 @@ pub struct Brush {
 }
 
 impl Brush {
+    pub const PALETTE: [u32; 4] = COLORS;
+
+    pub fn select_color(&mut self, rgb: u32) {
+        if let Some(index) = COLORS.iter().position(|&color| color == rgb) {
+            self.color = index;
+        }
+    }
+
     pub fn rgb(self) -> u32 {
         COLORS[self.color]
     }
@@ -126,7 +132,11 @@ mod tests {
             let white = 1.05 / (y + 0.05);
             let black = (y + 0.05) / 0.05;
             println!("#{rgb:06X} white {white:.2} black {black:.2}");
-            assert!(white >= 3.0 && black >= 3.0);
+            match rgb {
+                0 => assert_eq!((white, black), (21.0, 1.0)),
+                0xffffff => assert!((white - 1.0).abs() < 1e-6 && (black - 21.0).abs() < 1e-6),
+                _ => assert!(white >= 3.0 && black >= 3.0),
+            }
             brush.next_color();
         }
         assert_eq!(brush, Brush::default());
@@ -142,7 +152,7 @@ mod tests {
         ] {
             assert_eq!(Brush::parse(text), Brush::default());
         }
-        let b = Brush::parse("annotation_color = '#FFFFFF'\nannotation_line_width = 9");
+        let b = Brush::parse("annotation_color = '#E56600'\nannotation_line_width = 9");
         assert_eq!((b.rgb(), b.width()), (0xf44933, 9));
         let b = Brush::parse("annotation_color = '#1c67ed'\nannotation_line_width = -1");
         assert_eq!((b.rgb(), b.width()), (0x1c67ed, 2));

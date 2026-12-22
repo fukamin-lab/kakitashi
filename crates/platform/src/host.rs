@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::{gfx::Surface, wide};
+use crate::{
+    gfx::{Font, Surface},
+    wide,
+};
 use kakitashi_doc::{Point, Rect};
 use std::ptr::{null, null_mut};
-use windows_sys::Win32::System::SystemServices::{SS_CENTER, SS_CENTERIMAGE};
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::*,
@@ -130,12 +132,123 @@ pub enum PauseReason {
     MessageFailed,
 }
 
+impl PauseReason {
+    fn message(self, escape_registered: bool) -> &'static str {
+        use PauseReason::*;
+        match (self, escape_registered) {
+            (LostFocus, true) => {
+                "下書きを保持。起動キーかトレイの「下書きを再開」で復帰。Esc で破棄"
+            }
+            (LostFocus, false) => "下書きを保持。起動キーかトレイで再開。Esc は競合中です",
+            (ReturnFailed, true) => "前面に戻れません。下書きは保持中。起動キーかトレイで再試行",
+            (ReturnFailed, false) => {
+                "復帰できません。下書きは保持中。トレイで再試行。Esc は競合中です"
+            }
+            (CopyFailed, true) => {
+                "コピーに失敗。下書きを保持。起動キーかトレイで再開し、再コピーできます"
+            }
+            (CopyFailed, false) => {
+                "コピー失敗。下書きを保持。起動キーかトレイで再開。Esc は競合中です"
+            }
+            (MessageFailed, _) => {
+                "入力処理が中断しました。下書きを保持。起動キーかトレイで再開してください"
+            }
+        }
+    }
+}
+
+// Measure and draw using the same font and GDI metrics, including on mixed-DPI desktops.
+fn notice_image(text: &str, available: i32, dpi: i32) -> Option<Surface> {
+    let d = |n: i32| ((n * dpi + 48) / 96).max(1);
+    let pad = d(16);
+    let font = Font::new(d(14));
+    let metrics = Surface::new(1, 1)?;
+    let measure = |s: &str| metrics.measure(&font, s).0;
+    let lines = wrap_notice(text, available - 2 * pad, measure);
+    let width = lines.iter().map(|s| measure(s)).max()? + 2 * pad;
+    let glyph_height = metrics.measure(&font, text).1;
+    let step = d(20).max(glyph_height);
+    let height = 2 * pad + step * lines.len() as i32;
+    let v = Surface::new(width, height)?;
+    let edge = d(1);
+    v.fill(
+        Rect {
+            x: 0,
+            y: 0,
+            w: width,
+            h: height,
+        },
+        0x907c6b,
+    );
+    v.fill(
+        Rect {
+            x: edge,
+            y: edge,
+            w: width - 2 * edge,
+            h: height - 2 * edge,
+        },
+        0x30241b,
+    );
+    for (i, line) in lines.iter().enumerate() {
+        v.label(
+            Point(
+                (width - measure(line)) / 2,
+                pad + i as i32 * step + (step - glyph_height) / 2,
+            ),
+            &font,
+            0xffffff,
+            line,
+        );
+    }
+    Some(v)
+}
+
+fn wrap_notice(text: &str, limit: i32, measure: impl Fn(&str) -> i32) -> Vec<&str> {
+    if measure(text) <= limit {
+        return vec![text];
+    }
+    let mut lines = Vec::new();
+    let mut start = 0;
+    for (i, ch) in text.char_indices() {
+        if i > start && measure(&text[start..i + ch.len_utf8()]) > limit {
+            lines.push(&text[start..i]);
+            start = i;
+        }
+    }
+    lines.push(&text[start..]);
+    lines
+}
+
+#[cfg(test)]
+#[test]
+fn retention_and_failure_notices_keep_every_character_with_padding() {
+    use PauseReason::*;
+    for reason in [CopyFailed, LostFocus, ReturnFailed, MessageFailed] {
+        for registered in [false, true] {
+            let text = reason.message(registered);
+            for (available, dpi) in [(1920, 120), (480, 192), (320, 96)] {
+                let image = notice_image(text, available, dpi).unwrap();
+                let (w, h) = image.size();
+                let pad = 16 * dpi / 96;
+                let font = Font::new((14 * dpi + 48) / 96);
+                let measure = |s: &str| image.measure(&font, s).0;
+                let lines = wrap_notice(text, available - 2 * pad, measure);
+                assert_eq!(lines.concat(), text);
+                assert!(w <= available && lines.iter().all(|s| measure(s) + 2 * pad <= w));
+                assert!(h >= 2 * pad + lines.len() as i32 * image.measure(&font, text).1);
+                assert_eq!(lines.len() == 1, available == 1920);
+            }
+        }
+    }
+}
+
 pub struct Host {
     pub owner: HWND,
     pub overlay: HWND,
     mutex: HANDLE,
     icon: HICON,
     notice: HWND,
+    notice_view: Option<Box<Surface>>,
     escape_registered: bool,
 }
 impl Host {
@@ -188,9 +301,9 @@ impl Host {
             let overlay = create(WS_EX_APPWINDOW | WS_EX_TOPMOST);
             let notice = CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
-                wide("STATIC").as_ptr(),
+                class.as_ptr(),
                 null(),
-                WS_POPUP | WS_DISABLED | WS_BORDER | SS_CENTER | SS_CENTERIMAGE,
+                WS_POPUP | WS_DISABLED,
                 0,
                 0,
                 0,
@@ -215,6 +328,7 @@ impl Host {
                     0,
                 ),
                 notice,
+                notice_view: None,
                 escape_registered: false,
             };
             if owner.is_null()
@@ -360,27 +474,7 @@ impl Host {
                 self.escape_registered =
                     RegisterHotKey(self.owner, PAUSED_ESCAPE, MOD_NOREPEAT, VK_ESCAPE as u32) != 0;
             }
-            self.flash(match (reason, self.escape_registered) {
-                (LostFocus, true) => {
-                    "下書きを保持。起動キーかトレイの「下書きを再開」で復帰。Esc で破棄"
-                }
-                (LostFocus, false) => "下書きを保持。起動キーかトレイで再開。Esc は競合中です",
-                (ReturnFailed, true) => {
-                    "前面に戻れません。下書きは保持中。起動キーかトレイで再試行"
-                }
-                (ReturnFailed, false) => {
-                    "復帰できません。下書きは保持中。トレイで再試行。Esc は競合中です"
-                }
-                (CopyFailed, true) => {
-                    "コピーに失敗。下書きを保持。起動キーかトレイで再開し、再コピーできます"
-                }
-                (CopyFailed, false) => {
-                    "コピー失敗。下書きを保持。起動キーかトレイで再開。Esc は競合中です"
-                }
-                (MessageFailed, _) => {
-                    "入力処理が中断しました。下書きを保持。起動キーかトレイで再開してください"
-                }
-            });
+            self.flash(reason.message(self.escape_registered));
         }
     }
     fn release_escape(&mut self) {
@@ -416,7 +510,7 @@ impl Host {
         true
     }
     // Separate non-activating window: the notice is never part of the document.
-    pub fn flash(&self, text: &str) {
+    pub fn flash(&mut self, text: &str) {
         unsafe {
             let mut cursor = POINT::default();
             GetCursorPos(&mut cursor);
@@ -429,18 +523,35 @@ impl Host {
                 return;
             }
             let r = info.rcWork;
-            let width = 680.min(r.right - r.left);
-            SetWindowTextW(self.notice, wide(text).as_ptr());
+            let (mut dpi, mut dy) = (0, 0);
+            if GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut dpi, &mut dy) != 0 || dpi == 0 {
+                dpi = 96;
+            }
+            let Some(image) = notice_image(text, r.right - r.left, dpi as i32) else {
+                return;
+            };
+            let (width, height) = image.size();
+            // WM_PAINT borrows the boxed surface until replacement or DestroyWindow.
+            let view = Box::new(image);
+            let ptr = view.as_ref() as *const Surface as isize;
+            SetWindowLongPtrW(self.notice, GWLP_USERDATA, ptr);
+            if GetWindowLongPtrW(self.notice, GWLP_USERDATA) != ptr {
+                return;
+            }
+            self.notice_view = Some(view);
             if SetTimer(self.owner, HIDE_NOTICE, 2400, None) != 0 {
                 SetWindowPos(
                     self.notice,
                     HWND_TOPMOST,
                     (r.left + r.right - width) / 2,
-                    r.top + 24,
+                    (r.top + 24 * dpi as i32 / 96)
+                        .min(r.bottom - height)
+                        .max(r.top),
                     width,
-                    46,
+                    height,
                     SWP_SHOWWINDOW | SWP_NOACTIVATE,
                 );
+                InvalidateRect(self.notice, null(), 0);
             }
         }
     }

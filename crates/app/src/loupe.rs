@@ -4,7 +4,7 @@ use crate::selection::{expand, strips};
 use kakitashi_doc::{Point, Rect};
 use kakitashi_platform::gfx::{Font, Surface};
 use windows_sys::Win32::{
-    Foundation::POINT,
+    Foundation::RECT,
     Graphics::Gdi::*,
     UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
 };
@@ -21,13 +21,21 @@ pub fn intersection(a: Rect, b: Rect) -> Option<Rect> {
     (w > 0 && h > 0).then_some(Rect { x, y, w, h })
 }
 
-// Mouse messages use overlay coordinates. Monitor queries use desktop coordinates.
-pub fn monitor_at(bounds: Rect, p: Point) -> Option<(Rect, i32)> {
+pub fn monitor_at(bounds: Rect, Point(x, y): Point) -> Option<(Rect, i32)> {
+    monitor_for(bounds, Rect { x, y, w: 1, h: 1 })
+}
+
+// MonitorFromRect chooses the largest intersection in desktop coordinates.
+pub fn monitor_for(bounds: Rect, r: Rect) -> Option<(Rect, i32)> {
     unsafe {
-        let monitor = MonitorFromPoint(
-            POINT {
-                x: p.0 + bounds.x,
-                y: p.1 + bounds.y,
+        let left = bounds.x + r.x;
+        let top = bounds.y + r.y;
+        let monitor = MonitorFromRect(
+            &RECT {
+                left,
+                top,
+                right: left + r.w,
+                bottom: top + r.h,
             },
             MONITOR_DEFAULTTONEAREST,
         );
@@ -56,7 +64,7 @@ pub fn monitor_at(bounds: Rect, p: Point) -> Option<(Rect, i32)> {
     }
 }
 
-fn px(epx: i32, dpi: i32) -> i32 {
+pub fn px(epx: i32, dpi: i32) -> i32 {
     ((epx * dpi + 48) / 96).max(1)
 }
 

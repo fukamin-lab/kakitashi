@@ -5,12 +5,13 @@ use crate::{
     edit::Edit,
     loupe::{Loupe, intersection, monitor_at},
     selection::{self, Handle, Resize},
+    toolbar::Toolbar,
 };
 use kakitashi_capture::Frame;
 use kakitashi_doc::{AnnotDoc, Mark, Point, Rect, Shape, Style, Tool, path};
 use kakitashi_platform::{
     clipboard::{Attempt, Clipboard, WriteFailure},
-    gfx::{Font, Surface},
+    gfx::Surface,
 };
 use kakitashi_store::Brush;
 use windows_sys::Win32::Foundation::HWND;
@@ -19,6 +20,7 @@ use windows_sys::Win32::Foundation::HWND;
 pub enum Command {
     Select(Tool),
     Color,
+    Swatch(u32),
     Width,
     Undo,
     Redo,
@@ -39,24 +41,6 @@ pub const SHORTCUTS: [Command; 9] = [
     Select(Tool::Mosaic),
     Select(Tool::Stamp),
 ];
-const BUTTONS: [Command; 13] = [
-    Select(Tool::Pen),
-    Select(Tool::Arrow),
-    Select(Tool::Box),
-    Select(Tool::Mosaic),
-    Select(Tool::Text),
-    Select(Tool::Stamp),
-    Select(Tool::Erase),
-    Command::Color,
-    Command::Width,
-    Command::Undo,
-    Command::Redo,
-    Command::Copy,
-    Command::Cancel,
-];
-const CELL: i32 = 64;
-const HEIGHT: i32 = 46;
-const BAR: i32 = CELL * BUTTONS.len() as i32;
 
 pub struct Session {
     pub bounds: Rect,
@@ -74,7 +58,7 @@ pub struct Session {
     pub brush: Brush,
     drag: Vec<Point>,
     pub edit: Option<Edit>,
-    bar: Rect,
+    bar: Toolbar,
     pub hide_bar: bool,
     retry: Option<(Clipboard, u8)>,
     // Once the user asked for output, even a bare selection is worth retrying.
@@ -135,7 +119,7 @@ impl Session {
             brush,
             drag: vec![],
             edit: None,
-            bar: Rect::default(),
+            bar: Toolbar::default(),
             hide_bar: false,
             retry: None,
             copy_started: false,
@@ -243,7 +227,9 @@ impl Session {
         Action::CopyFailed(reason)
     }
     fn handle(&self, p: Point) -> Option<Handle> {
-        if self.edit.is_some() || !self.drag.is_empty() || (!self.hide_bar && self.bar.contains(p))
+        if self.edit.is_some()
+            || !self.drag.is_empty()
+            || (!self.hide_bar && self.bar.bounds.contains(p))
         {
             return None;
         }
@@ -328,84 +314,11 @@ impl Session {
                 .as_ref()
                 .and_then(|lens| lens.paint(v, &self.source, p, current));
         } else if self.region.is_some() && self.edit.is_none() && !self.hide_bar {
-            self.toolbar();
-            self.floating = Some(self.bar);
+            self.bar.paint(v, self.tool, self.brush, self.pending());
+            self.floating = Some(self.bar.bounds);
         }
         damage.extend(self.floating);
         damage
-    }
-    fn toolbar(&self) {
-        let v = &self.view;
-        let Point(x, y) = Point(self.bar.x, self.bar.y);
-        v.fill(self.bar, 0x302318);
-        let f = Font::new(15);
-        let thick = format!("{} px", self.brush.width());
-        for (i, button) in BUTTONS.into_iter().enumerate() {
-            let label = match button {
-                Select(Tool::Pen) => "ペン",
-                Select(Tool::Arrow) => "矢印",
-                Select(Tool::Box) => "四角",
-                Select(Tool::Mosaic) => "モザイク",
-                Select(Tool::Text) => "文字",
-                Select(Tool::Stamp) => "番号",
-                Select(Tool::Erase) => "消す",
-                Command::Color => "色",
-                Command::Width => &thick,
-                Command::Undo => "戻す",
-                Command::Redo => "やり直す",
-                Command::Copy if self.pending() => "待機中",
-                Command::Copy => "コピー",
-                Command::Cancel => "取消",
-            };
-            let left = x + i as i32 * CELL;
-            let active = button == Select(self.tool);
-            let item = Rect {
-                x: left + 2,
-                y: y + 4,
-                w: CELL - 4,
-                h: HEIGHT - 8,
-            };
-            if active || button == Command::Copy {
-                v.fill(
-                    item,
-                    if button == Command::Copy {
-                        0x865a02
-                    } else {
-                        0xdb6621
-                    },
-                )
-            }
-            if button == Command::Color {
-                v.fill(
-                    Rect {
-                        x: left + 7,
-                        y: y + 14,
-                        w: 18,
-                        h: 18,
-                    },
-                    0xffffff,
-                );
-                v.fill(
-                    Rect {
-                        x: left + 8,
-                        y: y + 15,
-                        w: 16,
-                        h: 16,
-                    },
-                    self.style().color,
-                );
-            }
-            let size = v.measure(&f, label);
-            v.label(
-                Point(
-                    left + (CELL - size.0) / 2 + if button == Command::Color { 9 } else { 0 },
-                    y + (HEIGHT - size.1) / 2,
-                ),
-                &f,
-                0xffffff,
-                label,
-            );
-        }
     }
     pub fn down(&mut self, h: HWND, p: Point, double: bool) -> Action {
         if self.edit.is_some() {
@@ -419,8 +332,11 @@ impl Session {
             self.drag = vec![self.full().clamp(p)];
             return Action::Grab;
         };
-        if !self.hide_bar && self.bar.contains(p) {
-            return self.command(BUTTONS[((p.0 - self.bar.x) / CELL) as usize]);
+        if !self.hide_bar && self.bar.bounds.contains(p) {
+            return match self.bar.hit(p) {
+                Some(command) => self.command(command),
+                None => Action::Wait,
+            };
         }
         if let Some(handle) = self.handle(p) {
             self.resize = Some((
@@ -486,6 +402,7 @@ impl Session {
                 self.tool = tool;
             }
             Command::Color => self.brush.next_color(),
+            Command::Swatch(rgb) => self.brush.select_color(rgb),
             Command::Width => self.brush.next_width(),
             Command::Undo => self.doc.undo(),
             Command::Redo => self.doc.redo(),
@@ -539,8 +456,8 @@ impl Session {
     // Losing mouse capture is not a mouse-up at the next cursor position.
     // End the current stroke at the last real sample; leave the EDIT intact.
     pub fn interrupt_drag(&mut self) {
-        if let Some((_, p)) = self.resize.take() {
-            self.bar = bar_at(self.bounds, self.region.unwrap(), p);
+        if self.resize.take().is_some() {
+            self.bar = Toolbar::at(&self.view, self.bounds, self.region.unwrap());
         }
         if self.region.is_some()
             && let Some(mark) = self.preview()
@@ -606,40 +523,17 @@ impl Session {
         }
         self.motion(p);
         if self.resize.take().is_some() {
-            self.bar = bar_at(self.bounds, self.region.unwrap(), p);
+            self.bar = Toolbar::at(&self.view, self.bounds, self.region.unwrap());
         } else if self.region.is_some() {
             if let Some(mark) = self.preview() {
                 self.doc.put(None, mark);
             }
         } else if let Some(r) = self.selection() {
             self.region = Some(r);
-            self.bar = bar_at(self.bounds, r, p);
+            self.bar = Toolbar::at(&self.view, self.bounds, r);
         }
         self.drag.clear();
         Action::Refresh
-    }
-}
-
-fn bar_at(bounds: Rect, r: Rect, p: Point) -> Rect {
-    let screen = monitor_at(bounds, p).map(|(rect, _)| rect).unwrap_or(Rect {
-        x: 0,
-        y: 0,
-        ..bounds
-    });
-    let bottom = screen.y + screen.h;
-    let y = if r.y + r.h + 10 + HEIGHT <= bottom {
-        r.y + r.h + 10
-    } else if r.y - HEIGHT - 10 >= screen.y {
-        r.y - HEIGHT - 10
-    } else {
-        // When the crop fills this monitor, leave its top handles reachable.
-        r.y.max(screen.y) + 10
-    };
-    Rect {
-        x: (r.x + (r.w - BAR) / 2).clamp(screen.x, screen.x + (screen.w - BAR).max(0)),
-        y: y.clamp(screen.y, screen.y + (screen.h - HEIGHT).max(0)),
-        w: BAR,
-        h: HEIGHT,
     }
 }
 
@@ -647,6 +541,7 @@ fn bar_at(bounds: Rect, r: Rect, p: Point) -> Rect {
 mod tests {
     use super::*;
     use kakitashi_capture::CaptureBackend;
+    use kakitashi_platform::gfx::Font;
     struct Pattern;
     impl CaptureBackend for Pattern {
         fn capture(&self) -> Option<Frame> {
@@ -863,17 +758,29 @@ mod tests {
     }
 
     #[test]
+    fn swatches_set_the_brush_directly_without_drawing() {
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        s.region = Some(s.full());
+        s.bar = Toolbar::layout(&s.view, s.full(), s.full(), 96);
+        let h = std::ptr::null_mut();
+        for rgb in [0xffffff, 0x1c67ed, 0x000000, 0xf44933] {
+            let p = s.bar.center(Command::Swatch(rgb));
+            assert!(matches!(s.down(h, p, false), Action::Refresh));
+            assert_eq!(s.brush.rgb(), rgb);
+        }
+        let gap = Point(s.bar.bounds.x, s.bar.bounds.y);
+        assert!(matches!(s.down(h, gap, false), Action::Wait));
+        assert!(!s.dragging() && !s.has_history());
+    }
+
+    #[test]
     fn stamp_clicks_share_toolbar_shortcuts_and_restart_at_one() {
         let h = std::ptr::null_mut();
         let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
         s.region = Some(s.full());
-        s.bar = Rect {
-            x: 0,
-            y: 0,
-            w: BAR,
-            h: HEIGHT,
-        };
-        s.down(h, Point(CELL * 5 + 10, 10), false);
+        s.bar = Toolbar::layout(&s.view, s.full(), s.full(), 96);
+        let stamp = s.bar.center(Select(Tool::Stamp));
+        s.down(h, stamp, false);
         assert_eq!(s.tool, Tool::Stamp);
         assert!(SHORTCUTS[8] == Select(Tool::Stamp));
         s.hide_bar = true;
@@ -908,7 +815,7 @@ mod tests {
         assert_eq!(
             stamp.style,
             Style {
-                color: 0x0066e5,
+                color: 0xed671c,
                 width: 5
             }
         );
@@ -1139,7 +1046,7 @@ mod tests {
         assert_eq!(
             next.style(),
             Style {
-                color: 0x0066e5,
+                color: 0xed671c,
                 width: 5
             }
         );

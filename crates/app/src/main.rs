@@ -7,6 +7,7 @@ mod edit;
 mod loupe;
 mod selection;
 mod session;
+mod toolbar;
 use kakitashi_capture::{CaptureBackend, Gdi};
 use kakitashi_doc::Point;
 use kakitashi_platform::{host::*, wide};
