@@ -273,13 +273,16 @@ impl App {
                     notice("画像を作成できません。")
                 }
             }
-            Action::Refresh | Action::Grab => {
+            Action::Refresh | Action::Grab | Action::EscapeTextCancel => {
                 s.paint();
                 unsafe {
                     if matches!(a, Action::Grab) {
                         SetCapture(self.host.overlay);
                     }
                     InvalidateRect(self.host.overlay, null_mut(), 0);
+                }
+                if matches!(a, Action::EscapeTextCancel) {
+                    self.record(Event::EscapeTextCancel, None);
                 }
             }
         }
@@ -364,15 +367,17 @@ impl App {
             self.activation(msg.wParam != 0);
             return true;
         }
-        if s.paused
-            && msg.message == WM_KEYDOWN
+        if msg.message == WM_KEYDOWN
             && key == VK_ESCAPE
-            && (msg.hwnd == h
-                || s.edit
-                    .as_ref()
-                    .is_some_and(|e| msg.hwnd == e.hwnd && !e.composing()))
+            && (msg.hwnd == h || s.edit.as_ref().is_some_and(|e| e.hwnd == msg.hwnd))
         {
-            self.cancel(End::Escape);
+            // Activation messages can lag behind the actual foreground change.
+            let background = s.paused && !self.host.foreground();
+            if s.edit.as_ref().is_some_and(|e| e.composing()) {
+                return background; // Otherwise dispatch to the IME as usual.
+            }
+            let action = s.escape(background, msg.lParam & (1 << 30) != 0);
+            self.action(action);
             return true;
         }
         if s.paused {
@@ -395,25 +400,19 @@ impl App {
                 e.resize(&s.view);
                 return true;
             }
-            if msg.hwnd == e.hwnd && msg.message == WM_KEYDOWN && !e.composing() {
-                match key {
-                    VK_RETURN if !shift => s.finish_edit(),
-                    VK_ESCAPE => {
-                        self.cancel(End::EscapeEdit);
-                        return true;
-                    }
-                    _ => return false,
-                }
+            if msg.hwnd == e.hwnd
+                && msg.message == WM_KEYDOWN
+                && key == VK_RETURN
+                && !shift
+                && !e.composing()
+            {
+                s.finish_edit();
                 self.action(Action::Refresh);
                 return true;
             }
         }
         if msg.hwnd != h {
             return false;
-        }
-        if msg.message == WM_KEYDOWN && key == VK_ESCAPE {
-            self.cancel(End::Escape);
-            return true;
         }
         if s.pending {
             return false;

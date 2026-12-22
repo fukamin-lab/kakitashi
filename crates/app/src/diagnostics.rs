@@ -19,7 +19,6 @@ pub enum End {
     WindowClose,
     CancelButton,
     Escape,
-    EscapeEdit,
     EscapeBackground,
     LayerFailed,
     ImageFailed,
@@ -35,6 +34,7 @@ pub enum Event {
     Loss,
     Gain,
     Interrupted,
+    EscapeTextCancel,
     Kept,
     Resumed,
     Hotkey,
@@ -175,6 +175,21 @@ mod tests {
         let lines = std::fs::read_to_string(path).unwrap();
         assert!(lines.starts_with(&format!("sid={} seq=1 event=Start", trace.id)));
         assert_eq!(lines.lines().count(), 1);
+    }
+    #[test]
+    fn escape_log_distinguishes_input_cancel_from_session_end() {
+        let trace = Trace::default();
+        for (event, expected) in [
+            (Event::EscapeTextCancel, "event=EscapeTextCancel end=-"),
+            (Event::End(End::Escape), "event=End end=Escape"),
+            (
+                Event::End(End::EscapeBackground),
+                "event=End end=EscapeBackground",
+            ),
+        ] {
+            let line = trace.line(event, Draft::default(), WindowState::default(), None);
+            assert!(line.contains(&format!(" {expected} ")));
+        }
     }
     #[test]
     fn log_has_fixed_fields_and_no_payload() {

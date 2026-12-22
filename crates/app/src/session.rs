@@ -40,6 +40,7 @@ pub struct Session {
 }
 pub enum Action {
     Refresh,
+    EscapeTextCancel,
     Copy,
     Cancel(End),
     Grab,
@@ -285,6 +286,22 @@ impl Session {
         }
         Action::Refresh
     }
+    pub fn escape(&mut self, background: bool, repeated: bool) -> Action {
+        if background {
+            return Action::Cancel(End::EscapeBackground);
+        }
+        // Holding Esc must not cancel the EDIT and then discard the draft.
+        if repeated {
+            return Action::Wait;
+        }
+        // EDIT is the only transient editor. The original mark stays in the
+        // document until finish_edit commits a replacement.
+        if self.edit.take().is_some() {
+            self.hide_bar = false;
+            return Action::EscapeTextCancel;
+        }
+        Action::Cancel(End::Escape)
+    }
     pub fn finish_edit(&mut self) {
         self.hide_bar = false;
         if let Some(e) = self.edit.take() {
@@ -470,14 +487,9 @@ mod tests {
             s.command(7);
         }
     }
-    #[test]
-    fn focus_loss_keeps_live_edit_and_text_selection() {
+    fn hidden_parent() -> HWND {
         use std::ptr::{null, null_mut};
-        use windows_sys::Win32::UI::{
-            Controls::{EM_GETSEL, EM_SETSEL},
-            WindowsAndMessaging::*,
-        };
-        let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
         let parent = unsafe {
             CreateWindowExW(
                 0,
@@ -495,6 +507,64 @@ mod tests {
             )
         };
         assert!(!parent.is_null());
+        parent
+    }
+    #[test]
+    fn escape_cancels_only_the_edit_then_requires_a_fresh_press() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow;
+        let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
+        assert!(matches!(
+            s.escape(false, false),
+            Action::Cancel(End::Escape)
+        ));
+        let parent = hidden_parent();
+        let r = s.full();
+        s.region = Some(r);
+        for body in ["元の文字", "やり直し"] {
+            s.edit = Edit::start(parent, r, None, Point(1, 1), s.style(), body, &s.view);
+            s.finish_edit();
+        }
+        s.doc.undo();
+        for index in [None, Some(0)] {
+            s.edit = Edit::start(parent, r, index, Point(1, 1), s.style(), "未確定", &s.view);
+            assert!(matches!(s.escape(false, true), Action::Wait));
+            assert!(s.edit.is_some());
+            assert!(matches!(s.escape(false, false), Action::EscapeTextCancel));
+            assert!(s.edit.is_none() && s.region.is_some());
+            assert_eq!(s.doc.marks().len(), 1);
+            assert!(
+                matches!(&s.doc.marks()[0].shape, Shape::Text { body, .. } if body == "元の文字")
+            );
+            assert!(matches!(s.escape(false, true), Action::Wait));
+            assert!(matches!(
+                s.escape(false, false),
+                Action::Cancel(End::Escape)
+            ));
+        }
+        s.doc.redo();
+        assert_eq!(s.doc.marks().len(), 2);
+        s.doc.undo();
+        s.doc.undo();
+        assert!(s.doc.marks().is_empty());
+        s.edit = Edit::start(parent, r, None, Point(1, 1), s.style(), "入力中", &s.view);
+        assert!(matches!(s.pause(), Action::Refresh));
+        assert!(matches!(
+            s.escape(true, false),
+            Action::Cancel(End::EscapeBackground)
+        ));
+        drop(s);
+        unsafe {
+            DestroyWindow(parent);
+        }
+    }
+    #[test]
+    fn focus_loss_keeps_live_edit_and_text_selection() {
+        use windows_sys::Win32::UI::{
+            Controls::{EM_GETSEL, EM_SETSEL},
+            WindowsAndMessaging::*,
+        };
+        let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
+        let parent = hidden_parent();
         let r = s.full();
         s.region = Some(r);
         s.edit = Edit::start(parent, r, None, Point(1, 1), s.style(), "入力途中", &s.view);
