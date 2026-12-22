@@ -1,0 +1,5 @@
+# 日時(JST、概算)	種別	参照先	備考
+# D13 復帰修正 astra-return-20261222。自己記録。別セッション走査は未実施。今回の実装で新規のWeb検索なし。
+2026-12-22T10:51	context	../.goal-contract.json, MEMORY.md（該当なし）, second_brain（D13の決定）, 指定reader resolve	同一SHA ebb4fae3e89ead15277eb33320b58b309a5894db
+2026-12-22T10:52	local-read	docs/d13-diagnosis.md, docs/minimal.md, crates/app/src/{main,session}.rs, crates/platform/src/host.rs, crates/store/src/lib.rs	診断の案1〜3と既存のWin32手順
+2026-12-22T11:02	local-build	Cargo.lock, crates/app/src/diagnostics.rs, target/d13-return/release/kakitashi.exe, target/release/kakitashi.exe	オフライン試験、cargo deny、releaseビルドと照合
