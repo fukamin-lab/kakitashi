@@ -394,7 +394,7 @@ impl Host {
     /// The frame must remain alive until detach, even across nested paints.
     /// # Safety
     /// Caller must detach before dropping the boxed surface.
-    pub unsafe fn show(&self, b: Rect, frame: &Surface) -> bool {
+    pub unsafe fn show(&self, b: Rect, frame: &Surface, explicit_activation: bool) -> bool {
         unsafe {
             SetWindowLongPtrW(
                 self.overlay,
@@ -408,22 +408,39 @@ impl Host {
                 b.y,
                 b.w,
                 b.h,
-                SWP_SHOWWINDOW,
+                SWP_SHOWWINDOW
+                    | if explicit_activation {
+                        SWP_NOACTIVATE
+                    } else {
+                        0
+                    },
             );
+            self.activate_overlay()
+        }
+    }
+    pub fn activate_overlay(&self) -> bool {
+        unsafe {
             let requested = SetForegroundWindow(self.overlay) != 0;
-            SetFocus(self.overlay);
-            SetCursor(LoadCursorW(null_mut(), IDC_CROSS));
+            if self.foreground() {
+                SetFocus(self.overlay);
+                SetCursor(LoadCursorW(null_mut(), IDC_CROSS));
+            }
             requested
         }
     }
     pub fn state(&self) -> WindowState {
+        self.state_with_foreground().0
+    }
+    pub fn state_with_foreground(&self) -> (WindowState, HWND) {
         unsafe {
-            WindowState {
+            let current = GetForegroundWindow();
+            let state = WindowState {
                 visible: IsWindowVisible(self.overlay) != 0,
                 minimized: IsIconic(self.overlay) != 0,
-                foreground: GetForegroundWindow() == self.overlay,
+                foreground: current == self.overlay,
                 escape_registered: self.escape_registered,
-            }
+            };
+            (state, current)
         }
     }
     pub fn foreground(&self) -> bool {

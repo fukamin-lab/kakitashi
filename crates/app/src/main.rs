@@ -13,8 +13,14 @@ use kakitashi_doc::{Point, Tool};
 use kakitashi_platform::{host::*, wide};
 use kakitashi_store::{Brush, Hotkey, parse, settings};
 use session::{Action, Command, Session};
-use std::{fs, path::PathBuf, ptr::null_mut};
+use std::{
+    fs,
+    path::PathBuf,
+    ptr::null_mut,
+    time::{Duration, Instant},
+};
 use windows_sys::Win32::{
+    Foundation::HWND,
     Graphics::Gdi::*,
     UI::{Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
 };
@@ -22,6 +28,10 @@ use windows_sys::Win32::{
 const CAPTURE: i32 = 1;
 const RETRY: usize = 2;
 const CHECK_LOSS: usize = 5;
+const SHOW_RETRY: usize = 6;
+const SHOW_INTERVAL_MS: u32 = 60;
+const SHOW_LIMIT: Duration = Duration::from_millis(300);
+const MAX_SHOW_ATTEMPTS: u8 = 4;
 
 fn number_shortcut(key: u16) -> Option<Command> {
     use Command::Select;
@@ -81,6 +91,50 @@ fn needs_return(paused: bool, state: WindowState) -> bool {
     paused || !state.ready()
 }
 
+// Only an unconfirmed new hotkey capture can enter this state. The previous
+// foreground handle stays in memory solely to avoid fighting a later switch.
+struct PendingShow {
+    previous: HWND,
+    started: Instant,
+    first_attempt: Instant,
+    attempts: u8,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ShowStep {
+    Ready,
+    Wait,
+    Retry,
+    Failed,
+}
+
+impl PendingShow {
+    fn step(&self, state: WindowState, current: HWND, elapsed: Duration, tick: bool) -> ShowStep {
+        if state.ready() {
+            return ShowStep::Ready;
+        }
+        if !state.visible
+            || state.minimized
+            || self.attempts >= MAX_SHOW_ATTEMPTS
+            || elapsed >= SHOW_LIMIT
+            || (!current.is_null() && current != self.previous)
+        {
+            return ShowStep::Failed;
+        }
+        // A null foreground can be an in-progress switch. Let it settle.
+        if tick && !current.is_null() {
+            ShowStep::Retry
+        } else {
+            ShowStep::Wait
+        }
+    }
+
+    fn poll(&self, host: &Host, tick: bool) -> ShowStep {
+        let (state, current) = host.state_with_foreground();
+        self.step(state, current, self.first_attempt.elapsed(), tick)
+    }
+}
+
 struct App {
     host: Host,
     path: Option<PathBuf>,
@@ -88,6 +142,8 @@ struct App {
     brush: Brush,
     session: Option<Session>,
     trace: Trace,
+    pending_show: Option<PendingShow>,
+    has_shown: bool,
 }
 impl App {
     fn record(&mut self, event: Event, sfg: Option<bool>) {
@@ -177,6 +233,9 @@ impl App {
             self.request_return();
             return;
         }
+        let started = Instant::now();
+        let hotkey = matches!(source, Event::Hotkey);
+        let previous = unsafe { GetForegroundWindow() };
         if !matches!(source, Event::TrayMenu) {
             self.trace.start(self.path.as_deref());
             self.record(source, None);
@@ -193,18 +252,109 @@ impl App {
         s.paint();
         self.session = Some(s);
         let s = self.session.as_ref().unwrap();
+        // Separate placement and activation on the first hotkey show. Keep
+        // the established tray and warm paths, including D13 above, intact.
+        let first_attempt = Instant::now();
         // The boxed backing store stays at a fixed address until detach().
-        unsafe {
-            let requested = self.host.show(s.bounds, &s.view);
-            self.record(Event::Show, Some(requested));
-            if !self.host.foreground() {
-                self.cancel(End::ShowFailed);
-                return;
+        let requested = unsafe { self.host.show(s.bounds, &s.view, hotkey && !self.has_shown) };
+        self.log_show(1, started, requested);
+        let pending = PendingShow {
+            previous,
+            started,
+            first_attempt,
+            attempts: 1,
+        };
+        match pending.poll(&self.host, false) {
+            ShowStep::Ready => self.finish_show(),
+            ShowStep::Wait
+                if hotkey
+                    && unsafe { SetTimer(self.host.owner, SHOW_RETRY, SHOW_INTERVAL_MS, None) }
+                        != 0 =>
+            {
+                self.pending_show = Some(pending);
             }
+            _ => self.cancel(End::ShowFailed),
+        }
+    }
+    fn log_show(&mut self, attempt: u8, started: Instant, requested: bool) {
+        self.record(
+            Event::Show {
+                attempt,
+                cold: !self.has_shown,
+                elapsed_ms: started.elapsed().as_millis(),
+            },
+            Some(requested),
+        );
+    }
+    fn stop_show_timer(&mut self) {
+        if self.pending_show.take().is_some() {
+            unsafe {
+                KillTimer(self.host.owner, SHOW_RETRY);
+            }
+        }
+    }
+    fn finish_show(&mut self) {
+        if self.pending_show.is_some() {
+            self.stop_show_timer();
+            self.record(Event::ShowRecovered, None);
+        }
+        self.has_shown = true;
+        unsafe {
             InvalidateRect(self.host.overlay, null_mut(), 0);
         }
     }
+
+    // Run before dispatch so a late activation can succeed without another
+    // foreground request. Never deliver drawing input to an unconfirmed view.
+    fn opening(&mut self, msg: &MSG) -> bool {
+        let Some(pending) = self.pending_show.as_mut() else {
+            return false;
+        };
+        let tick =
+            msg.hwnd == self.host.owner && msg.message == WM_TIMER && msg.wParam == SHOW_RETRY;
+        let step = pending.poll(&self.host, tick);
+        if step == ShowStep::Ready {
+            self.finish_show();
+            return false;
+        }
+        let owner = msg.hwnd == self.host.owner;
+        let overlay = msg.hwnd == self.host.overlay;
+        if overlay
+            && (msg.message == CANCEL
+                || (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE as usize))
+        {
+            return false;
+        }
+        let new_request = owner
+            && ((msg.message == WM_HOTKEY && msg.wParam == CAPTURE as usize)
+                || (msg.message == TRAY_EVENT
+                    && matches!(msg.lParam as u32, WM_LBUTTONUP | WM_RBUTTONUP)));
+        if new_request
+            || (overlay && msg.message == ACTIVATION && msg.wParam == 0)
+            || step == ShowStep::Failed
+        {
+            self.cancel(End::ShowFailed);
+            return false;
+        }
+        if step == ShowStep::Retry {
+            pending.attempts += 1;
+            let attempt = pending.attempts;
+            let started = pending.started;
+            let requested = self.host.activate_overlay();
+            self.log_show(attempt, started, requested);
+            if self.host.foreground() {
+                self.finish_show();
+            } else if attempt >= MAX_SHOW_ATTEMPTS {
+                self.cancel(End::ShowFailed);
+            }
+            return true;
+        }
+        overlay
+            && ((WM_MOUSEFIRST..=WM_MOUSELAST).contains(&msg.message)
+                || matches!(msg.message, WM_KEYDOWN | WM_CHAR | ACTIVATION))
+    }
     fn cancel(&mut self, reason: End) {
+        self.stop_show_timer();
         if self.session.is_some() {
             self.record(Event::End(reason), None);
         }
@@ -495,7 +645,9 @@ impl App {
                     0 => break, // WM_QUIT
                     -1 => {
                         // A failed read is not a request to terminate the resident.
-                        if let Some(s) = self.session.as_mut()
+                        if self.pending_show.is_some() {
+                            self.cancel(End::ShowFailed);
+                        } else if let Some(s) = self.session.as_mut()
                             && !s.paused
                         {
                             s.suspend();
@@ -509,8 +661,12 @@ impl App {
                     }
                     _ => {}
                 }
+                if self.opening(&msg) {
+                    continue;
+                }
                 if msg.hwnd == self.host.owner {
                     match msg.message {
+                        WM_TIMER if msg.wParam == SHOW_RETRY => continue, // stale after KillTimer
                         TRAY_EVENT => {
                             if !self.tray(msg.lParam as u32) {
                                 break;
@@ -569,6 +725,8 @@ fn main() {
             brush: Brush::default(),
             session: None,
             trace: Trace::default(),
+            pending_show: None,
+            has_shown: false,
         }
         .run(),
         Ok(None) => {}
@@ -579,6 +737,83 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn opening_fixture() -> (PendingShow, WindowState) {
+        let now = Instant::now();
+        (
+            PendingShow {
+                previous: std::ptr::dangling_mut(),
+                started: now,
+                first_attempt: now,
+                attempts: 1,
+            },
+            WindowState {
+                visible: true,
+                ..Default::default()
+            },
+        )
+    }
+
+    #[test]
+    fn show_accepts_immediate_or_delayed_foreground_and_retries_only_on_ticks() {
+        let (mut p, mut w) = opening_fixture();
+        let elapsed = Duration::from_millis(60);
+        let check = |p: &PendingShow, w, tick| p.step(w, p.previous, elapsed, tick);
+        w.foreground = true;
+        assert_eq!(p.step(w, null_mut(), elapsed, false), ShowStep::Ready);
+        w.foreground = false;
+        assert_eq!(check(&p, w, false), ShowStep::Wait);
+        assert_eq!(p.step(w, null_mut(), elapsed, true), ShowStep::Wait);
+        assert_eq!(check(&p, w, true), ShowStep::Retry);
+        p.attempts += 1;
+        w.foreground = true;
+        assert_eq!(check(&p, w, false), ShowStep::Ready);
+        assert_eq!(check(&p, w, true), ShowStep::Ready);
+    }
+
+    #[test]
+    fn show_stops_on_user_switch_hidden_window_deadline_or_attempt_limit() {
+        let (mut p, w) = opening_fixture();
+        let other = std::ptr::without_provenance_mut(2);
+        assert_eq!(p.step(w, other, Duration::ZERO, true), ShowStep::Failed);
+        assert_eq!(p.step(w, p.previous, SHOW_LIMIT, true), ShowStep::Failed);
+        for invalid in [
+            WindowState::default(),
+            WindowState {
+                minimized: true,
+                ..w
+            },
+        ] {
+            assert_eq!(
+                p.step(invalid, p.previous, Duration::ZERO, true),
+                ShowStep::Failed
+            );
+        }
+        for i in 1..4 {
+            assert_eq!(
+                p.step(w, p.previous, Duration::from_millis(i * 60), true),
+                ShowStep::Retry
+            );
+            p.attempts += 1;
+        }
+        assert_eq!(
+            p.step(w, p.previous, Duration::from_millis(240), true),
+            ShowStep::Failed
+        );
+        assert_eq!(
+            p.step(
+                WindowState {
+                    foreground: true,
+                    ..w
+                },
+                p.previous,
+                SHOW_LIMIT,
+                true
+            ),
+            ShowStep::Ready
+        );
+    }
+
     #[test]
     fn six_is_unbound_and_neighboring_shortcuts_keep_their_keys() {
         use Command::Select;

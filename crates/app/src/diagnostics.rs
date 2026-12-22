@@ -27,7 +27,12 @@ pub enum End {
 #[derive(Debug, Clone, Copy)]
 pub enum Event {
     Start,
-    Show,
+    Show {
+        attempt: u8,
+        cold: bool,
+        elapsed_ms: u128,
+    },
+    ShowRecovered,
     Loss,
     Gain,
     Interrupted,
@@ -93,6 +98,14 @@ impl Trace {
     }
     fn line(&self, event: Event, d: Draft, w: WindowState, sfg: Option<bool>) -> String {
         let fields = match event {
+            Event::Show {
+                attempt,
+                cold,
+                elapsed_ms,
+            } => format!(
+                "event=Show end=- attempt={attempt} cold={} elapsed_ms={elapsed_ms}",
+                cold as u8
+            ),
             Event::End(reason) => format!("event=End end={reason:?}"),
             Event::CopyFailed(reason) => format!("event=CopyFailed end=- reason={reason:?}"),
             other => format!("event={other:?} end=-"),
@@ -178,6 +191,16 @@ mod tests {
     fn escape_log_distinguishes_input_cancel_from_session_end() {
         let trace = Trace::default();
         for (event, expected) in [
+            (
+                Event::Show {
+                    attempt: 2,
+                    cold: true,
+                    elapsed_ms: 91,
+                },
+                "event=Show end=- attempt=2 cold=1 elapsed_ms=91",
+            ),
+            (Event::ShowRecovered, "event=ShowRecovered end=-"),
+            (Event::End(End::ShowFailed), "event=End end=ShowFailed"),
             (
                 Event::CopyFailed(CopyFailure::ImageFailed),
                 "event=CopyFailed end=- reason=ImageFailed",
