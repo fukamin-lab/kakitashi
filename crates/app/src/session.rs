@@ -239,6 +239,30 @@ impl Session {
             None
         }
     }
+    // Draw only into the transient preview. paint() restores this rectangle
+    // from the dimmed frame before editing, just like the loupe.
+    pub fn activation_hint(&mut self, cursor: Point) {
+        let (screen, dpi) = monitor_at(self.bounds, cursor).unwrap_or((self.full(), 96));
+        self.draw_hint(screen, dpi);
+    }
+    fn draw_hint(&mut self, screen: Rect, dpi: i32) {
+        let Some(hint) = kakitashi_platform::host::notice_image(
+            "クリックで範囲選択を開始。起動キーで取消（10 秒で閉じます）",
+            screen.w,
+            dpi,
+        ) else {
+            return;
+        };
+        let (w, h) = hint.size();
+        let x = screen.x + (screen.w - w) / 2;
+        let y = screen.y + crate::loupe::px(24, dpi).min((screen.h - h).max(0));
+        if self
+            .view
+            .copy(&hint, Point(x, y), Rect { x: 0, y: 0, w, h })
+        {
+            self.floating = Some(Rect { x, y, w, h });
+        }
+    }
     pub fn paint(&mut self) -> Vec<Rect> {
         let v = self.view.as_ref();
         let current = self.region.or_else(|| self.selection());
@@ -545,6 +569,20 @@ mod tests {
     fn pixel(s: &Surface, x: usize, y: usize) -> [u8; 4] {
         let pos = 4 * (y * s.size().0 as usize + x);
         s.pixels()[pos..pos + 4].try_into().unwrap()
+    }
+
+    #[test]
+    fn activation_hint_is_transient_and_preserves_the_frozen_capture() {
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        let view = s.view.pixels();
+        let source = s.source.pixels();
+        s.draw_hint(s.full(), 96);
+        assert_ne!(s.view.pixels(), view);
+        assert_eq!(s.source.pixels(), source);
+        assert!(s.region.is_none() && !s.dragging());
+        s.paint();
+        assert_eq!(s.view.pixels(), view);
+        assert!(s.floating.is_none());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 #![windows_subsystem = "windows"]
 mod diagnostics;
-use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, Trace};
+use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, ShowTrigger, Trace};
 mod edit;
 mod loupe;
 mod selection;
@@ -20,7 +20,7 @@ use std::{
     time::{Duration, Instant},
 };
 use windows_sys::Win32::{
-    Foundation::HWND,
+    Foundation::{HWND, POINT},
     Graphics::Gdi::*,
     UI::{Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
 };
@@ -29,6 +29,7 @@ const CAPTURE: i32 = 1;
 const RETRY: usize = 2;
 const CHECK_LOSS: usize = 5;
 const SHOW_RETRY: usize = 6;
+const ACTIVATION_TIMEOUT: Duration = Duration::from_secs(10);
 const SHOW_INTERVAL_MS: u32 = 60;
 const SHOW_LIMIT: Duration = Duration::from_millis(300);
 const MAX_SHOW_ATTEMPTS: u8 = 4;
@@ -164,6 +165,55 @@ impl PendingShow {
     }
 }
 
+enum Opening {
+    Retrying(PendingShow),
+    Awaiting(Instant),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ActivationStep {
+    Wait,
+    Activate(ShowTrigger),
+    End(End),
+}
+
+// An exhausted foreground request is not a failure to display the frame.
+fn stopped_end(reason: ShowStop, state: WindowState) -> Option<End> {
+    if !state.visible || state.minimized {
+        Some(End::ShowFailed)
+    } else if matches!(
+        reason,
+        ShowStop::Superseded | ShowStop::MessageFailed | ShowStop::Tray
+    ) {
+        Some(End::ShowAborted)
+    } else {
+        None
+    }
+}
+
+fn activation_step(
+    state: WindowState,
+    elapsed: Duration,
+    hotkey: bool,
+    click: bool,
+) -> ActivationStep {
+    if hotkey {
+        ActivationStep::End(End::ShowCancelledByHotkey)
+    } else if state.ready() {
+        ActivationStep::Activate(if click {
+            ShowTrigger::Click
+        } else {
+            ShowTrigger::Foreground
+        })
+    } else if elapsed >= ACTIVATION_TIMEOUT {
+        ActivationStep::End(End::ShowExpired)
+    } else if !state.visible || state.minimized {
+        ActivationStep::End(End::ShowAborted)
+    } else {
+        ActivationStep::Wait
+    }
+}
+
 struct App {
     host: Host,
     path: Option<PathBuf>,
@@ -171,7 +221,7 @@ struct App {
     brush: Brush,
     session: Option<Session>,
     trace: Trace,
-    pending_show: Option<PendingShow>,
+    pending_show: Option<Opening>,
     has_shown: bool,
 }
 impl App {
@@ -294,13 +344,13 @@ impl App {
         self.show_frame(pending, branch);
         match pending.poll(&self.host, false) {
             ShowStep::Ready => self.finish_show(),
-            ShowStep::Failed(reason) => self.fail_show(reason),
-            _ if !hotkey => self.fail_show(ShowStop::Tray),
+            _ if !hotkey => self.stop_attempts(ShowStop::Tray),
+            ShowStep::Failed(reason) => self.stop_attempts(reason),
             _ => {
                 if unsafe { SetTimer(self.host.owner, SHOW_RETRY, SHOW_INTERVAL_MS, None) } != 0 {
-                    self.pending_show = Some(pending);
+                    self.pending_show = Some(Opening::Retrying(pending));
                 } else {
-                    self.fail_show(ShowStop::TimerFailed);
+                    self.stop_attempts(ShowStop::TimerFailed);
                 }
             }
         }
@@ -329,9 +379,35 @@ impl App {
             Some(result.requested),
         );
     }
-    fn fail_show(&mut self, reason: ShowStop) {
+    fn stop_attempts(&mut self, reason: ShowStop) {
         self.record(Event::ShowStopped(reason), None);
-        self.cancel(End::ShowFailed);
+        let state = self.host.state();
+        if let Some(end) = stopped_end(reason, state) {
+            self.cancel(end);
+        } else if state.ready() {
+            self.finish_show();
+        } else {
+            // Keep the existing timer for observation only. Never leave a
+            // non-interactive fullscreen window without a timeout.
+            if self.pending_show.is_none()
+                && unsafe { SetTimer(self.host.owner, SHOW_RETRY, SHOW_INTERVAL_MS, None) } == 0
+            {
+                self.cancel(End::ShowAborted);
+                return;
+            }
+            self.host.take_activation_click();
+            let s = self.session.as_mut().unwrap();
+            let mut p = POINT::default();
+            unsafe {
+                GetCursorPos(&mut p);
+            }
+            s.activation_hint(Point(p.x - s.bounds.x, p.y - s.bounds.y));
+            self.pending_show = Some(Opening::Awaiting(Instant::now()));
+            self.record(Event::ShowPending, None);
+            unsafe {
+                InvalidateRect(self.host.overlay, null_mut(), 0);
+            }
+        }
     }
     fn stop_show_timer(&mut self) {
         if self.pending_show.take().is_some() {
@@ -341,21 +417,78 @@ impl App {
         }
     }
     fn finish_show(&mut self) {
-        if self.pending_show.is_some() {
-            self.stop_show_timer();
+        if matches!(self.pending_show, Some(Opening::Retrying(_))) {
             self.record(Event::ShowRecovered, None);
         }
+        self.stop_show_timer();
         self.has_shown = true;
         unsafe {
             InvalidateRect(self.host.overlay, null_mut(), 0);
         }
     }
 
+    fn await_activation(&mut self, msg: &MSG, since: Instant) -> bool {
+        let owner = msg.hwnd == self.host.owner;
+        let overlay = msg.hwnd == self.host.overlay;
+        let hotkey = owner && msg.message == WM_HOTKEY && msg.wParam == CAPTURE as usize;
+        let tray = owner
+            && msg.message == TRAY_EVENT
+            && matches!(msg.lParam as u32, WM_LBUTTONUP | WM_RBUTTONUP);
+        let down = overlay
+            && matches!(
+                msg.message,
+                WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONDBLCLK
+            );
+        let click = self.host.take_activation_click() || down;
+        let mut state = self.host.state();
+        if click
+            && !hotkey
+            && !tray
+            && since.elapsed() < ACTIVATION_TIMEOUT
+            && state.visible
+            && !state.minimized
+            && !state.foreground
+        {
+            // Normally MA_ACTIVATEANDEAT already activated us. A direct
+            // click is the only reason to request focus again while waiting.
+            let requested = unsafe { SetForegroundWindow(self.host.overlay) != 0 };
+            self.record(Event::ShowClick, Some(requested));
+            state = self.host.state();
+        }
+        match activation_step(state, since.elapsed(), hotkey, click) {
+            ActivationStep::End(reason) => {
+                self.cancel(reason);
+                hotkey
+            }
+            ActivationStep::Activate(trigger) => {
+                self.session.as_mut().unwrap().paint(); // remove the hint
+                self.host.focus_overlay();
+                self.record(Event::ShowActivated(trigger), None);
+                self.finish_show();
+                down || (overlay && msg.message == ACTIVATION)
+            }
+            ActivationStep::Wait if tray => {
+                self.cancel(End::ShowAborted);
+                false // dispatch the explicit tray request normally
+            }
+            ActivationStep::Wait => {
+                overlay
+                    && ((WM_MOUSEFIRST..=WM_MOUSELAST).contains(&msg.message)
+                        || matches!(msg.message, WM_KEYDOWN | WM_CHAR | ACTIVATION))
+            }
+        }
+    }
+
     // Run before dispatch so a late activation can succeed without another
     // foreground request. Never deliver drawing input to an unconfirmed view.
     fn opening(&mut self, msg: &MSG) -> bool {
-        let Some(pending) = self.pending_show.as_mut() else {
-            return false;
+        let pending = match self.pending_show.as_mut() {
+            None => return false,
+            Some(Opening::Awaiting(since)) => {
+                let since = *since;
+                return self.await_activation(msg, since);
+            }
+            Some(Opening::Retrying(pending)) => pending,
         };
         let tick =
             msg.hwnd == self.host.owner && msg.message == WM_TIMER && msg.wParam == SHOW_RETRY;
@@ -377,11 +510,16 @@ impl App {
                 || (msg.message == TRAY_EVENT
                     && matches!(msg.lParam as u32, WM_LBUTTONUP | WM_RBUTTONUP)));
         if new_request {
-            self.fail_show(ShowStop::Superseded);
+            self.stop_attempts(ShowStop::Superseded);
             return false;
         }
         if let ShowStep::Failed(reason) = step {
-            self.fail_show(reason);
+            self.stop_attempts(reason);
+            // The message that exhausted the retry window may itself be a
+            // queued loss or mouse action. Do not route it to an editor yet.
+            if let Some(Opening::Awaiting(since)) = self.pending_show {
+                return self.await_activation(msg, since);
+            }
             return false;
         }
         // WM_ACTIVATEAPP can lag behind the foreground state. Only the live
@@ -392,7 +530,7 @@ impl App {
             self.show_frame(attempt, ShowBranch::HotkeyRetry);
             match attempt.poll(&self.host, false) {
                 ShowStep::Ready => self.finish_show(),
-                ShowStep::Failed(reason) => self.fail_show(reason),
+                ShowStep::Failed(reason) => self.stop_attempts(reason),
                 _ => {}
             }
             return true;
@@ -694,7 +832,7 @@ impl App {
                     -1 => {
                         // A failed read is not a request to terminate the resident.
                         if self.pending_show.is_some() {
-                            self.fail_show(ShowStop::MessageFailed);
+                            self.stop_attempts(ShowStop::MessageFailed);
                         } else if let Some(s) = self.session.as_mut()
                             && !s.paused
                         {
@@ -800,6 +938,77 @@ mod tests {
                 ..Default::default()
             },
         )
+    }
+
+    #[test]
+    fn exhausted_show_keeps_a_visible_hotkey_frame_but_never_waits_for_tray() {
+        let (mut p, w) = opening_fixture();
+        p.attempts = MAX_SHOW_ATTEMPTS;
+        let ShowStep::Failed(reason) = p.step(w, p.previous, Duration::ZERO, false) else {
+            panic!("expected retry limit")
+        };
+        assert_eq!(reason, ShowStop::Limit);
+        for stop in [reason, ShowStop::Deadline, ShowStop::Switched] {
+            assert_eq!(stopped_end(stop, w), None);
+        }
+        assert_eq!(stopped_end(ShowStop::Tray, w), Some(End::ShowAborted));
+        assert_eq!(
+            stopped_end(ShowStop::Hidden, WindowState::default()),
+            Some(End::ShowFailed)
+        );
+        assert_eq!(
+            stopped_end(
+                ShowStop::Minimized,
+                WindowState {
+                    minimized: true,
+                    ..w
+                }
+            ),
+            Some(End::ShowFailed)
+        );
+    }
+
+    #[test]
+    fn pending_activation_requires_foreground_and_keeps_the_trigger() {
+        let (_, mut w) = opening_fixture();
+        for click in [false, true] {
+            assert_eq!(
+                activation_step(w, Duration::from_secs(2), false, click),
+                ActivationStep::Wait
+            );
+        }
+        w.foreground = true;
+        assert_eq!(
+            activation_step(w, Duration::ZERO, false, true),
+            ActivationStep::Activate(ShowTrigger::Click)
+        );
+        assert_eq!(
+            activation_step(w, Duration::ZERO, false, false),
+            ActivationStep::Activate(ShowTrigger::Foreground)
+        );
+    }
+
+    #[test]
+    fn pending_hotkey_cancels_and_timeout_is_quiet() {
+        let (_, w) = opening_fixture();
+        assert_eq!(
+            activation_step(w, Duration::from_millis(9999), false, false),
+            ActivationStep::Wait
+        );
+        assert_eq!(
+            activation_step(w, Duration::from_secs(10), false, false),
+            ActivationStep::End(End::ShowExpired)
+        );
+        for foreground in [false, true] {
+            assert_eq!(
+                activation_step(WindowState { foreground, ..w }, Duration::ZERO, true, false),
+                ActivationStep::End(End::ShowCancelledByHotkey)
+            );
+        }
+        assert_eq!(
+            activation_step(WindowState::default(), Duration::ZERO, false, false),
+            ActivationStep::End(End::ShowAborted)
+        );
     }
 
     #[test]

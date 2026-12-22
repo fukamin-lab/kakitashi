@@ -5,7 +5,7 @@ Windows 11 x64 向け、ローカル試用版。D13 版の Cua 実機試験は 5
 ## 起動からコピーまで
 
 1. `kakitashi/target/release/kakitashi.exe` を起動する。通知領域に紺色のブラウザー窓と青い選択枠、オレンジ色の丸を描いたアイコンが表示される。二重起動はセッション単位の名前付き Mutex で防ぐ。
-2. **Win+Alt+S** またはアイコンの左クリックで画面を静止し、ドラッグで選ぶ。離すとその場で注釈できる。 選択後は四隅と各辺の中央にある白いハンドル、または辺をドラッグして範囲を調整できる。 新規撮影の起動キーで前面化に失敗した場合は、同じ静止画で短時間だけ自動再試行する。
+2. **Win+Alt+S** またはアイコンの左クリックで画面を静止し、ドラッグで選ぶ。離すとその場で注釈できる。 選択後は四隅と各辺の中央にある白いハンドル、または辺をドラッグして範囲を調整できる。 起動キーで静止画が表示されても前面にならないときは、画面上の案内に従って一度クリックし、次のドラッグで範囲を選ぶ。待機中に起動キーをもう一度押すと取り消す。操作しなければ約 10 秒で閉じる。
 3. バーのツールは左からペン（1）、矢印（2）、四角（3）、モザイク（8）、文字（4）、番号（9）、消す（5）。括弧内は数字キー。横に並ぶ [赤・青・黒・白](ux/design-system.md#c4-注釈の色のパレット) をクリックして直接選ぶ。数字キー 6 は未割り当て。線の見本を押すか 7 で 2・5・9 px を切り替える。太さは文字と番号の大きさにも反映する。バーが重なったときは Space を押している間だけ隠せる。
 4. 文字は選択範囲内をクリックして入力し、Shift+Enter で改行、Enter または入力欄外のクリックで確定する。文字ツールで既存の文字をダブルクリックすると再編集できる。消しゴムは触れた注釈をオブジェクト単位で消す。Ctrl+Z で戻し、Ctrl+Y または Ctrl+Shift+Z でやり直す。
 5. **コピー**、Enter、Ctrl+C のいずれかで選択範囲と注釈だけをコピーして閉じる。文字入力中の Ctrl+C は EDIT 内の操作。撮影した画像のファイル保存・履歴はない。
@@ -97,15 +97,24 @@ Windows 11 x64 向け、ローカル試用版。D13 版の Cua 実機試験は 5
 - 3 経路とも常駐開始時に作成済みの同じ窓と UI スレッドで、静止画取得、暗幕・描画面の準備を行う。新規撮影で `ShowWindow` は呼ばない。初成功前の起動キーだけが `SetWindowPos` に `SWP_NOACTIVATE` を追加し、配置時のアクティブ化を抑えていた。成功した 2 経路は `SWP_SHOWWINDOW` のみ。その直後の `SetForegroundWindow` は共通。初回専用のフラグが最も疑わしいが、以前も失敗はあり、OS が拒否した理由は未確定。
 - 旧版の再試行は同じスレッドの `WM_TIMER` から前面要求だけを繰り返した。新しい起動キー入力は伴わない。もとの前面窓が残っているだけでは中止しなかった。4 件は回数上限に達し、残り 2 件の早期終了理由は旧ログから判別できない。
 
-#### 再修正版の動作とログの読み方
+#### 前面化を待つときの動作（Unit 7 再設計）
+
+- Cua の 3 回の実機検証（2 ビルド）では、再起動直後の起動キーで前面を取れなかった試行が 15/15 件。トレイから一度表示した後の起動キーは成功した。合成入力での観測であり、物理キーでも同じ結果になるか、Windows が前面化を拒否した理由は未確定。
+- 新規撮影で表示には成功し、起動キーによる短い再試行後も前面でないときは、撮影時の静止画を最前面に残して待つ。カーソルのあるモニタの上部に「クリックで範囲選択を開始。起動キーで取消（10 秒で閉じます）」と表示する。案内はプレビューだけに描き、前面化したら消す。撮り直しはしない。
+- 待機中はタイマーで状態と期限を確認する。定期的な前面要求は行わない。どこかをクリックするとそのクリックは前面化にだけ使う。通常のマウス操作による前面化が成立しない場合に限り、そのクリックを受けて一度前面化を要求する。Alt+Tab などで前面になった場合も同じ画面から編集を始める。
+- 常駐窓で登録した起動キーを再押下すると待機を取り消し、その入力で新たに撮影しない。待機に入ってから約 10 秒で静かに閉じる。別アプリが前面の間は Esc を登録しない。編集開始後の J6・D13 の Esc と下書き復帰は従来どおり。待機中のトレイ操作は待機を閉じて通常のトレイ操作として扱う。
+
+#### 表示処理とログの読み方
 
 - すべての新規撮影で `SetWindowPos(HWND_TOPMOST, SWP_SHOWWINDOW)` → `SetForegroundWindow` → 実際の前面状態を確認してフォーカスを設定。起動キーの新規撮影で前面を取れなかった場合だけ、同じ静止画でこの一連の表示処理を約 60 ms 間隔で最大 3 回追加する。最初の表示処理の開始から 300 ms で再試行を打ち切る。撮り直しはしない。トレイ起動と D13 の下書き復帰は再試行の対象外。
 - 切り替えの基準は撮影・描画準備を終えた表示直前の前面窓。前面窓が一時的にない間は待つ。最初が空なら、最初に観測した外部の前面窓を基準にする。別の窓への変化、非表示・最小化などで打ち切る。遅れて届く非アクティブ通知だけでは中止しない。
 - `event=Show` の `branch` は `ColdHotkey`（初成功前）、`WarmHotkey`（初成功後）、`TrayLeft`、`TrayMenu`、`HotkeyRetry`。同一 `sid` の `attempt` は 1 始まり。初成功前は `cold=1`。撮影処理開始から初回表示直前までが `prepare_ms`、各試行の処理後までが `elapsed_ms`。差分により準備と表示・再試行を分けて読める。
 - `pos` は配置の成否、`sfg` は前面要求の戻り値。`GetForegroundWindow` を表示処理前（`fg_before`）、配置後の前面要求直前（`fg_pre_sfg`）、要求直後（`fg_after`）に照会する。`Original` は基準窓、`Overlay` は撮影画面、`Other` は別の窓、`None` は前面窓なし。窓のハンドル・タイトルやアプリ名は保存しない。
-- 初回判定後に前面を取得したときは `ShowRecovered`。失敗時は `ShowStopped` に理由（`Limit` 回数、`Deadline` 時間、`Switched` 窓の変化、`Hidden` 非表示、`Minimized` 最小化、`Superseded` 別の起動要求、`TimerFailed` タイマー、`MessageFailed` 受信エラー、`Tray` トレイ単発）を残して `End end=ShowFailed` で終了する。
-- 再修正版の実機成功率は未確認。再起動ごとの起動キー初回と再押下、トレイ、初成功後の起動キー、D13 復帰を分けて確認する。
-- 参照（2026-12-23）　Microsoft の [登録ホットキーと前面化](https://devblogs.microsoft.com/oldnewthing/20090226-00/?p=19013)、[SetForegroundWindow の制約](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow)、[SetWindowPos のフラグ](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)。
+- 短い再試行中に前面を取得すると `ShowRecovered`。再試行の停止は `ShowStopped` に理由（`Limit` 回数、`Deadline` 時間、`Switched` 窓の変化、`Hidden` 非表示、`Minimized` 最小化、`Superseded` 別の起動要求、`TimerFailed` タイマー、`MessageFailed` 受信エラー、`Tray` トレイ単発）を残す。
+- 表示済みの起動キー撮影は同じ `sid` で `ShowPending` に進む。クリックによる追加の前面要求を行った場合は `ShowClick` と `sfg` を記録。編集開始は `ShowActivated trigger=Click`（クリックを検出）または `trigger=Foreground`（それ以外の前面取得）。操作の再開前に画像や入力内容をログに残さない。
+- `event=End` の `end=ShowCancelledByHotkey` は起動キーの再押下、`ShowExpired` は待機期限、`ShowFailed` は表示できなかった場合（非表示・最小化）。待機中の非表示化、別のトレイ操作、タイマー確保不能などによる中断は `ShowAborted`。成功した初回表示・トレイ撮影・D13 復帰は待機を経由しない。
+- 再設計後の実機確認では、クリックと他の方法による前面化、起動キー再押下、時間切れ、通常の初回成功、トレイと下書き復帰を分けて確認する。合成入力と物理キーでの試験は未実施。
+- 参照（2026-12-23）　Microsoft の [登録ホットキーと前面化](https://devblogs.microsoft.com/oldnewthing/20090226-00/?p=19013)、[SetForegroundWindow の制約](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow)、[SetWindowPos のフラグ](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)。 [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) と [WM_MOUSEACTIVATE](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mouseactivate) も参照。
 
 ## 起動キーと注釈の設定
 

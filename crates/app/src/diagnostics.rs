@@ -14,6 +14,9 @@ const LIMIT: u64 = 64 * 1024;
 pub enum End {
     CaptureFailed,
     ShowFailed,
+    ShowAborted,
+    ShowExpired,
+    ShowCancelledByHotkey,
     NoDraft,
     DisplayChange,
     WindowClose,
@@ -54,6 +57,12 @@ pub enum ShowStop {
     Tray,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShowTrigger {
+    Click,
+    Foreground,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub enum Event {
     Start,
@@ -70,6 +79,9 @@ pub enum Event {
     },
     ShowStopped(ShowStop),
     ShowRecovered,
+    ShowPending,
+    ShowClick,
+    ShowActivated(ShowTrigger),
     Loss,
     Gain,
     Interrupted,
@@ -150,6 +162,9 @@ impl Trace {
                 cold as u8, positioned as u8
             ),
             Event::ShowStopped(reason) => format!("event=ShowStopped end=- reason={reason:?}"),
+            Event::ShowActivated(trigger) => {
+                format!("event=ShowActivated end=- trigger={trigger:?}")
+            }
             Event::End(reason) => format!("event=End end={reason:?}"),
             Event::CopyFailed(reason) => format!("event=CopyFailed end=- reason={reason:?}"),
             other => format!("event={other:?} end=-"),
@@ -254,6 +269,20 @@ mod tests {
                 "event=ShowStopped end=- reason=Switched",
             ),
             (Event::ShowRecovered, "event=ShowRecovered end=-"),
+            (Event::ShowPending, "event=ShowPending end=-"),
+            (
+                Event::ShowActivated(ShowTrigger::Click),
+                "event=ShowActivated end=- trigger=Click",
+            ),
+            (
+                Event::ShowActivated(ShowTrigger::Foreground),
+                "event=ShowActivated end=- trigger=Foreground",
+            ),
+            (
+                Event::End(End::ShowCancelledByHotkey),
+                "event=End end=ShowCancelledByHotkey",
+            ),
+            (Event::End(End::ShowExpired), "event=End end=ShowExpired"),
             (Event::End(End::ShowFailed), "event=End end=ShowFailed"),
             (
                 Event::CopyFailed(CopyFailure::ImageFailed),

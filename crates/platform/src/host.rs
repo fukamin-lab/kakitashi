@@ -84,7 +84,10 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                 PostMessageW(hwnd, ACTIVATION, w, 0);
             }
             WM_MOUSEACTIVATE if GetForegroundWindow() != hwnd => {
-                // A click to return to the draft must not start a new stroke.
+                // Synchronous, before activation. Remember the cause even if
+                // GetMessage next returns a timer instead of ACTIVATION.
+                SetWindowLongPtrW(hwnd, 0, 1);
+                // The activating click must not start a selection or a stroke.
                 return MA_ACTIVATEANDEAT as _;
             }
             WM_CANCELMODE | WM_CAPTURECHANGED => {
@@ -167,7 +170,7 @@ impl PauseReason {
 }
 
 // Measure and draw using the same font and GDI metrics, including on mixed-DPI desktops.
-fn notice_image(text: &str, available: i32, dpi: i32) -> Option<Surface> {
+pub fn notice_image(text: &str, available: i32, dpi: i32) -> Option<Surface> {
     let d = |n: i32| ((n * dpi + 48) / 96).max(1);
     let pad = d(16);
     let font = Font::new(d(14));
@@ -278,6 +281,7 @@ impl Host {
             let resource = std::ptr::without_provenance::<u16>(1);
             let wc = WNDCLASSW {
                 lpfnWndProc: Some(proc),
+                cbWndExtra: size_of::<isize>() as i32, // WM_MOUSEACTIVATE marker
                 hInstance: module,
                 hIcon: LoadIconW(module, resource),
                 lpszClassName: class.as_ptr(),
@@ -424,16 +428,24 @@ impl Host {
             let before_request = GetForegroundWindow();
             let requested = SetForegroundWindow(self.overlay) != 0;
             let after = GetForegroundWindow();
-            if self.foreground() {
-                SetFocus(self.overlay);
-                SetCursor(LoadCursorW(null_mut(), IDC_CROSS));
-            }
+            self.focus_overlay();
             ShowResult {
                 before,
                 positioned,
                 before_request,
                 requested,
                 after,
+            }
+        }
+    }
+    pub fn take_activation_click(&self) -> bool {
+        unsafe { SetWindowLongPtrW(self.overlay, 0, 0) != 0 }
+    }
+    pub fn focus_overlay(&self) {
+        if self.foreground() {
+            unsafe {
+                SetFocus(self.overlay);
+                SetCursor(LoadCursorW(null_mut(), IDC_CROSS));
             }
         }
     }
