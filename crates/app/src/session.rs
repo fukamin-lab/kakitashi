@@ -9,7 +9,7 @@ use crate::{
 use kakitashi_capture::Frame;
 use kakitashi_doc::{AnnotDoc, Mark, Point, Rect, Shape, Style, Tool, path};
 use kakitashi_platform::{
-    clipboard::Clipboard,
+    clipboard::{Attempt, Clipboard, WriteFailure},
     gfx::{Font, Surface},
 };
 use kakitashi_store::Brush;
@@ -76,14 +76,28 @@ pub struct Session {
     pub edit: Option<Edit>,
     bar: Rect,
     pub hide_bar: bool,
-    pub pending: bool,
+    retry: Option<(Clipboard, u8)>,
+    // Once the user asked for output, even a bare selection is worth retrying.
+    copy_started: bool,
     pub paused: bool,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyFailure {
+    ImageFailed,
+    PrepareFailed,
+    BusyTimeout,
+    RetryTimerFailed,
+    Clipboard(WriteFailure),
+}
+
 pub enum Action {
     Refresh,
     EscapeTextCancel,
     MaskFailed,
     Copy,
+    RetryCopy,
+    Copied,
+    CopyFailed(CopyFailure),
     Cancel(End),
     Grab,
     Wait,
@@ -123,7 +137,8 @@ impl Session {
             edit: None,
             bar: Rect::default(),
             hide_bar: false,
-            pending: false,
+            retry: None,
+            copy_started: false,
             paused: false,
         })
     }
@@ -177,11 +192,55 @@ impl Session {
             })
             .then_some(layer)
     }
-    pub fn output(&self) -> Option<Clipboard> {
+    fn output(&self) -> Result<Clipboard, CopyFailure> {
         if self.paused || self.edit.is_some() || self.dragging() {
-            return None;
+            return Err(CopyFailure::ImageFailed);
         }
-        Clipboard::prepare(&self.render(self.region?, None)?)
+        let image = self
+            .region
+            .and_then(|r| self.render(r, None))
+            .ok_or(CopyFailure::ImageFailed)?;
+        Clipboard::prepare(&image).ok_or(CopyFailure::PrepareFailed)
+    }
+
+    pub fn pending(&self) -> bool {
+        self.retry.is_some()
+    }
+
+    pub fn copy_step(
+        &mut self,
+        retry: bool,
+        publish: impl FnOnce(Clipboard) -> Attempt,
+        schedule: impl FnOnce() -> bool,
+    ) -> Action {
+        if self.paused
+            || self.pending() != retry
+            || self.region.is_none()
+            || self.dragging()
+            || self.edit.is_some()
+        {
+            return Action::Wait;
+        }
+        self.copy_started = true;
+        let (clip, left) = match self.retry.take() {
+            Some((clip, left)) => (Ok(clip), left),
+            None => (self.output(), 34),
+        };
+        let reason = match clip.map(publish) {
+            Err(reason) => reason,
+            Ok(Attempt::Done) => return Action::Copied,
+            Ok(Attempt::Failed(e)) => CopyFailure::Clipboard(e),
+            Ok(Attempt::Busy(_)) if left == 0 => CopyFailure::BusyTimeout,
+            Ok(Attempt::Busy(c)) => {
+                if schedule() {
+                    self.retry = Some((c, left - 1));
+                    return if retry { Action::Wait } else { Action::Refresh };
+                }
+                CopyFailure::RetryTimerFailed
+            }
+        };
+        self.suspend();
+        Action::CopyFailed(reason)
     }
     fn handle(&self, p: Point) -> Option<Handle> {
         if self.edit.is_some() || !self.drag.is_empty() || (!self.hide_bar && self.bar.contains(p))
@@ -294,7 +353,7 @@ impl Session {
                 Command::Width => &thick,
                 Command::Undo => "戻す",
                 Command::Redo => "やり直す",
-                Command::Copy if self.pending => "待機中",
+                Command::Copy if self.pending() => "待機中",
                 Command::Copy => "コピー",
                 Command::Cancel => "取消",
             };
@@ -491,16 +550,25 @@ impl Session {
         self.drag.clear();
         self.hide_bar = false;
     }
+    pub fn suspend(&mut self) {
+        self.interrupt_drag();
+        self.hold();
+    }
+    fn hold(&mut self) {
+        self.retry = None;
+        self.paused = true;
+    }
     pub fn pause(&mut self) -> Action {
         if self.paused {
             return Action::Wait;
         }
         self.interrupt_drag();
-        if self.region.is_none() || !(self.doc.has_history() || self.edit.is_some()) {
+        if self.region.is_none()
+            || !(self.copy_started || self.doc.has_history() || self.edit.is_some())
+        {
             return Action::Cancel(End::NoDraft);
         }
-        self.pending = false;
-        self.paused = true;
+        self.hold();
         Action::Refresh
     }
     pub fn resume(&mut self) -> bool {
@@ -645,8 +713,107 @@ mod tests {
         s.command(Command::Undo);
         assert_eq!(s.render(crop, None).unwrap().pixels(), cut.pixels());
         // If a mask cannot be composited, don't prepare the original for copying.
-        s.mosaic = None;
-        assert!(s.output().is_none());
+        let grid = s.mosaic.take();
+        assert!(matches!(
+            s.copy_step(false, |_| panic!("unmasked copy"), || panic!()),
+            Action::CopyFailed(CopyFailure::ImageFailed)
+        ));
+        assert!(s.paused && !s.pending() && s.has_history());
+        assert_eq!(s.region, Some(crop));
+        assert!(s.resume());
+        s.mosaic = grid;
+        assert_eq!(s.render(crop, None).unwrap().pixels(), cut.pixels());
+        assert!(matches!(
+            s.copy_step(false, |_| Attempt::Done, || panic!()),
+            Action::Copied
+        ));
+    }
+
+    #[test]
+    fn clipboard_failure_keeps_marks_and_history_until_retry_succeeds() {
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        let r = s.full();
+        s.region = Some(r);
+        s.command(Select(Tool::Stamp));
+        s.down(std::ptr::null_mut(), Point(40, 40), false);
+        s.down(std::ptr::null_mut(), Point(95, 40), false);
+        s.command(Command::Undo);
+        let expected = s.render(r, None).unwrap().pixels();
+        for error in [
+            WriteFailure::InvalidOwner,
+            WriteFailure::EmptyFailed,
+            WriteFailure::WriteCleared,
+            WriteFailure::WritePartial,
+            WriteFailure::CloseFailed,
+        ] {
+            let action = s.copy_step(false, |_| Attempt::Failed(error), || panic!());
+            assert!(matches!(action,Action::CopyFailed(CopyFailure::Clipboard(e)) if e==error));
+            assert!(s.paused && !s.pending());
+            assert_eq!(s.region, Some(r));
+            assert!(matches!(
+                s.copy_step(true, |_| panic!(), || panic!()),
+                Action::Wait
+            ));
+            assert!(s.resume());
+            assert_eq!(s.render(r, None).unwrap().pixels(), expected);
+            assert_eq!(s.doc.next_stamp(), 2);
+        }
+        s.command(Command::Redo);
+        assert_eq!(s.doc.marks().len(), 2);
+        assert!(matches!(
+            s.copy_step(false, |_| Attempt::Done, || panic!()),
+            Action::Copied
+        ));
+    }
+
+    #[test]
+    fn bare_crop_survives_busy_timeout_timer_failure_and_interrupted_retry() {
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        let r = s.full();
+        s.region = Some(r);
+        assert!(matches!(
+            s.copy_step(false, Attempt::Busy, || true),
+            Action::Refresh
+        ));
+        assert!(s.pending());
+        assert!(matches!(s.pause(), Action::Refresh));
+        assert!(!s.pending() && s.resume());
+        assert!(matches!(
+            s.copy_step(true, |_| panic!(), || panic!()),
+            Action::Wait
+        ));
+        assert!(matches!(
+            s.copy_step(false, Attempt::Busy, || false),
+            Action::CopyFailed(CopyFailure::RetryTimerFailed)
+        ));
+        assert!(s.paused && !s.pending() && s.resume());
+        assert!(matches!(
+            s.copy_step(false, Attempt::Busy, || true),
+            Action::Refresh
+        ));
+        for _ in 1..34 {
+            assert!(matches!(
+                s.copy_step(true, Attempt::Busy, || true),
+                Action::Wait
+            ));
+        }
+        assert!(matches!(
+            s.copy_step(true, Attempt::Busy, || panic!()),
+            Action::CopyFailed(CopyFailure::BusyTimeout)
+        ));
+        assert!(s.paused && !s.pending());
+        assert_eq!(s.region, Some(r));
+        assert!(matches!(
+            s.escape(true, false),
+            Action::Cancel(End::EscapeBackground)
+        ));
+        assert!(s.resume());
+        assert!(matches!(s.pause(), Action::Refresh));
+        assert!(s.resume());
+        assert!(matches!(
+            s.copy_step(false, |_| Attempt::Done, || panic!()),
+            Action::Copied
+        ));
     }
 
     #[test]
@@ -836,7 +1003,7 @@ mod tests {
         assert_eq!(pixel(&s.view, 60, 50), [38, 33, 19, 255]);
         assert_eq!(pixel(&s.view, 110, 50), [110, 50, 22, 255]);
         assert_eq!(pixel(&s.view, 20, 50), [18, 33, 19, 255]);
-        assert!(s.output().is_none());
+        assert!(s.output().is_err());
         s.motion(Point(0, 10));
         s.paint();
         assert_eq!(pixel(&s.view, 60, 50), [60, 50, 22, 255]);
@@ -948,7 +1115,7 @@ mod tests {
         assert_eq!(s.render(original, None).unwrap().pixels(), line);
         s.command(Command::Undo);
         assert_eq!(s.render(original, None).unwrap().pixels(), both);
-        assert!(s.output().is_some());
+        assert!(s.output().is_ok());
     }
 
     #[test]
@@ -993,7 +1160,7 @@ mod tests {
             let r = s.region.unwrap();
             let expected = s.render(r, s.preview().as_ref()).unwrap().pixels();
             assert!(matches!(s.pause(), Action::Refresh));
-            assert!(!s.dragging() && !s.hide_bar && s.output().is_none());
+            assert!(!s.dragging() && !s.hide_bar && s.output().is_err());
             assert!(matches!(s.pause(), Action::Wait));
             assert!(s.resume());
             assert!(!s.resume());
@@ -1113,7 +1280,7 @@ mod tests {
     fn capture_select_draw_undo_and_copy_without_desktop() {
         let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
         let h = std::ptr::null_mut();
-        assert!(s.output().is_none());
+        assert!(s.output().is_err());
         s.down(h, Point(20, 10), false);
         s.up(Point(20, 10));
         assert!(s.region.is_none());
@@ -1160,6 +1327,6 @@ mod tests {
         assert_ne!(s.render(r, None).unwrap().pixels(), original);
         s.doc.undo();
         assert_eq!(s.render(r, None).unwrap().pixels(), original);
-        assert!(s.output().is_some()); // allocate but never open the system clipboard
+        assert!(s.output().is_ok()); // allocate but never open the system clipboard
     }
 }

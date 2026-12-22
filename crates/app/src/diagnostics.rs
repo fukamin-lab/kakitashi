@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! State only. Never pass window titles, pixel data, keys, EDIT text or paths.
-use crate::session::Session;
+use crate::session::{CopyFailure, Session};
 use kakitashi_platform::host::WindowState;
 use std::{
     fs::OpenOptions,
@@ -20,8 +20,6 @@ pub enum End {
     CancelButton,
     Escape,
     EscapeBackground,
-    ImageFailed,
-    ClipboardFailed,
     Copied,
     Exit,
 }
@@ -43,6 +41,8 @@ pub enum Event {
     CheckPending,
     ReturnRequest,
     ReturnFailed,
+    CopyFailed(CopyFailure),
+    MessageFailed,
     End(End),
 }
 
@@ -92,9 +92,10 @@ impl Trace {
         }
     }
     fn line(&self, event: Event, d: Draft, w: WindowState, sfg: Option<bool>) -> String {
-        let (name, end) = match event {
-            Event::End(reason) => ("End".to_owned(), format!("{reason:?}")),
-            other => (format!("{other:?}"), "-".to_owned()),
+        let fields = match event {
+            Event::End(reason) => format!("event=End end={reason:?}"),
+            Event::CopyFailed(reason) => format!("event=CopyFailed end=- reason={reason:?}"),
+            other => format!("event={other:?} end=-"),
         };
         let result = match sfg {
             Some(true) => "1",
@@ -102,11 +103,9 @@ impl Trace {
             None => "-",
         };
         format!(
-            "sid={} seq={} event={} end={} region={} history={} edit={} drag={} paused={} visible={} minimized={} foreground={} esc={} sfg={}\n",
+            "sid={} seq={} {fields} region={} history={} edit={} drag={} paused={} visible={} minimized={} foreground={} esc={} sfg={}\n",
             self.id,
             self.order,
-            name,
-            end,
             d.region as u8,
             d.history as u8,
             d.edit as u8,
@@ -179,6 +178,14 @@ mod tests {
     fn escape_log_distinguishes_input_cancel_from_session_end() {
         let trace = Trace::default();
         for (event, expected) in [
+            (
+                Event::CopyFailed(CopyFailure::ImageFailed),
+                "event=CopyFailed end=- reason=ImageFailed",
+            ),
+            (
+                Event::CopyFailed(CopyFailure::BusyTimeout),
+                "event=CopyFailed end=- reason=BusyTimeout",
+            ),
             (Event::EscapeTextCancel, "event=EscapeTextCancel end=-"),
             (Event::End(End::Escape), "event=End end=Escape"),
             (

@@ -100,14 +100,23 @@ impl Surface {
         }
     }
     pub fn pixels(&self) -> Vec<u8> {
-        let mut out = unsafe {
-            GdiFlush();
-            std::slice::from_raw_parts(self.bits, (self.w * self.h * 4) as usize).to_vec()
-        };
+        self.try_pixels().expect("GDI readback failed")
+    }
+    pub(crate) fn try_pixels(&self) -> Option<Vec<u8>> {
+        let mut out = Vec::new();
+        let len = (self.w * self.h * 4) as usize;
+        out.try_reserve_exact(len).ok()?;
+        unsafe {
+            // In particular, do not publish the source after a failed mask blit.
+            if GdiFlush() == 0 {
+                return None;
+            }
+            out.extend_from_slice(std::slice::from_raw_parts(self.bits, len));
+        }
         for px in out.as_chunks_mut::<4>().0 {
             px[3] = 255
         }
-        out
+        Some(out)
     }
     /// # Safety
     /// The destination must be a valid paint DC on the calling thread.

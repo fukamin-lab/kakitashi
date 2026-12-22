@@ -9,11 +9,7 @@ mod selection;
 mod session;
 use kakitashi_capture::{CaptureBackend, Gdi};
 use kakitashi_doc::Point;
-use kakitashi_platform::{
-    clipboard::{Attempt, Clipboard},
-    host::*,
-    wide,
-};
+use kakitashi_platform::{host::*, wide};
 use kakitashi_store::{Brush, Hotkey, parse, settings};
 use session::{Action, Command, SHORTCUTS, Session};
 use std::{fs, path::PathBuf, ptr::null_mut};
@@ -75,7 +71,6 @@ struct App {
     binding: Option<Hotkey>,
     brush: Brush,
     session: Option<Session>,
-    retry: Option<(Clipboard, u8)>,
     trace: Trace,
 }
 impl App {
@@ -92,10 +87,7 @@ impl App {
             return;
         }
         if !s.paused {
-            s.interrupt_drag();
-            s.paused = true;
-            s.pending = false;
-            self.retry = None;
+            s.suspend();
             unsafe {
                 KillTimer(self.host.owner, RETRY);
             }
@@ -106,7 +98,7 @@ impl App {
         let result = self.host.request_return();
         self.record(Event::ReturnRequest, Some(result));
         if !self.confirm_return() {
-            self.host.pause(true);
+            self.host.pause(PauseReason::ReturnFailed);
             self.record(Event::ReturnFailed, None);
             self.action(Action::Refresh);
         }
@@ -204,7 +196,6 @@ impl App {
             KillTimer(self.host.owner, CHECK_LOSS);
             KillTimer(self.host.owner, RETRY);
         }
-        self.retry = None;
         self.host.detach();
         self.session = None;
     }
@@ -222,7 +213,6 @@ impl App {
             unsafe {
                 KillTimer(self.host.owner, RETRY);
             }
-            self.retry = None;
             // A loss notification can precede the actual switch. Recheck
             // once after the queued activation messages have settled.
             if self.host.foreground()
@@ -237,29 +227,18 @@ impl App {
     }
     fn settle_loss(&mut self) {
         if self.session.as_ref().is_some_and(|s| s.paused) && !self.confirm_return() {
-            self.host.pause(false);
+            self.host.pause(PauseReason::LostFocus);
             self.record(Event::Kept, None);
         }
     }
-    fn publish(&mut self, clip: Clipboard, left: u8) {
+    fn keep_after_failure(&mut self, reason: PauseReason, event: Event) {
         unsafe {
-            match clip.publish(self.host.owner) {
-                Attempt::Done => {
-                    self.cancel(End::Copied);
-                    return;
-                }
-                Attempt::Busy(c) if left > 0 && SetTimer(self.host.owner, RETRY, 30, None) != 0 => {
-                    self.retry = Some((c, left - 1));
-                    if left == 34 {
-                        self.action(Action::Refresh);
-                    }
-                    return;
-                }
-                _ => {}
-            }
+            KillTimer(self.host.owner, RETRY);
+            KillTimer(self.host.owner, CHECK_LOSS);
         }
-        self.cancel(End::ClipboardFailed);
-        notice("クリップボードにコピーできませんでした。ほかのアプリの使用状況を確認してください。")
+        self.host.pause(reason);
+        self.record(event, None);
+        self.record(Event::Kept, None);
     }
     fn action(&mut self, a: Action) {
         let Some(s) = self.session.as_mut() else {
@@ -268,17 +247,18 @@ impl App {
         match a {
             Action::Cancel(reason) => self.cancel(reason),
             Action::Wait => {}
-            Action::Copy => {
-                if s.pending {
-                    return;
-                }
-                if let Some(c) = s.output() {
-                    s.pending = true;
-                    self.publish(c, 34)
-                } else if !s.dragging() {
-                    self.cancel(End::ImageFailed);
-                    notice("画像を作成できません。")
-                }
+            Action::Copy | Action::RetryCopy => {
+                let owner = self.host.owner;
+                let next = s.copy_step(
+                    matches!(a, Action::RetryCopy),
+                    |clip| unsafe { clip.publish(owner) },
+                    || unsafe { SetTimer(owner, RETRY, 30, None) != 0 },
+                );
+                self.action(next);
+            }
+            Action::Copied => self.cancel(End::Copied),
+            Action::CopyFailed(reason) => {
+                self.keep_after_failure(PauseReason::CopyFailed, Event::CopyFailed(reason))
             }
             Action::MaskFailed => self
                 .host
@@ -443,7 +423,7 @@ impl App {
         if msg.hwnd != h {
             return false;
         }
-        if s.pending {
+        if s.pending() {
             return false;
         }
         let p = Point(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32);
@@ -491,7 +471,25 @@ impl App {
         self.reload();
         let mut msg = MSG::default();
         unsafe {
-            while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            loop {
+                match GetMessageW(&mut msg, null_mut(), 0, 0) {
+                    0 => break, // WM_QUIT
+                    -1 => {
+                        // A failed read is not a request to terminate the resident.
+                        if let Some(s) = self.session.as_mut()
+                            && !s.paused
+                        {
+                            s.suspend();
+                            self.keep_after_failure(
+                                PauseReason::MessageFailed,
+                                Event::MessageFailed,
+                            );
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(50));
+                        continue;
+                    }
+                    _ => {}
+                }
                 if msg.hwnd == self.host.owner {
                     match msg.message {
                         TRAY_EVENT => {
@@ -525,9 +523,7 @@ impl App {
                         }
                         WM_TIMER if msg.wParam == RETRY => {
                             KillTimer(self.host.owner, RETRY);
-                            if let Some((c, n)) = self.retry.take() {
-                                self.publish(c, n)
-                            }
+                            self.action(Action::RetryCopy);
                             continue;
                         }
                         _ => {}
@@ -553,7 +549,6 @@ fn main() {
             binding: None,
             brush: Brush::default(),
             session: None,
-            retry: None,
             trace: Trace::default(),
         }
         .run(),

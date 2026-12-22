@@ -122,6 +122,14 @@ impl WindowState {
     }
 }
 
+#[derive(Clone, Copy)]
+pub enum PauseReason {
+    LostFocus,
+    ReturnFailed,
+    CopyFailed,
+    MessageFailed,
+}
+
 pub struct Host {
     pub owner: HWND,
     pub overlay: HWND,
@@ -321,10 +329,23 @@ impl Host {
             SetForegroundWindow(self.overlay) != 0
         }
     }
-    pub fn pause(&mut self, failed: bool) {
+    pub fn pause(&mut self, reason: PauseReason) {
+        use PauseReason::*;
         unsafe {
             if GetCapture() == self.overlay {
                 ReleaseCapture();
+            }
+            // Unlike focus loss, an output error can occur while still foreground.
+            // Minimize the draft so the normal D13 restore path can bring it back.
+            if matches!(reason, CopyFailed | MessageFailed) && IsIconic(self.overlay) == 0 {
+                ShowWindow(
+                    self.overlay,
+                    if self.foreground() {
+                        SW_MINIMIZE
+                    } else {
+                        SW_SHOWMINNOACTIVE
+                    },
+                );
             }
             SetWindowPos(
                 self.overlay,
@@ -339,13 +360,26 @@ impl Host {
                 self.escape_registered =
                     RegisterHotKey(self.owner, PAUSED_ESCAPE, MOD_NOREPEAT, VK_ESCAPE as u32) != 0;
             }
-            self.flash(match (failed, self.escape_registered) {
-                (false, true) => {
+            self.flash(match (reason, self.escape_registered) {
+                (LostFocus, true) => {
                     "下書きを保持。起動キーかトレイの「下書きを再開」で復帰。Esc で破棄"
                 }
-                (false, false) => "下書きを保持。起動キーかトレイで再開。Esc は競合中です",
-                (true, true) => "前面に戻れません。下書きは保持中。起動キーかトレイで再試行",
-                (true, false) => "復帰できません。下書きは保持中。トレイで再試行。Esc は競合中です",
+                (LostFocus, false) => "下書きを保持。起動キーかトレイで再開。Esc は競合中です",
+                (ReturnFailed, true) => {
+                    "前面に戻れません。下書きは保持中。起動キーかトレイで再試行"
+                }
+                (ReturnFailed, false) => {
+                    "復帰できません。下書きは保持中。トレイで再試行。Esc は競合中です"
+                }
+                (CopyFailed, true) => {
+                    "コピーに失敗。下書きを保持。起動キーかトレイで再開し、再コピーできます"
+                }
+                (CopyFailed, false) => {
+                    "コピー失敗。下書きを保持。起動キーかトレイで再開。Esc は競合中です"
+                }
+                (MessageFailed, _) => {
+                    "入力処理が中断しました。下書きを保持。起動キーかトレイで再開してください"
+                }
             });
         }
     }
@@ -378,7 +412,7 @@ impl Host {
             return false;
         }
         self.release_escape();
-        self.flash("画面の切り替え前の下書きを保持しました。続きから描けます");
+        self.flash("下書きを再開しました。続きから描くか、もう一度コピーできます");
         true
     }
     // Separate non-activating window: the notice is never part of the document.

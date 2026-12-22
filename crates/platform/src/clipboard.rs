@@ -7,9 +7,10 @@ use windows_sys::Win32::{
     System::{DataExchange::*, Memory::*},
 };
 
-fn dib(w: i32, h: i32, data: &[u8], v5: bool) -> Vec<u8> {
+fn dib(w: i32, h: i32, data: &[u8], v5: bool) -> Option<Vec<u8>> {
     let header = if v5 { 124 } else { 40 };
-    let mut out = Vec::with_capacity(header + data.len());
+    let mut out = Vec::new();
+    out.try_reserve_exact(header + data.len()).ok()?;
     out.resize(header, 0);
     let mut field =
         |offset: usize, value: u32| out[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
@@ -30,7 +31,7 @@ fn dib(w: i32, h: i32, data: &[u8], v5: bool) -> Vec<u8> {
     for row in data.chunks_exact(w as usize * 4).rev() {
         out.extend_from_slice(row)
     }
-    out
+    Some(out)
 }
 fn encode(w: i32, h: i32, mut data: Vec<u8>) -> Option<Vec<u8>> {
     for px in data.as_chunks_mut::<4>().0 {
@@ -78,21 +79,57 @@ impl Drop for Block {
 }
 
 pub struct Clipboard(Vec<Block>);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WriteFailure {
+    InvalidOwner,
+    EmptyFailed,
+    WriteCleared,
+    WritePartial,
+    CloseFailed,
+}
 pub enum Attempt {
     Done,
     Busy(Clipboard),
-    Failed,
+    Failed(WriteFailure),
+}
+
+// All formats are prepared before opening. Never read or stash the user's clipboard.
+// A successful transfer passes ownership to Windows, even if a later format fails.
+fn write_open<T>(
+    blocks: impl IntoIterator<Item = T>,
+    mut empty: impl FnMut() -> bool,
+    mut transfer: impl FnMut(T) -> bool,
+    mut close: impl FnMut() -> bool,
+) -> Result<(), WriteFailure> {
+    let result = if !empty() {
+        Err(WriteFailure::EmptyFailed)
+    } else if !blocks.into_iter().all(&mut transfer) {
+        // While still holding the clipboard, remove any formats already published.
+        Err(if empty() {
+            WriteFailure::WriteCleared
+        } else {
+            WriteFailure::WritePartial
+        })
+    } else {
+        Ok(())
+    };
+    if !close() {
+        // Best effort to release the open clipboard. Do not empty it after closing.
+        close();
+        return result.and(Err(WriteFailure::CloseFailed));
+    }
+    result
 }
 impl Clipboard {
     pub fn prepare(surface: &Surface) -> Option<Self> {
         let (w, h) = surface.size();
-        let data = surface.pixels();
+        let data = surface.try_pixels()?;
         let format = |name: &str| unsafe { RegisterClipboardFormatW(wide(name).as_ptr()) };
         // Only request cloud exclusion. Actual cross-device synchronization
         // behavior remains unverified (D15). Leave local history policy alone.
         let exclude = Block::new(format("CanUploadToCloudClipboard"), &0u32.to_le_bytes())?;
-        let v5 = Block::new(17, &dib(w, h, &data, true))?;
-        let legacy = Block::new(8, &dib(w, h, &data, false))?;
+        let v5 = Block::new(17, &dib(w, h, &data, true)?)?;
+        let legacy = Block::new(8, &dib(w, h, &data, false)?)?;
         let png = Block::new(format("PNG"), &encode(w, h, data)?)?;
         Some(Self(vec![exclude, png, v5, legacy]))
     }
@@ -101,26 +138,25 @@ impl Clipboard {
     pub unsafe fn publish(self, owner: HWND) -> Attempt {
         unsafe {
             if owner.is_null() {
-                return Attempt::Failed;
+                return Attempt::Failed(WriteFailure::InvalidOwner);
             }
             if OpenClipboard(owner) == 0 {
                 return Attempt::Busy(self);
             }
-            let mut ok = EmptyClipboard() != 0;
-            if ok {
-                for block in self.0 {
+            match write_open(
+                self.0,
+                || EmptyClipboard() != 0,
+                |block| {
                     if SetClipboardData(block.0, block.1).is_null() {
-                        EmptyClipboard();
-                        ok = false;
-                        break;
+                        return false;
                     }
-                    std::mem::forget(block); // the OS now owns the allocation
-                }
-            }
-            if CloseClipboard() != 0 && ok {
-                Attempt::Done
-            } else {
-                Attempt::Failed
+                    std::mem::forget(block);
+                    true
+                },
+                || CloseClipboard() != 0,
+            ) {
+                Ok(()) => Attempt::Done,
+                Err(reason) => Attempt::Failed(reason),
             }
         }
     }
@@ -130,10 +166,70 @@ impl Clipboard {
 mod tests {
     use super::*;
     #[test]
+    fn partial_writes_are_cleared_before_closing_without_touching_the_desktop() {
+        use std::cell::RefCell;
+        for cleanup_ok in [true, false] {
+            let calls = RefCell::new(Vec::new());
+            let result = write_open(
+                [1, 2, 3, 4],
+                || {
+                    let mut calls = calls.borrow_mut();
+                    calls.push(0);
+                    calls.len() == 1 || cleanup_ok
+                },
+                |format| {
+                    calls.borrow_mut().push(format);
+                    format != 3
+                },
+                || {
+                    calls.borrow_mut().push(5);
+                    true
+                },
+            );
+            assert_eq!(*calls.borrow(), [0, 1, 2, 3, 0, 5]);
+            assert_eq!(
+                result,
+                Err(if cleanup_ok {
+                    WriteFailure::WriteCleared
+                } else {
+                    WriteFailure::WritePartial
+                })
+            );
+        }
+        let mut closes = 0;
+        assert_eq!(
+            write_open(
+                [1],
+                || false,
+                |_| panic!(),
+                || {
+                    closes += 1;
+                    true
+                }
+            ),
+            Err(WriteFailure::EmptyFailed)
+        );
+        assert_eq!(closes, 1);
+        assert_eq!(
+            write_open(
+                [1],
+                || true,
+                |_| true,
+                || {
+                    closes += 1;
+                    false
+                }
+            ),
+            Err(WriteFailure::CloseFailed)
+        );
+        assert_eq!(closes, 3);
+        assert_eq!(write_open([1, 2], || true, |_| true, || true), Ok(()));
+    }
+    #[test]
     fn bottom_up_dib_and_png_channels() {
         let data = vec![3, 2, 1, 255, 6, 5, 4, 255];
         for (v5, size) in [(false, 40), (true, 124)] {
-            let d = dib(1, 2, &data, v5);
+            let d = dib(1, 2, &data, v5).unwrap();
             assert_eq!(d[0] as usize, size);
             assert_eq!(&d[size..], &[6, 5, 4, 255, 3, 2, 1, 255]);
         }
