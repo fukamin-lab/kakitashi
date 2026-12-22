@@ -132,6 +132,10 @@ pub struct AnnotDoc {
     redo: Vec<Change>,
 }
 impl AnnotDoc {
+    /// Even an empty canvas can contain recoverable work after Undo or erasing.
+    pub fn has_history(&self) -> bool {
+        !self.undo.is_empty() || !self.redo.is_empty()
+    }
     pub fn marks(&self) -> &[Arc<Mark>] {
         &self.marks
     }

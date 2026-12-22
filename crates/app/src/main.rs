@@ -105,7 +105,10 @@ impl App {
         }
     }
     fn capture(&mut self, backend: &dyn CaptureBackend) {
-        if self.session.is_some() {
+        if let Some(s) = &self.session {
+            if s.paused {
+                self.host.request_return();
+            }
             return;
         }
         let Some(s) = backend.capture().and_then(Session::new) else {
@@ -131,6 +134,34 @@ impl App {
         self.retry = None;
         self.host.detach();
         self.session = None;
+    }
+    fn activation(&mut self, active: bool) {
+        let Some(s) = self.session.as_mut() else {
+            return;
+        };
+        if active {
+            if self.host.foreground() && s.resume() {
+                self.host.resume(s.edit.as_ref().map(|e| e.hwnd));
+                self.action(Action::Refresh);
+            }
+            return;
+        }
+        let action = s.pause();
+        if matches!(action, Action::Refresh) {
+            // Never complete a queued clipboard write behind another app.
+            unsafe {
+                KillTimer(self.host.owner, RETRY);
+            }
+            self.retry = None;
+            if self.host.foreground() {
+                // Loss and return can both be queued before we run.
+                s.resume();
+                self.host.resume(s.edit.as_ref().map(|e| e.hwnd));
+            } else {
+                self.host.pause();
+            }
+        }
+        self.action(action);
     }
     fn publish(&mut self, clip: Clipboard, left: u8) {
         unsafe {
@@ -183,7 +214,10 @@ impl App {
         }
     }
     fn tray(&mut self, event: u32) -> bool {
-        if self.session.is_some() {
+        if let Some(s) = &self.session {
+            if s.paused && event == WM_LBUTTONUP {
+                self.host.request_return();
+            }
             return true;
         }
         let cmd = match event {
@@ -230,6 +264,24 @@ impl App {
             self.cancel();
             return true;
         }
+        if msg.hwnd == h && msg.message == ACTIVATION {
+            self.activation(msg.wParam != 0);
+            return true;
+        }
+        if s.paused {
+            // Continue dispatching paint/activation messages, but never edit
+            // the paused document in response to stale input.
+            return (msg.hwnd == h || s.edit.as_ref().is_some_and(|e| e.hwnd == msg.hwnd))
+                && ((WM_MOUSEFIRST..=WM_MOUSELAST).contains(&msg.message)
+                    || matches!(msg.message, WM_KEYDOWN | WM_CHAR));
+        }
+        if msg.hwnd == h && msg.message == INTERRUPT {
+            if s.dragging() && unsafe { GetCapture() } != h {
+                s.interrupt_drag();
+                self.action(Action::Refresh);
+            }
+            return true;
+        }
         if let Some(e) = s.edit.as_ref() {
             if msg.message == RESIZE_EDIT && msg.lParam == e.hwnd as isize {
                 e.resize(&s.view);
@@ -239,7 +291,8 @@ impl App {
                 match key {
                     VK_RETURN if !shift => s.finish_edit(),
                     VK_ESCAPE => {
-                        s.edit.take();
+                        self.cancel();
+                        return true;
                     }
                     _ => return false,
                 }
@@ -311,6 +364,16 @@ impl App {
                         }
                         WM_HOTKEY if msg.wParam == CAPTURE as usize => {
                             self.capture(&Gdi);
+                            continue;
+                        }
+                        WM_HOTKEY if msg.wParam == PAUSED_ESCAPE as usize => {
+                            if self.session.as_ref().is_some_and(|s| s.paused) {
+                                self.cancel();
+                            }
+                            continue;
+                        }
+                        WM_TIMER if msg.wParam == HIDE_NOTICE => {
+                            self.host.hide_notice();
                             continue;
                         }
                         WM_TIMER if msg.wParam == RETRY => {

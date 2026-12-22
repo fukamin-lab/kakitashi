@@ -36,6 +36,7 @@ pub struct Session {
     bar: Rect,
     pub hide_bar: bool,
     pub pending: bool,
+    pub paused: bool,
 }
 pub enum Action {
     Refresh,
@@ -74,6 +75,7 @@ impl Session {
             bar: Rect::default(),
             hide_bar: false,
             pending: false,
+            paused: false,
         })
     }
     fn full(&self) -> Rect {
@@ -117,7 +119,7 @@ impl Session {
         Some(layer)
     }
     pub fn output(&self) -> Option<Clipboard> {
-        if self.edit.is_some() || !self.drag.is_empty() {
+        if self.paused || self.edit.is_some() || !self.drag.is_empty() {
             return None;
         }
         Clipboard::prepare(self.render(self.region?, None)?)
@@ -306,6 +308,32 @@ impl Session {
     pub fn dragging(&self) -> bool {
         !self.drag.is_empty()
     }
+    // Losing mouse capture is not a mouse-up at the next cursor position.
+    // End the current stroke at the last real sample; leave the EDIT intact.
+    pub fn interrupt_drag(&mut self) {
+        if self.region.is_some()
+            && let Some(mark) = self.preview()
+        {
+            self.doc.put(None, mark);
+        }
+        self.drag.clear();
+        self.hide_bar = false;
+    }
+    pub fn pause(&mut self) -> Action {
+        if self.paused {
+            return Action::Wait;
+        }
+        self.interrupt_drag();
+        if self.region.is_none() || !(self.doc.has_history() || self.edit.is_some()) {
+            return Action::Cancel;
+        }
+        self.pending = false;
+        self.paused = true;
+        Action::Refresh
+    }
+    pub fn resume(&mut self) -> bool {
+        std::mem::take(&mut self.paused)
+    }
     pub fn motion(&mut self, p: Point) {
         let Some(&prev) = self.drag.last() else {
             return;
@@ -405,6 +433,85 @@ mod tests {
                 .flat_map(|y| (0..160).flat_map(move |x| [x, y, 22, 255]))
                 .collect();
             Some(Frame { bounds, pixels })
+        }
+    }
+    #[test]
+    fn focus_loss_preserves_partial_stroke_and_history_without_copying() {
+        let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
+        assert!(matches!(s.pause(), Action::Cancel));
+        let h = std::ptr::null_mut();
+        s.down(h, Point(10, 5), false);
+        s.up(Point(150, 95));
+        assert!(matches!(s.pause(), Action::Cancel));
+        for tool in 0..3 {
+            s.command(tool);
+            s.hide_bar = true;
+            s.down(h, Point(30, 35), false);
+            s.motion(Point(70, 62));
+            let r = s.region.unwrap();
+            let expected = s.render(r, s.preview().as_ref()).unwrap().pixels();
+            assert!(matches!(s.pause(), Action::Refresh));
+            assert!(!s.dragging() && !s.hide_bar && s.output().is_none());
+            assert!(matches!(s.pause(), Action::Wait));
+            assert!(s.resume());
+            assert!(!s.resume());
+            s.motion(Point(99, 77));
+            assert_eq!(s.render(r, None).unwrap().pixels(), expected);
+            assert_eq!(s.doc.marks().len(), 1);
+            s.command(7);
+            assert!(s.doc.marks().is_empty());
+            assert!(matches!(s.pause(), Action::Refresh));
+            assert!(s.resume());
+            s.command(8);
+            assert_eq!(s.render(r, None).unwrap().pixels(), expected);
+            s.command(7);
+        }
+    }
+    #[test]
+    fn focus_loss_keeps_live_edit_and_text_selection() {
+        use std::ptr::{null, null_mut};
+        use windows_sys::Win32::UI::{
+            Controls::{EM_GETSEL, EM_SETSEL},
+            WindowsAndMessaging::*,
+        };
+        let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
+        let parent = unsafe {
+            CreateWindowExW(
+                0,
+                kakitashi_platform::wide("STATIC").as_ptr(),
+                null(),
+                WS_POPUP,
+                0,
+                0,
+                160,
+                100,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null(),
+            )
+        };
+        assert!(!parent.is_null());
+        let r = s.full();
+        s.region = Some(r);
+        s.edit = Edit::start(parent, r, None, Point(1, 1), s.style(), "入力途中", &s.view);
+        let hwnd = s.edit.as_ref().unwrap().hwnd;
+        unsafe {
+            SendMessageW(hwnd, EM_SETSEL, 1, 3);
+        }
+        assert!(matches!(s.pause(), Action::Refresh));
+        assert!(s.resume());
+        let e = s.edit.as_ref().unwrap();
+        assert_eq!(e.hwnd, hwnd);
+        assert_eq!(e.body(), "入力途中");
+        assert_eq!(
+            unsafe { SendMessageW(hwnd, EM_GETSEL, 0, 0) },
+            (3 << 16) | 1
+        );
+        s.finish_edit();
+        assert_eq!(s.doc.marks().len(), 1);
+        unsafe {
+            DestroyWindow(parent);
         }
     }
     #[test]

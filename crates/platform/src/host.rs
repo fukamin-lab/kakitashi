@@ -3,6 +3,7 @@
 use crate::{gfx::Surface, wide};
 use kakitashi_doc::{Point, Rect};
 use std::ptr::{null, null_mut};
+use windows_sys::Win32::System::SystemServices::{SS_CENTER, SS_CENTERIMAGE};
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::*,
@@ -20,6 +21,10 @@ pub const CANCEL: u32 = WM_APP + 2;
 pub const TRAY_EVENT: u32 = TRAY + 20;
 pub const RESTART: u32 = WM_APP + 4;
 pub const RESIZE_EDIT: u32 = WM_APP + 5;
+pub const ACTIVATION: u32 = WM_APP + 6;
+pub const INTERRUPT: u32 = WM_APP + 7;
+pub const PAUSED_ESCAPE: i32 = 3;
+pub const HIDE_NOTICE: usize = 4;
 
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
@@ -63,10 +68,17 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                 PostMessageW(hwnd, CANCEL, 0, 0);
                 return 0;
             }
-            WM_ACTIVATEAPP if w == 0 && IsWindowVisible(hwnd) != 0 => {
-                PostMessageW(hwnd, CANCEL, 0, 0);
+            WM_ACTIVATEAPP if IsWindowVisible(hwnd) != 0 => {
+                PostMessageW(hwnd, ACTIVATION, w, 0);
             }
-            WM_DISPLAYCHANGE | WM_CANCELMODE => {
+            WM_MOUSEACTIVATE if GetForegroundWindow() != hwnd => {
+                // A click to return to the draft must not start a new stroke.
+                return MA_ACTIVATEANDEAT as _;
+            }
+            WM_CANCELMODE | WM_CAPTURECHANGED => {
+                PostMessageW(hwnd, INTERRUPT, 0, 0);
+            }
+            WM_DISPLAYCHANGE => {
                 PostMessageW(hwnd, CANCEL, 0, 0);
             }
             WM_COMMAND if w >> 16 == EN_CHANGE as usize => {
@@ -92,6 +104,8 @@ pub struct Host {
     pub overlay: HWND,
     mutex: HANDLE,
     icon: HICON,
+    notice: HWND,
+    escape_registered: bool,
 }
 impl Host {
     pub fn start() -> Result<Option<Self>, &'static str> {
@@ -135,14 +149,31 @@ impl Host {
                 )
             };
             let owner = create(WS_EX_TOOLWINDOW);
-            let overlay = create(WS_EX_TOOLWINDOW | WS_EX_TOPMOST);
+            // Keep a return target in Alt+Tab while another app is in front.
+            let overlay = create(WS_EX_APPWINDOW | WS_EX_TOPMOST);
+            let notice = CreateWindowExW(
+                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+                wide("STATIC").as_ptr(),
+                null(),
+                WS_POPUP | WS_DISABLED | WS_BORDER | SS_CENTER | SS_CENTERIMAGE,
+                0,
+                0,
+                0,
+                0,
+                null_mut(),
+                null_mut(),
+                module,
+                null(),
+            );
             let host = Self {
                 owner,
                 overlay,
                 mutex,
                 icon: icon(),
+                notice,
+                escape_registered: false,
             };
-            if owner.is_null() || overlay.is_null() || !host.tray(NIM_ADD) {
+            if owner.is_null() || overlay.is_null() || notice.is_null() || !host.tray(NIM_ADD) {
                 return Err("トレイを開始できません。");
             }
             ImmAssociateContext(overlay, null_mut());
@@ -215,7 +246,104 @@ impl Host {
             GetForegroundWindow() == self.overlay
         }
     }
-    pub fn detach(&self) {
+    pub fn foreground(&self) -> bool {
+        unsafe { GetForegroundWindow() == self.overlay && IsIconic(self.overlay) == 0 }
+    }
+    pub fn request_return(&self) {
+        unsafe {
+            if IsIconic(self.overlay) != 0 {
+                ShowWindow(self.overlay, SW_RESTORE);
+            }
+            SetForegroundWindow(self.overlay);
+            if self.foreground() {
+                PostMessageW(self.overlay, ACTIVATION, 1, 0);
+            }
+        }
+    }
+    pub fn pause(&mut self) {
+        unsafe {
+            if GetCapture() == self.overlay {
+                ReleaseCapture();
+            }
+            SetWindowPos(
+                self.overlay,
+                HWND_BOTTOM,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+            if !self.escape_registered {
+                self.escape_registered =
+                    RegisterHotKey(self.owner, PAUSED_ESCAPE, MOD_NOREPEAT, VK_ESCAPE as u32) != 0;
+            }
+            self.flash(if self.escape_registered {
+                "別の画面に切り替わったため下書きを保持しました。Esc で破棄"
+            } else {
+                "下書きを保持しました。Esc が競合中です。戻ってから破棄できます"
+            });
+        }
+    }
+    fn release_escape(&mut self) {
+        if self.escape_registered && unsafe { UnregisterHotKey(self.owner, PAUSED_ESCAPE) } != 0 {
+            self.escape_registered = false;
+        }
+    }
+    pub fn resume(&mut self, edit: Option<HWND>) {
+        self.release_escape();
+        unsafe {
+            SetWindowPos(
+                self.overlay,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+            SetFocus(edit.unwrap_or(self.overlay));
+        }
+        self.flash("画面の切り替え前の下書きを保持しました。続きから描けます");
+    }
+    // Separate non-activating window: the notice is never part of the document.
+    fn flash(&self, text: &str) {
+        unsafe {
+            let mut cursor = POINT::default();
+            GetCursorPos(&mut cursor);
+            let m = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as _,
+                ..Default::default()
+            };
+            if GetMonitorInfoW(m, &mut info) == 0 {
+                return;
+            }
+            let r = info.rcWork;
+            let width = 600.min(r.right - r.left);
+            SetWindowTextW(self.notice, wide(text).as_ptr());
+            if SetTimer(self.owner, HIDE_NOTICE, 2400, None) != 0 {
+                SetWindowPos(
+                    self.notice,
+                    HWND_TOPMOST,
+                    (r.left + r.right - width) / 2,
+                    r.top + 24,
+                    width,
+                    46,
+                    SWP_SHOWWINDOW | SWP_NOACTIVATE,
+                );
+            }
+        }
+    }
+    pub fn hide_notice(&self) {
+        unsafe {
+            KillTimer(self.owner, HIDE_NOTICE);
+            ShowWindow(self.notice, SW_HIDE);
+        }
+    }
+    pub fn detach(&mut self) {
+        self.release_escape();
+        self.hide_notice();
         unsafe {
             SetWindowLongPtrW(self.overlay, GWLP_USERDATA, 0);
             if GetCapture() == self.overlay {
@@ -227,8 +355,10 @@ impl Host {
 }
 impl Drop for Host {
     fn drop(&mut self) {
+        self.release_escape();
         unsafe {
             self.tray(NIM_DELETE);
+            DestroyWindow(self.notice);
             DestroyWindow(self.overlay);
             DestroyWindow(self.owner);
             DestroyIcon(self.icon);
