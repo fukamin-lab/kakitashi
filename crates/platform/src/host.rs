@@ -372,7 +372,7 @@ impl Host {
         true
     }
     // Separate non-activating window: the notice is never part of the document.
-    fn flash(&self, text: &str) {
+    pub fn flash(&self, text: &str) {
         unsafe {
             let mut cursor = POINT::default();
             GetCursorPos(&mut cursor);

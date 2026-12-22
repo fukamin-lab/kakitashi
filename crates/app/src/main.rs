@@ -12,7 +12,7 @@ use kakitashi_platform::{
     host::*,
     wide,
 };
-use kakitashi_store::{Hotkey, parse, settings};
+use kakitashi_store::{Brush, Hotkey, parse, settings};
 use session::{Action, Session};
 use std::{fs, path::PathBuf, ptr::null_mut};
 use windows_sys::Win32::{
@@ -71,6 +71,7 @@ struct App {
     host: Host,
     path: Option<PathBuf>,
     binding: Option<Hotkey>,
+    brush: Brush,
     session: Option<Session>,
     retry: Option<(Clipboard, u8)>,
     trace: Trace,
@@ -138,12 +139,13 @@ impl App {
                 }
             }
         }
-        let Some(key) = self
+        let input = self
             .path
             .as_ref()
             .and_then(|p| fs::read_to_string(p).ok())
-            .and_then(|s| parse(&s))
-        else {
+            .unwrap_or_default();
+        self.brush = Brush::parse(&input);
+        let Some(key) = parse(&input) else {
             notice(
                 "settings.toml の [hotkeys] capture_region を確認してください。現在の登録は変更しません。",
             );
@@ -170,7 +172,10 @@ impl App {
             self.record(source, None);
         }
         self.record(Event::Start, None);
-        let Some(s) = backend.capture().and_then(Session::new) else {
+        let Some(s) = backend
+            .capture()
+            .and_then(|frame| Session::new(frame, self.brush))
+        else {
             self.record(Event::End(End::CaptureFailed), None);
             notice("画面を取得できません。");
             return;
@@ -274,6 +279,17 @@ impl App {
                 }
             }
             Action::Refresh | Action::Grab | Action::EscapeTextCancel => {
+                if s.brush != self.brush {
+                    self.brush = s.brush;
+                    if !self
+                        .path
+                        .as_ref()
+                        .is_some_and(|p| self.brush.save(p).is_ok())
+                    {
+                        self.host
+                            .flash("色と太さを保存できません。終了まで保持します。");
+                    }
+                }
                 s.paint();
                 unsafe {
                     if matches!(a, Action::Grab) {
@@ -516,6 +532,7 @@ fn main() {
             host,
             path: None,
             binding: None,
+            brush: Brush::default(),
             session: None,
             retry: None,
             trace: Trace::default(),

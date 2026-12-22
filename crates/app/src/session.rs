@@ -7,13 +7,12 @@ use kakitashi_platform::{
     clipboard::Clipboard,
     gfx::{Font, Surface},
 };
+use kakitashi_store::Brush;
 use windows_sys::Win32::{
     Foundation::{HWND, POINT},
     Graphics::Gdi::*,
 };
 
-const COLORS: [u32; 6] = [0x3349f4, 0x006afa, 0x008cee, 0x43ae00, 0xed671c, 0x171411];
-const WIDTHS: [i32; 3] = [2, 5, 9];
 const TOOLS: [Tool; 5] = [Tool::Pen, Tool::Arrow, Tool::Box, Tool::Text, Tool::Erase];
 const CELL: i32 = 64;
 const HEIGHT: i32 = 46;
@@ -29,8 +28,7 @@ pub struct Session {
     layer: Option<Surface>,
     doc: AnnotDoc,
     tool: Tool,
-    color: usize,
-    width: usize,
+    pub brush: Brush,
     drag: Vec<Point>,
     pub edit: Option<Edit>,
     bar: Rect,
@@ -47,7 +45,7 @@ pub enum Action {
     Wait,
 }
 impl Session {
-    pub fn new(mut frame: Frame) -> Option<Self> {
+    pub fn new(mut frame: Frame, brush: Brush) -> Option<Self> {
         let bounds = frame.bounds;
         let (w, h) = (bounds.w, bounds.h);
         let source = Surface::new(w, h)?;
@@ -69,8 +67,7 @@ impl Session {
             region: None,
             doc: AnnotDoc::default(),
             tool: Tool::Pen,
-            color: 0,
-            width: 0,
+            brush,
             drag: vec![],
             edit: None,
             bar: Rect::default(),
@@ -88,8 +85,9 @@ impl Session {
     }
     fn style(&self) -> Style {
         Style {
-            color: COLORS[self.color],
-            width: WIDTHS[self.width],
+            // Win32 COLORREF is 0x00BBGGRR.
+            color: self.brush.rgb().swap_bytes() >> 8,
+            width: self.brush.width(),
         }
     }
     fn selection(&self) -> Option<Rect> {
@@ -170,7 +168,7 @@ impl Session {
         let Point(x, y) = Point(self.bar.x, self.bar.y);
         v.fill(self.bar, 0x302318);
         let f = Font::new(15);
-        let thick = format!("{} px", WIDTHS[self.width]);
+        let thick = format!("{} px", self.brush.width());
         let labels = [
             "ペン",
             "矢印",
@@ -217,7 +215,7 @@ impl Session {
                         w: 16,
                         h: 16,
                     },
-                    COLORS[self.color],
+                    self.style().color,
                 );
             }
             let size = v.measure(&f, label);
@@ -276,8 +274,8 @@ impl Session {
         }
         match i {
             0..=4 => self.tool = TOOLS[i],
-            5 => self.color = (self.color + 1) % COLORS.len(),
-            6 => self.width = (self.width + 1) % WIDTHS.len(),
+            5 => self.brush.next_color(),
+            6 => self.brush.next_width(),
             7 => self.doc.undo(),
             8 => self.doc.redo(),
             9 => return Action::Copy,
@@ -456,8 +454,34 @@ mod tests {
         }
     }
     #[test]
+    fn next_capture_keeps_brush_but_starts_with_pen() {
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        assert_eq!(
+            s.style(),
+            Style {
+                color: 0x3349f4,
+                width: 2
+            }
+        );
+        s.down(std::ptr::null_mut(), Point(10, 5), false);
+        s.up(Point(150, 95));
+        s.command(1);
+        assert_eq!(s.tool, Tool::Arrow);
+        s.command(5);
+        s.command(6);
+        let next = Session::new(Pattern.capture().unwrap(), s.brush).unwrap();
+        assert_eq!(next.tool, Tool::Pen);
+        assert_eq!(
+            next.style(),
+            Style {
+                color: 0x0066e5,
+                width: 5
+            }
+        );
+    }
+    #[test]
     fn focus_loss_preserves_partial_stroke_and_history_without_copying() {
-        let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
         assert!(matches!(s.pause(), Action::Cancel(End::NoDraft)));
         let h = std::ptr::null_mut();
         s.down(h, Point(10, 5), false);
@@ -512,7 +536,7 @@ mod tests {
     #[test]
     fn escape_cancels_only_the_edit_then_requires_a_fresh_press() {
         use windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow;
-        let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
         assert!(matches!(
             s.escape(false, false),
             Action::Cancel(End::Escape)
@@ -563,7 +587,7 @@ mod tests {
             Controls::{EM_GETSEL, EM_SETSEL},
             WindowsAndMessaging::*,
         };
-        let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
         let parent = hidden_parent();
         let r = s.full();
         s.region = Some(r);
@@ -589,7 +613,7 @@ mod tests {
     }
     #[test]
     fn capture_select_draw_undo_and_copy_without_desktop() {
-        let mut s = Session::new(Pattern.capture().unwrap()).unwrap();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
         let h = std::ptr::null_mut();
         assert!(s.output().is_none());
         s.down(h, Point(20, 10), false);

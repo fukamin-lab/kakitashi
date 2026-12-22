@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
+mod brush;
+pub use brush::Brush;
+
 use std::{
     ffi::OsString,
     fs::{self, OpenOptions},
