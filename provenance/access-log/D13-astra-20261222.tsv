@@ -1,0 +1,15 @@
+# 日時(JST、概算)	種別	参照先	備考
+# D13 実装役 astra-d13-20261222。自己記録。別セッションによる走査は未実施。
+2026-12-22T10:00	local-read	../thread-msg-decisions.txt, ../PLAN-v2.md 6.2 R5・R8, ../.goal-contract.json	決定と検証条件
+2026-12-22T10:00	context	プロジェクト名で MEMORY.md 検索（一致なし）、second_brain D13、共通手順 reader resolve	前回と同一の ebb4fae3e89ead15277eb33320b58b309a5894db。指定の OSS 相談スキルは所定位置に見当たらず
+2026-12-22T10:01	local-read	docs/minimal.md, Cargo.toml, crates/app/src/{main,session,edit}.rs, crates/doc/src/lib.rs, crates/platform/src/host.rs	D13 変更範囲
+2026-12-22T10:01	web-open	https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-activateapp	Microsoft Learn 公開 API 仕様
+2026-12-22T10:01	web-open	https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-cancelmode	Microsoft Learn 公開 API 仕様
+2026-12-22T10:01	web-open	https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-mouseactivate	参照未確認（根拠に使用せず）
+2026-12-22T10:01	web-open	https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos	Microsoft Learn 公開 API 仕様
+2026-12-22T10:01	web-open	https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey	Microsoft Learn 公開 API 仕様
+2026-12-22T10:01	web-open	https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-unregisterhotkey	Microsoft Learn 公開 API 仕様
+2026-12-22T10:04	web-open	https://docs.rs/windows-sys/0.61.2/windows_sys/Win32/System/SystemServices/constant.SS_CENTER.html	参照未確認（根拠に使用せず）
+2026-12-22T10:04	web-open	https://docs.rs/windows-sys/0.61.2/windows_sys/Win32/System/SystemServices/constant.SS_CENTERIMAGE.html	参照未確認（根拠に使用せず）
+2026-12-22T10:04	web-open	https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mouseactivate	Microsoft Learn 公開 API 仕様
+2026-12-22T10:06	local-build	Cargo.lock, target/d13/release/kakitashi.exe, target/release/kakitashi.exe	オフラインの Rust ビルド、試験、cargo deny、ハッシュ確認
