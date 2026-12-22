@@ -9,10 +9,10 @@ mod selection;
 mod session;
 mod toolbar;
 use kakitashi_capture::{CaptureBackend, Gdi};
-use kakitashi_doc::Point;
+use kakitashi_doc::{Point, Tool};
 use kakitashi_platform::{host::*, wide};
 use kakitashi_store::{Brush, Hotkey, parse, settings};
-use session::{Action, Command, SHORTCUTS, Session};
+use session::{Action, Command, Session};
 use std::{fs, path::PathBuf, ptr::null_mut};
 use windows_sys::Win32::{
     Graphics::Gdi::*,
@@ -22,6 +22,21 @@ use windows_sys::Win32::{
 const CAPTURE: i32 = 1;
 const RETRY: usize = 2;
 const CHECK_LOSS: usize = 5;
+
+fn number_shortcut(key: u16) -> Option<Command> {
+    use Command::Select;
+    match key {
+        VK_1 => Some(Select(Tool::Pen)),
+        VK_2 => Some(Select(Tool::Arrow)),
+        VK_3 => Some(Select(Tool::Box)),
+        VK_4 => Some(Select(Tool::Text)),
+        VK_5 => Some(Select(Tool::Erase)),
+        VK_7 => Some(Command::Width),
+        VK_8 => Some(Select(Tool::Mosaic)),
+        VK_9 => Some(Select(Tool::Stamp)),
+        _ => None,
+    }
+}
 
 fn notice(s: &str) {
     unsafe {
@@ -456,7 +471,10 @@ impl App {
                     s.hide_bar = true;
                     Action::Refresh
                 }
-                VK_1..=VK_9 if !ctrl => s.command(SHORTCUTS[(key - VK_1) as usize]),
+                _ if !ctrl => match number_shortcut(key) {
+                    Some(command) => s.command(command),
+                    None => return false,
+                },
                 _ => return false,
             },
             WM_KEYUP if key == VK_SPACE => {
@@ -561,6 +579,25 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn six_is_unbound_and_neighboring_shortcuts_keep_their_keys() {
+        use Command::Select;
+        assert!(number_shortcut(VK_6).is_none());
+        let expected = [
+            Select(Tool::Pen),
+            Select(Tool::Arrow),
+            Select(Tool::Box),
+            Select(Tool::Text),
+            Select(Tool::Erase),
+            Command::Width,
+            Select(Tool::Mosaic),
+            Select(Tool::Stamp),
+        ];
+        for (key, command) in (VK_1..=VK_5).chain(VK_7..=VK_9).zip(expected) {
+            assert!(number_shortcut(key) == Some(command), "key {key}");
+        }
+    }
+
     #[test]
     fn retry_depends_on_real_window_state_not_only_pause_flag() {
         for mask in 0..16 {

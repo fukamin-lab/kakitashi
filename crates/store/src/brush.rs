@@ -35,10 +35,6 @@ impl Brush {
         WIDTHS[self.width]
     }
 
-    pub fn next_color(&mut self) {
-        self.color = (self.color + 1) % COLORS.len();
-    }
-
     pub fn next_width(&mut self) {
         self.width = (self.width + 1) % WIDTHS.len();
     }
@@ -125,6 +121,7 @@ mod tests {
         }
         let mut brush = Brush::default();
         for (index, rgb) in COLORS.into_iter().enumerate() {
+            brush.select_color(rgb);
             assert_eq!(brush.rgb(), rgb);
             assert!(!COLORS[..index].contains(&rgb));
             let [_, r, g, b] = rgb.to_be_bytes();
@@ -137,9 +134,7 @@ mod tests {
                 0xffffff => assert!((white - 1.0).abs() < 1e-6 && (black - 21.0).abs() < 1e-6),
                 _ => assert!(white >= 3.0 && black >= 3.0),
             }
-            brush.next_color();
         }
-        assert_eq!(brush, Brush::default());
     }
 
     #[test]
@@ -176,8 +171,8 @@ mod tests {
             .write_all(input.as_bytes())
             .unwrap();
         let mut brush = Brush::default();
-        for _ in COLORS {
-            brush.next_color();
+        for rgb in COLORS {
+            brush.select_color(rgb);
             for _ in WIDTHS {
                 brush.next_width();
                 brush.save(&path).unwrap();
@@ -188,7 +183,7 @@ mod tests {
                 assert!(saved.ends_with(&input[3..]));
             }
         }
-        assert_eq!(brush, Brush::default());
+        assert_eq!(brush.width(), Brush::default().width());
         fs::write(&path, "[broken").unwrap();
         assert!(brush.save(&path).is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "[broken");

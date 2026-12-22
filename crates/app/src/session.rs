@@ -19,7 +19,6 @@ use windows_sys::Win32::Foundation::HWND;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     Select(Tool),
-    Color,
     Swatch(u32),
     Width,
     Undo,
@@ -28,19 +27,6 @@ pub enum Command {
     Cancel,
 }
 use Command::Select;
-
-// Keep the original seven keys stable even when tools are grouped differently.
-pub const SHORTCUTS: [Command; 9] = [
-    Select(Tool::Pen),
-    Select(Tool::Arrow),
-    Select(Tool::Box),
-    Select(Tool::Text),
-    Select(Tool::Erase),
-    Command::Color,
-    Command::Width,
-    Select(Tool::Mosaic),
-    Select(Tool::Stamp),
-];
 
 pub struct Session {
     pub bounds: Rect,
@@ -401,7 +387,6 @@ impl Session {
                 }
                 self.tool = tool;
             }
-            Command::Color => self.brush.next_color(),
             Command::Swatch(rgb) => self.brush.select_color(rgb),
             Command::Width => self.brush.next_width(),
             Command::Undo => self.doc.undo(),
@@ -572,7 +557,7 @@ mod tests {
         let r = s.region.unwrap();
         let original = s.render(r, None).unwrap().pixels();
         assert!(s.mosaic.is_none());
-        s.command(SHORTCUTS[7]);
+        s.command(Select(Tool::Mosaic));
         assert_eq!(s.tool, Tool::Mosaic);
         s.down(h, Point(123, 84), false);
         s.motion(Point(30, 22));
@@ -774,7 +759,7 @@ mod tests {
     }
 
     #[test]
-    fn stamp_clicks_share_toolbar_shortcuts_and_restart_at_one() {
+    fn stamp_clicks_use_toolbar_settings_and_restart_at_one() {
         let h = std::ptr::null_mut();
         let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
         s.region = Some(s.full());
@@ -782,7 +767,6 @@ mod tests {
         let stamp = s.bar.center(Select(Tool::Stamp));
         s.down(h, stamp, false);
         assert_eq!(s.tool, Tool::Stamp);
-        assert!(SHORTCUTS[8] == Select(Tool::Stamp));
         s.hide_bar = true;
         s.down(h, Point(40, 40), false);
         s.up(Point(60, 60));
@@ -798,8 +782,8 @@ mod tests {
                 .iter()
                 .any(|px| px[..3] == [0, 0, 0])
         );
-        s.command(SHORTCUTS[5]);
-        s.command(SHORTCUTS[6]);
+        s.command(Command::Swatch(0x1c67ed));
+        s.command(Command::Width);
         s.down(h, Point(100, 50), false);
         s.command(Command::Undo);
         assert_eq!(s.doc.next_stamp(), 2);
@@ -1039,7 +1023,7 @@ mod tests {
         s.up(Point(150, 95));
         s.command(Command::Select(Tool::Arrow));
         assert_eq!(s.tool, Tool::Arrow);
-        s.command(Command::Color);
+        s.command(Command::Swatch(0x1c67ed));
         s.command(Command::Width);
         let next = Session::new(Pattern.capture().unwrap(), s.brush).unwrap();
         assert_eq!(next.tool, Tool::Pen);
@@ -1059,7 +1043,7 @@ mod tests {
         s.down(h, Point(10, 5), false);
         s.up(Point(150, 95));
         assert!(matches!(s.pause(), Action::Cancel(End::NoDraft)));
-        for &command in &SHORTCUTS[..3] {
+        for command in [Select(Tool::Pen), Select(Tool::Arrow), Select(Tool::Box)] {
             s.command(command);
             s.hide_bar = true;
             s.down(h, Point(30, 35), false);
@@ -1201,7 +1185,7 @@ mod tests {
             .collect();
         assert_eq!(original, expected);
         s.hide_bar = true;
-        for &command in &SHORTCUTS[..3] {
+        for command in [Select(Tool::Pen), Select(Tool::Arrow), Select(Tool::Box)] {
             s.command(command);
             s.down(h, Point(33, 24), false);
             s.motion(Point(50, 50));

@@ -14,7 +14,7 @@ const SURFACE: u32 = 0x30241b;
 const ACCENT: u32 = 0xd66f2f;
 const WHITE: u32 = 0xffffff;
 
-// Color is a layout slot for the entire swatch row, never a cycling button.
+// The first swatch anchors the four adjacent buttons as a single layout group.
 const ORDER: [Command; 13] = [
     Select(Tool::Pen),
     Select(Tool::Arrow),
@@ -23,7 +23,7 @@ const ORDER: [Command; 13] = [
     Select(Tool::Text),
     Select(Tool::Stamp),
     Select(Tool::Erase),
-    Color,
+    Swatch(Brush::PALETTE[0]),
     Width,
     Undo,
     Redo,
@@ -46,7 +46,7 @@ fn label(command: Command, pending: bool, width: &str) -> &str {
         Copy if pending => "待機中",
         Copy => "コピー",
         Cancel => "取消",
-        Color | Swatch(_) => "",
+        Swatch(_) => "",
     }
 }
 
@@ -141,7 +141,7 @@ impl Toolbar {
         let mut items = Vec::with_capacity(16);
         let (mut x, mut y, mut width) = (pad, pad, 0);
         for command in ORDER {
-            let w = if command == Color {
+            let w = if matches!(command, Swatch(_)) {
                 4 * h + 3 * gap
             } else {
                 // Keep the layout stable during retry and width changes.
@@ -154,7 +154,7 @@ impl Toolbar {
                 2 * pad + d(20) + gap + text
             };
             if x > pad {
-                let space = if matches!(command, Color | Undo | Copy | Cancel) {
+                let space = if matches!(command, Swatch(_) | Undo | Copy | Cancel) {
                     d(12)
                 } else {
                     gap
@@ -166,7 +166,7 @@ impl Toolbar {
                     x += space;
                 }
             }
-            if command == Color {
+            if matches!(command, Swatch(_)) {
                 for (i, rgb) in Brush::PALETTE.into_iter().enumerate() {
                     items.push((
                         Swatch(rgb),
@@ -359,7 +359,7 @@ fn glyph(v: &Surface, command: Command, Point(x, y): Point, dpi: i32, width: i32
             line(&[(3, 3), (17, 17)]);
             line(&[(17, 3), (3, 17)]);
         }
-        Color | Swatch(_) => {}
+        Swatch(_) => {}
     }
 }
 
@@ -431,7 +431,7 @@ mod tests {
             assert!(bar.hit(Point(bar.bounds.x, bar.bounds.y)).is_none());
             for &(c, b) in &bar.items {
                 assert_eq!(intersection(b, bar.bounds), Some(b));
-                assert!(bar.hit(bar.center(c)) == Some(c) && c != Color);
+                assert!(bar.hit(bar.center(c)) == Some(c));
             }
             let row = Brush::PALETTE.map(|rgb| bar.center(Swatch(rgb)));
             assert!(row.windows(2).all(|p| p[0].0 < p[1].0 && p[0].1 == p[1].1));
