@@ -1,9 +1,9 @@
 # 持ち込みを許した資産の一覧（PLAN-v2 5.5-1）。path（リポジトリからの相対パス）と sha256 の組。
-# 2026-12-22 本人指定のアプリアイコン原本と、外周の白を透過した Windows 用アイコン。
+# 2026-12-22 本人指定の余白なしの原本と、正方形のまま縮小した Windows 用アイコン。
 [[asset]]
-path = "assets/icon-source.webp"
-sha256 = "765e869e12f1b53b56a2691b017076df7bbf6073e2f2c088cce8becc3f274e45"
+path = "assets/icon-source.png"
+sha256 = "cea8be79a295f5a01b1015a2c23ab5b13628ea48906b11f9bcb1f10846f7584d"
 
 [[asset]]
 path = "assets/kakitashi.ico"
-sha256 = "fe3cf3f3894f51d682ddd320d5de993e72c1f4eb68bbcd0b66aa95bc7f159710"
+sha256 = "86015522f8b330e7a51d69bfe31634832ddfd1f457cd6c6f92c388d43b7c6de2"
