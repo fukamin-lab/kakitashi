@@ -4,6 +4,7 @@
 mod diagnostics;
 use diagnostics::{End, Event, Trace};
 mod edit;
+mod loupe;
 mod selection;
 mod session;
 use kakitashi_capture::{CaptureBackend, Gdi};

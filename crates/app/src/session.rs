@@ -3,6 +3,7 @@
 use crate::{
     diagnostics::End,
     edit::Edit,
+    loupe::{Loupe, intersection, monitor_at},
     selection::{self, Handle, Resize},
 };
 use kakitashi_capture::Frame;
@@ -12,10 +13,7 @@ use kakitashi_platform::{
     gfx::{Font, Surface},
 };
 use kakitashi_store::Brush;
-use windows_sys::Win32::{
-    Foundation::{HWND, POINT},
-    Graphics::Gdi::*,
-};
+use windows_sys::Win32::Foundation::HWND;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Command {
@@ -67,7 +65,8 @@ pub struct Session {
     dim: Surface,
     mosaic: Option<Surface>,
     pub region: Option<Rect>,
-    resize: Option<Resize>,
+    resize: Option<(Resize, Point)>,
+    loupe: Option<Loupe>,
     painted: Option<Rect>,
     floating: Option<Rect>,
     doc: AnnotDoc,
@@ -113,6 +112,7 @@ impl Session {
             mosaic: None,
             view,
             resize: None,
+            loupe: None,
             painted: None,
             floating: None,
             region: None,
@@ -192,12 +192,21 @@ impl Session {
     }
     pub fn cursor(&self, p: Point) -> *const u16 {
         self.resize
-            .map(|d| d.handle)
+            .map(|(d, _)| d.handle)
             .or_else(|| self.handle(p))
             .map_or(
                 windows_sys::Win32::UI::WindowsAndMessaging::IDC_CROSS,
                 Handle::cursor,
             )
+    }
+    fn sizing_cursor(&self) -> Option<Point> {
+        if let Some((_, p)) = self.resize {
+            Some(p)
+        } else if self.region.is_none() {
+            self.drag.last().copied()
+        } else {
+            None
+        }
     }
     pub fn paint(&mut self) -> Vec<Rect> {
         let v = self.view.as_ref();
@@ -216,61 +225,50 @@ impl Session {
         for &rect in &damage {
             v.copy(&self.dim, Point(rect.x, rect.y), rect);
         }
-        let Some(r) = current else {
-            return damage;
-        };
-        let sizing = self.region.is_none() || self.resize.is_some();
-        // During a resize, the interior common to both crops is already correct.
-        // On the first frame restore any toolbar that may have covered the image.
-        let keep = if sizing && floating != Some(self.bar) {
-            old.map(|prev| selection::expand(prev, -selection::MARGIN))
-        } else {
-            None
-        };
-        let preview = self.region.and_then(|_| self.preview());
-        for clip in selection::strips(r, keep) {
-            v.copy(&self.source, Point(clip.x, clip.y), clip);
-            if (!self.doc.marks().is_empty() || preview.is_some())
-                && !v.draw_region(clip, Point(0, 0), || {
-                    kakitashi_render::draw(
-                        v,
-                        &self.doc,
-                        self.edit.as_ref().and_then(|e| e.index),
-                        preview.as_ref(),
-                        self.mosaic.as_ref(),
-                    )
-                })
-            {
-                // Never present an unmasked area as a successful preview.
-                v.fill(clip, 0);
+        let cursor = self.sizing_cursor().map(|p| self.full().clamp(p));
+        if let Some(r) = current {
+            // Repaint the previous floating UI where it covered the otherwise
+            // reusable interior, including marks and privacy masks beneath it.
+            let keep = cursor
+                .and(old)
+                .map(|prev| selection::expand(prev, -selection::MARGIN));
+            let covered = keep
+                .and_then(|k| intersection(k, floating?))
+                .and_then(|part| intersection(part, r));
+            let preview = self.region.and_then(|_| self.preview());
+            for clip in selection::strips(r, keep).into_iter().chain(covered) {
+                v.copy(&self.source, Point(clip.x, clip.y), clip);
+                if (!self.doc.marks().is_empty() || preview.is_some())
+                    && !v.draw_region(clip, Point(0, 0), || {
+                        kakitashi_render::draw(
+                            v,
+                            &self.doc,
+                            self.edit.as_ref().and_then(|e| e.index),
+                            preview.as_ref(),
+                            self.mosaic.as_ref(),
+                        )
+                    })
+                {
+                    // Never present an unmasked area as a successful preview.
+                    v.fill(clip, 0);
+                }
+                damage.push(clip);
             }
-            damage.push(clip);
+            selection::frame(v, r, self.region.is_some() && self.edit.is_none());
+            damage.extend(selection::strips(
+                selection::expand(r, selection::MARGIN),
+                Some(selection::expand(r, -selection::MARGIN)),
+            ));
         }
-        selection::frame(v, r, self.region.is_some() && self.edit.is_none());
-        damage.extend(selection::strips(
-            selection::expand(r, selection::MARGIN),
-            Some(selection::expand(r, -selection::MARGIN)),
-        ));
-        if sizing {
-            let y = if r.y >= 42 { r.y - 42 } else { r.y + r.h + 10 };
-            if y + 32 <= self.bounds.h && self.bounds.w >= 156 {
-                let x = r.x.min(self.bounds.w - 156);
-                let label = Rect {
-                    x,
-                    y,
-                    w: 156,
-                    h: 32,
-                };
-                v.fill(label, 0x332417);
-                v.label(
-                    Point(x + 10, y + 4),
-                    &Font::new(16),
-                    0xffffff,
-                    &format!("{} × {} px", r.w, r.h),
-                );
-                self.floating = Some(label);
+        if let Some(p) = cursor {
+            if !self.loupe.as_ref().is_some_and(|lens| lens.on_monitor(p)) {
+                self.loupe = monitor_at(self.bounds, p).map(|(rect, dpi)| Loupe::new(rect, dpi));
             }
-        } else if self.edit.is_none() && !self.hide_bar {
+            self.floating = self
+                .loupe
+                .as_ref()
+                .and_then(|lens| lens.paint(v, &self.source, p, current));
+        } else if self.region.is_some() && self.edit.is_none() && !self.hide_bar {
             self.toolbar();
             self.floating = Some(self.bar);
         }
@@ -366,11 +364,14 @@ impl Session {
             return self.command(BUTTONS[((p.0 - self.bar.x) / CELL) as usize]);
         }
         if let Some(handle) = self.handle(p) {
-            self.resize = Some(Resize {
-                handle,
-                start: p,
-                original: r,
-            });
+            self.resize = Some((
+                Resize {
+                    handle,
+                    start: p,
+                    original: r,
+                },
+                p,
+            ));
             return Action::Grab;
         }
         if !r.contains(p) {
@@ -479,8 +480,8 @@ impl Session {
     // Losing mouse capture is not a mouse-up at the next cursor position.
     // End the current stroke at the last real sample; leave the EDIT intact.
     pub fn interrupt_drag(&mut self) {
-        if let Some(drag) = self.resize.take() {
-            self.bar = bar_at(self.bounds, self.region.unwrap(), drag.start);
+        if let Some((_, p)) = self.resize.take() {
+            self.bar = bar_at(self.bounds, self.region.unwrap(), p);
         }
         if self.region.is_some()
             && let Some(mark) = self.preview()
@@ -506,7 +507,8 @@ impl Session {
         std::mem::take(&mut self.paused)
     }
     pub fn motion(&mut self, p: Point) {
-        if let Some(drag) = self.resize {
+        if let Some((drag, cursor)) = &mut self.resize {
+            *cursor = p;
             self.region = Some(drag.at(p, self.bounds));
             return;
         }
@@ -551,33 +553,11 @@ impl Session {
 }
 
 fn bar_at(bounds: Rect, r: Rect, p: Point) -> Rect {
-    let mut screen = Rect {
+    let screen = monitor_at(bounds, p).map(|(rect, _)| rect).unwrap_or(Rect {
         x: 0,
         y: 0,
         ..bounds
-    };
-    unsafe {
-        let m = MonitorFromPoint(
-            POINT {
-                x: p.0 + bounds.x,
-                y: p.1 + bounds.y,
-            },
-            MONITOR_DEFAULTTONEAREST,
-        );
-        let mut info = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as _,
-            ..Default::default()
-        };
-        if GetMonitorInfoW(m, &mut info) != 0 {
-            let b = info.rcMonitor;
-            screen = Rect {
-                x: b.left - bounds.x,
-                y: b.top - bounds.y,
-                w: b.right - b.left,
-                h: b.bottom - b.top,
-            };
-        }
-    }
+    });
     let bottom = screen.y + screen.h;
     let y = if r.y + r.h + 10 + HEIGHT <= bottom {
         r.y + r.h + 10
@@ -767,6 +747,69 @@ mod tests {
         );
         let fresh = Session::new(Pattern.capture().unwrap(), s.brush).unwrap();
         assert_eq!(fresh.doc.next_stamp(), 1);
+    }
+
+    #[test]
+    fn loupe_is_drag_only_and_restores_underlying_content() {
+        let h = std::ptr::null_mut();
+        let bounds = Rect {
+            x: -800,
+            y: 0,
+            w: 800,
+            h: 600,
+        };
+        let frame = Frame {
+            bounds,
+            pixels: [21, 80, 135, 255].repeat(800 * 600),
+        };
+        let mut s = Session::new(frame, Brush::default()).unwrap();
+        // Supply a synthetic monitor so these assertions are independent of the host.
+        s.loupe = Some(Loupe::new(s.full(), 96));
+        s.paint();
+        assert!(s.floating.is_none());
+        s.down(h, Point(730, 560), false);
+        s.motion(Point(50, 560));
+        s.paint();
+        assert!(s.region.is_none() && s.floating.is_some());
+        s.motion(Point(50, 30));
+        s.paint();
+        let panel = s.floating.unwrap();
+        assert_eq!(
+            pixel(&s.view, panel.x as usize, panel.y as usize),
+            [0, 0, 0, 255]
+        );
+        s.up(Point(50, 30));
+        s.hide_bar = true;
+        s.paint();
+        assert!(s.floating.is_none());
+        let r = s.region.unwrap();
+        assert_eq!(
+            s.render(r, None).unwrap().pixels(),
+            [21, 80, 135, 255].repeat((r.w * r.h) as usize)
+        );
+        s.down(h, Point(430, 140), false);
+        s.motion(Point(520, 140));
+        s.paint();
+        assert!(s.floating.is_none());
+        s.up(Point(520, 140));
+        s.paint();
+        let ink = pixel(&s.view, 450, 140);
+        assert_eq!(ink, [51, 73, 244, 255]);
+        s.down(h, Point(390, 30), false);
+        s.paint();
+        assert!(s.floating.unwrap().contains(Point(450, 140)));
+        assert_ne!(pixel(&s.view, 450, 140), ink);
+        s.motion(Point(65, 35));
+        let damage = s.paint();
+        assert!(!damage.iter().any(|r| r.contains(Point(640, 400))));
+        assert_eq!(pixel(&s.view, 450, 140), ink);
+        s.up(Point(65, 35));
+        s.paint();
+        assert!(s.floating.is_none());
+        assert_eq!(pixel(&s.view, 85, 55), [21, 80, 135, 255]);
+        let output = s.render(s.region.unwrap(), None).unwrap();
+        assert_eq!(pixel(&output, 400, 105), ink);
+        assert_eq!(pixel(&output, 35, 20), [21, 80, 135, 255]);
     }
 
     #[test]

@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use crate::selection::{expand, strips};
+use kakitashi_doc::{Point, Rect};
+use kakitashi_platform::gfx::{Font, Surface};
+use windows_sys::Win32::{
+    Foundation::POINT,
+    Graphics::Gdi::*,
+    UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
+};
+
+const SIDE: i32 = 49;
+const SURFACE: u32 = 0x30241b; // #1B2430 in COLORREF
+const TEXT: u32 = 0xffffff;
+
+pub fn intersection(a: Rect, b: Rect) -> Option<Rect> {
+    let x = a.x.max(b.x);
+    let y = a.y.max(b.y);
+    let w = (a.x + a.w).min(b.x + b.w) - x;
+    let h = (a.y + a.h).min(b.y + b.h) - y;
+    (w > 0 && h > 0).then_some(Rect { x, y, w, h })
+}
+
+// Mouse messages use overlay coordinates. Monitor queries use desktop coordinates.
+pub fn monitor_at(bounds: Rect, p: Point) -> Option<(Rect, i32)> {
+    unsafe {
+        let monitor = MonitorFromPoint(
+            POINT {
+                x: p.0 + bounds.x,
+                y: p.1 + bounds.y,
+            },
+            MONITOR_DEFAULTTONEAREST,
+        );
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as _,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(monitor, &mut info) == 0 {
+            return None;
+        }
+        let b = info.rcMonitor;
+        let screen = Rect {
+            x: b.left - bounds.x,
+            y: b.top - bounds.y,
+            w: b.right - b.left,
+            h: b.bottom - b.top,
+        };
+        let mut x = 0;
+        let mut y = 0;
+        let dpi = if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) == 0 && x > 0 {
+            x as i32
+        } else {
+            96
+        };
+        Some((screen, dpi))
+    }
+}
+
+fn px(epx: i32, dpi: i32) -> i32 {
+    ((epx * dpi + 48) / 96).max(1)
+}
+
+fn place_axis(pos: i32, lo: i32, span: i32, size: i32, gap: i32) -> i32 {
+    if pos + gap + size <= lo + span {
+        pos + gap
+    } else if pos - gap - size >= lo {
+        pos - gap - size
+    } else {
+        (pos - size / 2).clamp(lo, lo + span - size)
+    }
+}
+
+struct Layout {
+    panel: Rect,
+    sample: Rect,
+    dest: Point,
+    center: Rect,
+    zoom: i32,
+    border: i32,
+}
+
+impl Layout {
+    fn new(screen: Rect, canvas: Rect, p: Point, dpi: i32) -> Option<Self> {
+        let gap = px(20, dpi);
+        let border = px(1, dpi);
+        let footer = px(24, dpi);
+        let panel_and_zoom = (3..=px(4, dpi)).rev().find_map(|zoom| {
+            let w = SIDE * zoom + 4 * border;
+            let h = w + footer;
+            if w > screen.w || h > screen.h {
+                return None;
+            }
+            let x = place_axis(p.0, screen.x, screen.w, w, gap);
+            let y = place_axis(p.1, screen.y, screen.h, h, gap);
+            let panel = Rect { x, y, w, h };
+            (!panel.contains(p)).then_some((panel, zoom))
+        })?;
+        let (panel, zoom) = panel_and_zoom;
+        let top = Point(panel.x + 2 * border, panel.y + 2 * border);
+        let wanted = Rect {
+            x: p.0 - SIDE / 2,
+            y: p.1 - SIDE / 2,
+            w: SIDE,
+            h: SIDE,
+        };
+        let sample = intersection(wanted, canvas)?;
+        // Pad beyond the canvas instead of shifting the sample at an edge.
+        let dest = top.offset((sample.x - wanted.x) * zoom, (sample.y - wanted.y) * zoom);
+        let Point(x, y) = top.offset(SIDE / 2 * zoom, SIDE / 2 * zoom);
+        Some(Self {
+            panel,
+            sample,
+            dest,
+            center: Rect {
+                x,
+                y,
+                w: zoom,
+                h: zoom,
+            },
+            zoom,
+            border,
+        })
+    }
+}
+
+pub struct Loupe {
+    screen: Rect,
+    dpi: i32,
+    font: Font,
+}
+
+impl Loupe {
+    pub fn new(screen: Rect, dpi: i32) -> Self {
+        Self {
+            screen,
+            dpi,
+            font: Font::new(px(12, dpi)),
+        }
+    }
+
+    pub fn on_monitor(&self, p: Point) -> bool {
+        self.screen.contains(p)
+    }
+
+    pub fn paint(
+        &self,
+        view: &Surface,
+        source: &Surface,
+        p: Point,
+        selection: Option<Rect>,
+    ) -> Option<Rect> {
+        let (w, h) = source.size();
+        let canvas = Rect { x: 0, y: 0, w, h };
+        let l = Layout::new(intersection(self.screen, canvas)?, canvas, p, self.dpi)?;
+        let b = l.border;
+        view.fill(l.panel, 0);
+        view.fill(expand(l.panel, -b), TEXT);
+        view.fill(expand(l.panel, -2 * b), SURFACE);
+        if view.magnify(source, l.dest, l.sample, l.zoom) {
+            // Hollow two-tone reticle: leave the exact cursor pixel unobscured.
+            for (n, color) in [(2, 0), (1, TEXT)] {
+                for edge in strips(expand(l.center, n * b), Some(expand(l.center, (n - 1) * b))) {
+                    view.fill(edge, color);
+                }
+            }
+        }
+        let label = match selection {
+            Some(r) => format!("{} × {} px", r.w, r.h),
+            None => "0 × 0 px".to_owned(),
+        };
+        let Point(tw, th) = view.measure(&self.font, &label);
+        let y = l.panel.y + 2 * b + SIDE * l.zoom;
+        let at = Point(
+            l.panel.x + (l.panel.w - tw) / 2,
+            y + (px(24, self.dpi) - th) / 2,
+        );
+        view.label(at, &self.font, TEXT, &label);
+        Some(l.panel)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn flips_within_each_monitor_and_never_covers_cursor() {
+        let desktop = Rect {
+            x: 0,
+            y: 0,
+            w: 4480,
+            h: 1440,
+        };
+        for (screen, dpi, zoom) in [
+            (
+                Rect {
+                    x: 0,
+                    y: 200,
+                    w: 1920,
+                    h: 1080,
+                },
+                96,
+                4,
+            ),
+            (
+                Rect {
+                    x: 1920,
+                    y: 0,
+                    w: 2560,
+                    h: 1440,
+                },
+                120,
+                5,
+            ),
+        ] {
+            for x in [0, screen.w / 2, screen.w - 1] {
+                for y in [0, screen.h / 2, screen.h - 1] {
+                    let p = Point(screen.x + x, screen.y + y);
+                    let l = Layout::new(screen, desktop, p, dpi).unwrap();
+                    assert_eq!(intersection(l.panel, screen), Some(l.panel));
+                    assert!(!l.panel.contains(p));
+                    assert_eq!(l.panel.x > p.0, x != screen.w - 1);
+                    assert_eq!(l.panel.y > p.1, y != screen.h - 1);
+                    assert_eq!(l.zoom, zoom);
+                    assert_eq!(l.center.x, l.dest.0 + (p.0 - l.sample.x) * zoom);
+                    assert_eq!(l.center.y, l.dest.1 + (p.1 - l.sample.y) * zoom);
+                    assert_eq!(intersection(l.sample, desktop), Some(l.sample));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn integer_pixels_are_crisp_and_the_reticle_leaves_the_center_visible() {
+        let screen = Rect {
+            x: 0,
+            y: 0,
+            w: 800,
+            h: 600,
+        };
+        let source = Surface::new(800, 600).unwrap();
+        let view = Surface::new(800, 600).unwrap();
+        let pixels: Vec<u8> = (0..600)
+            .flat_map(|y| (0..800).flat_map(move |x| [x as u8, y as u8, 71, 255]))
+            .collect();
+        source.load(&pixels);
+        for (p, dpi) in [
+            (Point(400, 300), 96),
+            (Point(0, 0), 120),
+            (Point(799, 599), 144),
+        ] {
+            let l = Layout::new(screen, screen, p, dpi).unwrap();
+            let lens = Loupe::new(screen, dpi);
+            assert_eq!(lens.paint(&view, &source, p, Some(screen)), Some(l.panel));
+            let result = view.pixels();
+            let read = |x: i32, y: i32| {
+                let i = ((y * 800 + x) * 4) as usize;
+                &result[i..i + 4]
+            };
+            let z = l.zoom;
+            for dx in 0..z {
+                for dy in 0..z {
+                    assert_eq!(
+                        read(l.center.x + dx, l.center.y + dy),
+                        [p.0 as u8, p.1 as u8, 71, 255]
+                    );
+                    let offset = if p.0 > 400 { -3 } else { 3 };
+                    assert_eq!(
+                        read(l.center.x + offset * z + dx, l.center.y + dy),
+                        [(p.0 + offset) as u8, p.1 as u8, 71, 255]
+                    );
+                }
+            }
+            assert_eq!(read(l.center.x - 1, l.center.y), [255, 255, 255, 255]);
+            assert_eq!(read(l.center.x - 1 - l.border, l.center.y), [0, 0, 0, 255]);
+        }
+    }
+}

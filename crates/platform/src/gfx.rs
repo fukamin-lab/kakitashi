@@ -117,6 +117,30 @@ impl Surface {
     pub fn copy(&self, from: &Self, at: Point, r: Rect) -> bool {
         unsafe { from.blit(self.dc, at, r) }
     }
+    /// Integer scaling keeps every source pixel a solid square.
+    pub fn magnify(&self, from: &Self, at: Point, r: Rect, zoom: i32) -> bool {
+        unsafe {
+            let old = SetStretchBltMode(self.dc, COLORONCOLOR);
+            if old == 0 {
+                return false;
+            }
+            let ok = StretchBlt(
+                self.dc,
+                at.0,
+                at.1,
+                r.w * zoom,
+                r.h * zoom,
+                from.dc,
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                SRCCOPY,
+            ) != 0;
+            SetStretchBltMode(self.dc, old as _);
+            ok
+        }
+    }
     /// Build a small opaque source for nearest-neighbor StretchBlt, once per session.
     pub fn mosaic_source(&self) -> Option<Self> {
         let grid = Self::new((self.w + BLOCK - 1) / BLOCK, (self.h + BLOCK - 1) / BLOCK)?;
