@@ -14,7 +14,7 @@ use kakitashi_platform::{
     wide,
 };
 use kakitashi_store::{Brush, Hotkey, parse, settings};
-use session::{Action, Session};
+use session::{Action, Command, SHORTCUTS, Session};
 use std::{fs, path::PathBuf, ptr::null_mut};
 use windows_sys::Win32::{
     Graphics::Gdi::*,
@@ -279,6 +279,9 @@ impl App {
                     notice("画像を作成できません。")
                 }
             }
+            Action::MaskFailed => self
+                .host
+                .flash("モザイクを準備できません。ツールは変更していません。"),
             Action::Refresh | Action::Grab | Action::EscapeTextCancel => {
                 if s.brush != self.brush {
                     self.brush = s.brush;
@@ -465,13 +468,13 @@ impl App {
                 VK_RETURN if msg.lParam & (1 << 30) != 0 => Action::Wait,
                 VK_RETURN => Action::Copy,
                 VK_C if ctrl => Action::Copy,
-                VK_Z if ctrl && !shift => s.command(7),
-                VK_Y | VK_Z if ctrl => s.command(8),
+                VK_Z if ctrl && !shift => s.command(Command::Undo),
+                VK_Y | VK_Z if ctrl => s.command(Command::Redo),
                 VK_SPACE => {
                     s.hide_bar = true;
                     Action::Refresh
                 }
-                VK_1..=VK_7 if !ctrl => s.command((key - VK_1) as usize),
+                VK_1..=VK_9 if !ctrl => s.command(SHORTCUTS[(key - VK_1) as usize]),
                 _ => return false,
             },
             WM_KEYUP if key == VK_SPACE => {

@@ -2,7 +2,7 @@
 
 use crate::wide;
 use kakitashi_doc::{Point, Rect, Style};
-use kakitashi_render::{Canvas, TextRasterizer};
+use kakitashi_render::{BLOCK, Canvas, TextRasterizer, mosaic_grid, stamp_ink};
 use std::ptr::{copy_nonoverlapping, null_mut};
 use windows_sys::Win32::{
     Foundation::{POINT, SIZE},
@@ -117,8 +117,23 @@ impl Surface {
     pub fn copy(&self, from: &Self, at: Point, r: Rect) -> bool {
         unsafe { from.blit(self.dc, at, r) }
     }
+    /// Build a small opaque source for nearest-neighbor StretchBlt, once per session.
+    pub fn mosaic_source(&self) -> Option<Self> {
+        let grid = Self::new((self.w + BLOCK - 1) / BLOCK, (self.h + BLOCK - 1) / BLOCK)?;
+        // The source is an owned top-down DIB. Finish queued GDI work before
+        // reading its pixels, and never carry a borrowed slice across a GDI call.
+        let data = unsafe {
+            if GdiFlush() == 0 {
+                return None;
+            }
+            let pixels = std::slice::from_raw_parts(self.bits, (self.w * self.h * 4) as usize);
+            mosaic_grid(pixels, self.w as usize, self.h as usize)
+        };
+        grid.load(&data);
+        Some(grid)
+    }
     /// Draw using canvas coordinates within a destination clip (also for cropped output).
-    pub fn draw_region(&self, clip: Rect, origin: Point, draw: impl FnOnce()) -> bool {
+    pub fn draw_region(&self, clip: Rect, origin: Point, draw: impl FnOnce() -> bool) -> bool {
         unsafe {
             let saved = SaveDC(self.dc);
             if saved == 0 {
@@ -127,11 +142,9 @@ impl Surface {
             let ok = IntersectClipRect(self.dc, clip.x, clip.y, clip.x + clip.w, clip.y + clip.h)
                 != 0
                 && SetViewportOrgEx(self.dc, -origin.0, -origin.1, null_mut()) != 0;
-            if ok {
-                draw();
-            }
+            let drawn = ok && draw();
             RestoreDC(self.dc, saved);
-            ok
+            drawn
         }
     }
     pub fn fill(&self, r: Rect, color: u32) {
@@ -182,6 +195,72 @@ impl TextRasterizer for Surface {
     }
 }
 impl Canvas for Surface {
+    fn mosaic(&self, grid: &Self, r: Rect) -> bool {
+        // Use the same full tiles even for a clipped crop or a thin dirty strip.
+        unsafe {
+            let saved = SaveDC(self.dc);
+            if saved == 0 {
+                return false;
+            }
+            let region = IntersectClipRect(self.dc, r.x, r.y, r.x + r.w, r.y + r.h);
+            let x = r.x / BLOCK;
+            let y = r.y / BLOCK;
+            let w = (r.x + r.w + BLOCK - 1) / BLOCK - x;
+            let h = (r.y + r.h + BLOCK - 1) / BLOCK - y;
+            let ok = region == NULLREGION
+                || (region != 0
+                    && SetStretchBltMode(self.dc, COLORONCOLOR) != 0
+                    && StretchBlt(
+                        self.dc,
+                        x * BLOCK,
+                        y * BLOCK,
+                        w * BLOCK,
+                        h * BLOCK,
+                        grid.dc,
+                        x,
+                        y,
+                        w,
+                        h,
+                        SRCCOPY,
+                    ) != 0);
+            RestoreDC(self.dc, saved);
+            ok
+        }
+    }
+
+    fn stamp(&self, Point(x, y): Point, number: usize, style: Style) {
+        let radius = style.stamp_radius(number);
+        unsafe {
+            let brush = SelectObject(self.dc, GetStockObject(DC_BRUSH));
+            let pen = SelectObject(self.dc, GetStockObject(NULL_PEN));
+            SetDCBrushColor(self.dc, style.color);
+            Ellipse(
+                self.dc,
+                x - radius,
+                y - radius,
+                x + radius + 1,
+                y + radius + 1,
+            );
+            SelectObject(self.dc, pen);
+            SelectObject(self.dc, brush);
+        }
+        let digits = number.to_string();
+        let mut px = 18 + style.width;
+        loop {
+            let font = Font::new(px);
+            let Point(w, h) = self.measure(&font, &digits);
+            if w <= 2 * radius - 8 || px <= 10 {
+                self.label(
+                    Point(x - w / 2, y - h / 2),
+                    &font,
+                    stamp_ink(style.color),
+                    &digits,
+                );
+                break;
+            }
+            px -= 2;
+        }
+    }
     fn stroke(&self, points: &[Point], style: Style) {
         let pts: Vec<_> = points.iter().map(|p| POINT { x: p.0, y: p.1 }).collect();
         unsafe {

@@ -49,10 +49,19 @@ impl Style {
     pub fn font_px(self) -> i32 {
         16 + 3 * self.width
     }
+    pub fn stamp_radius(self, number: usize) -> i32 {
+        // Diameter 32/38/46 px, with room for additional digits.
+        14 + self.width + 6 * (number.max(1).ilog10() as i32 - 1).max(0)
+    }
 }
 #[derive(Debug)]
 pub enum Shape {
     Path(Vec<Point>),
+    Mosaic(Rect),
+    Stamp {
+        center: Point,
+        number: usize,
+    },
     Text {
         origin: Point,
         body: String,
@@ -67,6 +76,12 @@ pub struct Mark {
 impl Mark {
     pub fn hit(&self, p: Point) -> bool {
         match &self.shape {
+            Shape::Mosaic(area) => area.contains(p),
+            Shape::Stamp { center, number } => {
+                let dx = i64::from(p.0 - center.0);
+                let dy = i64::from(p.1 - center.1);
+                dx * dx + dy * dy <= i64::from(self.style.stamp_radius(*number)).pow(2)
+            }
             Shape::Text {
                 origin: Point(x, y),
                 size: Point(w, h),
@@ -93,7 +108,9 @@ pub enum Tool {
     Pen,
     Arrow,
     Box,
+    Mosaic,
     Text,
+    Stamp,
     Erase,
 }
 pub fn path(tool: Tool, points: &[Point], width: i32) -> Vec<Point> {
@@ -135,6 +152,20 @@ impl AnnotDoc {
     /// Even an empty canvas can contain recoverable work after Undo or erasing.
     pub fn has_history(&self) -> bool {
         !self.undo.is_empty() || !self.redo.is_empty()
+    }
+    /// Only placements consume a number. Erasing a stamp does not reissue it.
+    pub fn next_stamp(&self) -> usize {
+        self.undo
+            .iter()
+            .rev()
+            .find_map(|change| {
+                if let Shape::Stamp { number, .. } = change.after.as_ref()?.shape {
+                    Some(number + 1)
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(1)
     }
     pub fn marks(&self) -> &[Arc<Mark>] {
         &self.marks
@@ -190,6 +221,45 @@ impl AnnotDoc {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stamp_numbers_follow_undo_history_not_visible_count() {
+        let mut doc = AnnotDoc::default();
+        let put = |d: &mut AnnotDoc, x| {
+            let number = d.next_stamp();
+            d.put(
+                None,
+                Mark {
+                    style: Style { color: 0, width: 2 },
+                    shape: Shape::Stamp {
+                        center: Point(x, 30),
+                        number,
+                    },
+                },
+            );
+        };
+        assert_eq!(doc.next_stamp(), 1);
+        put(&mut doc, 20);
+        put(&mut doc, 60);
+        doc.erase(Point(60, 30));
+        assert_eq!(doc.marks().len(), 1);
+        assert_eq!(doc.next_stamp(), 3);
+        doc.undo();
+        doc.undo();
+        assert_eq!(doc.next_stamp(), 2);
+        doc.redo();
+        assert_eq!(doc.next_stamp(), 3);
+        doc.undo();
+        put(&mut doc, 100);
+        doc.redo();
+        assert!(matches!(
+            doc.marks()[1].shape,
+            Shape::Stamp {
+                center: Point(100, 30),
+                number: 2
+            }
+        ));
+        assert_eq!(doc.next_stamp(), 3);
+    }
     fn line(y: i32) -> Mark {
         Mark {
             style: Style { color: 1, width: 2 },

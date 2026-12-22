@@ -17,17 +17,55 @@ use windows_sys::Win32::{
     Graphics::Gdi::*,
 };
 
-const TOOLS: [Tool; 5] = [Tool::Pen, Tool::Arrow, Tool::Box, Tool::Text, Tool::Erase];
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Command {
+    Select(Tool),
+    Color,
+    Width,
+    Undo,
+    Redo,
+    Copy,
+    Cancel,
+}
+use Command::Select;
+
+// Keep the original seven keys stable even when tools are grouped differently.
+pub const SHORTCUTS: [Command; 9] = [
+    Select(Tool::Pen),
+    Select(Tool::Arrow),
+    Select(Tool::Box),
+    Select(Tool::Text),
+    Select(Tool::Erase),
+    Command::Color,
+    Command::Width,
+    Select(Tool::Mosaic),
+    Select(Tool::Stamp),
+];
+const BUTTONS: [Command; 13] = [
+    Select(Tool::Pen),
+    Select(Tool::Arrow),
+    Select(Tool::Box),
+    Select(Tool::Mosaic),
+    Select(Tool::Text),
+    Select(Tool::Stamp),
+    Select(Tool::Erase),
+    Command::Color,
+    Command::Width,
+    Command::Undo,
+    Command::Redo,
+    Command::Copy,
+    Command::Cancel,
+];
 const CELL: i32 = 64;
 const HEIGHT: i32 = 46;
-const BUTTONS: i32 = 11;
-const BAR: i32 = CELL * BUTTONS;
+const BAR: i32 = CELL * BUTTONS.len() as i32;
 
 pub struct Session {
     pub bounds: Rect,
     pub view: Box<Surface>,
     source: Surface,
     dim: Surface,
+    mosaic: Option<Surface>,
     pub region: Option<Rect>,
     resize: Option<Resize>,
     painted: Option<Rect>,
@@ -45,6 +83,7 @@ pub struct Session {
 pub enum Action {
     Refresh,
     EscapeTextCancel,
+    MaskFailed,
     Copy,
     Cancel(End),
     Grab,
@@ -71,6 +110,7 @@ impl Session {
             bounds,
             source,
             dim,
+            mosaic: None,
             view,
             resize: None,
             painted: None,
@@ -105,14 +145,25 @@ impl Session {
         selection::initial(*self.drag.first()?, *self.drag.last()?, self.bounds)
     }
     fn preview(&self) -> Option<Mark> {
-        if self.drag.is_empty() || self.tool == Tool::Erase {
-            return None;
-        }
+        let first = *self.drag.first()?;
         let style = self.style();
-        Some(Mark {
-            style,
-            shape: Shape::Path(path(self.tool, &self.drag, style.width)),
-        })
+        let shape = match self.tool {
+            Tool::Mosaic => {
+                let mut r = Rect::between(first, *self.drag.last()?);
+                if r.w == 0 || r.h == 0 {
+                    return None;
+                }
+                // Cover both sampled endpoints, including the last canvas pixel.
+                r.w += 1;
+                r.h += 1;
+                Shape::Mosaic(r)
+            }
+            Tool::Pen | Tool::Arrow | Tool::Box => {
+                Shape::Path(path(self.tool, &self.drag, style.width))
+            }
+            _ => return None,
+        };
+        Some(Mark { style, shape })
     }
     fn render(&self, r: Rect, preview: Option<&Mark>) -> Option<Surface> {
         let layer = Surface::new(r.w, r.h)?;
@@ -122,7 +173,7 @@ impl Session {
         let clip = Rect { x: 0, y: 0, ..r };
         layer
             .draw_region(clip, Point(r.x, r.y), || {
-                kakitashi_render::draw(&layer, &self.doc, None, preview);
+                kakitashi_render::draw(&layer, &self.doc, None, preview, self.mosaic.as_ref())
             })
             .then_some(layer)
     }
@@ -179,15 +230,19 @@ impl Session {
         let preview = self.region.and_then(|_| self.preview());
         for clip in selection::strips(r, keep) {
             v.copy(&self.source, Point(clip.x, clip.y), clip);
-            if !self.doc.marks().is_empty() || preview.is_some() {
-                v.draw_region(clip, Point(0, 0), || {
+            if (!self.doc.marks().is_empty() || preview.is_some())
+                && !v.draw_region(clip, Point(0, 0), || {
                     kakitashi_render::draw(
                         v,
                         &self.doc,
                         self.edit.as_ref().and_then(|e| e.index),
                         preview.as_ref(),
-                    );
-                });
+                        self.mosaic.as_ref(),
+                    )
+                })
+            {
+                // Never present an unmasked area as a successful preview.
+                v.fill(clip, 0);
             }
             damage.push(clip);
         }
@@ -228,36 +283,42 @@ impl Session {
         v.fill(self.bar, 0x302318);
         let f = Font::new(15);
         let thick = format!("{} px", self.brush.width());
-        let labels = [
-            "ペン",
-            "矢印",
-            "四角",
-            "文字",
-            "消す",
-            "色",
-            &thick,
-            "戻す",
-            "やり直す",
-            if self.pending {
-                "待機中"
-            } else {
-                "コピー"
-            },
-            "取消",
-        ];
-        for (i, label) in labels.iter().enumerate() {
+        for (i, button) in BUTTONS.into_iter().enumerate() {
+            let label = match button {
+                Select(Tool::Pen) => "ペン",
+                Select(Tool::Arrow) => "矢印",
+                Select(Tool::Box) => "四角",
+                Select(Tool::Mosaic) => "モザイク",
+                Select(Tool::Text) => "文字",
+                Select(Tool::Stamp) => "番号",
+                Select(Tool::Erase) => "消す",
+                Command::Color => "色",
+                Command::Width => &thick,
+                Command::Undo => "戻す",
+                Command::Redo => "やり直す",
+                Command::Copy if self.pending => "待機中",
+                Command::Copy => "コピー",
+                Command::Cancel => "取消",
+            };
             let left = x + i as i32 * CELL;
-            let active = TOOLS.get(i) == Some(&self.tool);
+            let active = button == Select(self.tool);
             let item = Rect {
                 x: left + 2,
                 y: y + 4,
                 w: CELL - 4,
                 h: HEIGHT - 8,
             };
-            if active || i == 9 {
-                v.fill(item, if i == 9 { 0x865a02 } else { 0xdb6621 })
+            if active || button == Command::Copy {
+                v.fill(
+                    item,
+                    if button == Command::Copy {
+                        0x865a02
+                    } else {
+                        0xdb6621
+                    },
+                )
             }
-            if i == 5 {
+            if button == Command::Color {
                 v.fill(
                     Rect {
                         x: left + 7,
@@ -280,7 +341,7 @@ impl Session {
             let size = v.measure(&f, label);
             v.label(
                 Point(
-                    left + (CELL - size.0) / 2 + if i == 5 { 9 } else { 0 },
+                    left + (CELL - size.0) / 2 + if button == Command::Color { 9 } else { 0 },
                     y + (HEIGHT - size.1) / 2,
                 ),
                 &f,
@@ -302,7 +363,7 @@ impl Session {
             return Action::Grab;
         };
         if !self.hide_bar && self.bar.contains(p) {
-            return self.command(((p.0 - self.bar.x) / CELL) as usize);
+            return self.command(BUTTONS[((p.0 - self.bar.x) / CELL) as usize]);
         }
         if let Some(handle) = self.handle(p) {
             self.resize = Some(Resize {
@@ -314,6 +375,19 @@ impl Session {
         }
         if !r.contains(p) {
             return Action::Wait;
+        }
+        if self.tool == Tool::Stamp {
+            self.doc.put(
+                None,
+                Mark {
+                    style: self.style(),
+                    shape: Shape::Stamp {
+                        center: p,
+                        number: self.doc.next_stamp(),
+                    },
+                },
+            );
+            return Action::Refresh;
         }
         if self.tool == Tool::Text {
             let text = self.doc.top(p).and_then(|i| {
@@ -337,19 +411,26 @@ impl Session {
         self.drag = vec![p];
         Action::Grab
     }
-    pub fn command(&mut self, i: usize) -> Action {
+    pub fn command(&mut self, command: Command) -> Action {
         if self.region.is_none() || self.dragging() {
             return Action::Wait;
         }
-        match i {
-            0..=4 => self.tool = TOOLS[i],
-            5 => self.brush.next_color(),
-            6 => self.brush.next_width(),
-            7 => self.doc.undo(),
-            8 => self.doc.redo(),
-            9 => return Action::Copy,
-            10 => return Action::Cancel(End::CancelButton),
-            _ => return Action::Wait,
+        match command {
+            Select(tool) => {
+                if tool == Tool::Mosaic && self.mosaic.is_none() {
+                    self.mosaic = self.source.mosaic_source();
+                    if self.mosaic.is_none() {
+                        return Action::MaskFailed;
+                    }
+                }
+                self.tool = tool;
+            }
+            Command::Color => self.brush.next_color(),
+            Command::Width => self.brush.next_width(),
+            Command::Undo => self.doc.undo(),
+            Command::Redo => self.doc.redo(),
+            Command::Copy => return Action::Copy,
+            Command::Cancel => return Action::Cancel(End::CancelButton),
         }
         Action::Refresh
     }
@@ -539,6 +620,156 @@ mod tests {
     }
 
     #[test]
+    fn mosaic_preview_matches_output_even_after_resizing_and_undo() {
+        let h = std::ptr::null_mut();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        s.down(h, Point(10, 5), false);
+        s.up(Point(150, 95));
+        s.hide_bar = true;
+        let r = s.region.unwrap();
+        let original = s.render(r, None).unwrap().pixels();
+        assert!(s.mosaic.is_none());
+        s.command(SHORTCUTS[7]);
+        assert_eq!(s.tool, Tool::Mosaic);
+        s.down(h, Point(123, 84), false);
+        s.motion(Point(30, 22));
+        s.paint();
+        let preview = s.view.pixels();
+        assert_eq!(pixel(&s.view, 60, 55), [59, 59, 22, 255]);
+        assert_eq!(pixel(&s.view, 29, 55), [29, 55, 22, 255]);
+        s.up(Point(30, 22));
+        let masked = s.render(r, None).unwrap().pixels();
+        for y in 22..=84 {
+            for x in 30..=123 {
+                let src = 4 * (y * 160 + x);
+                let dst = 4 * ((y - 5) * 140 + x - 10);
+                assert_eq!(&preview[src..src + 4], &masked[dst..dst + 4]);
+            }
+        }
+        s.command(Command::Undo);
+        assert_eq!(s.render(r, None).unwrap().pixels(), original);
+        s.command(Command::Redo);
+        s.down(h, Point(10, 5), false);
+        s.up(Point(63, 29));
+        let crop = s.region.unwrap();
+        let cut = s.render(crop, None).unwrap();
+        assert_eq!(pixel(&cut, 0, 0), [59, 35, 22, 255]);
+        assert_eq!(pixel(&cut, 61, 26), [124, 55, 22, 255]);
+        s.command(Select(Tool::Erase));
+        s.down(h, Point(80, 40), false);
+        s.up(Point(80, 40));
+        assert_eq!(
+            pixel(&s.render(crop, None).unwrap(), 0, 0),
+            [63, 29, 22, 255]
+        );
+        s.command(Command::Undo);
+        assert_eq!(s.render(crop, None).unwrap().pixels(), cut.pixels());
+        // If a mask cannot be composited, don't prepare the original for copying.
+        s.mosaic = None;
+        assert!(s.output().is_none());
+    }
+
+    #[test]
+    fn stamps_and_masks_follow_stacking_order_and_clip_to_the_crop() {
+        let h = std::ptr::null_mut();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        let r = s.full();
+        s.region = Some(r);
+        s.hide_bar = true;
+        s.command(Select(Tool::Stamp));
+        s.down(h, Point(70, 50), false);
+        s.command(Select(Tool::Mosaic));
+        s.down(h, Point(30, 20), false);
+        s.up(Point(130, 80));
+        assert_eq!(
+            pixel(&s.render(r, None).unwrap(), 59, 50),
+            [59, 59, 22, 255]
+        );
+        s.command(Select(Tool::Stamp));
+        s.down(h, Point(70, 50), false);
+        let full = s.render(r, None).unwrap();
+        assert_eq!(pixel(&full, 59, 50), [0x33, 0x49, 0xf4, 255]);
+        let right = Rect {
+            x: 70,
+            y: 30,
+            w: 40,
+            h: 40,
+        };
+        let cropped = s.render(right, None).unwrap().pixels();
+        let expected: Vec<_> = full.pixels().as_chunks::<{ 160 * 4 }>().0[30..70]
+            .iter()
+            .flat_map(|row| row[70 * 4..110 * 4].iter().copied())
+            .collect();
+        assert_eq!(cropped, expected);
+        assert!(
+            s.render(
+                Rect {
+                    x: 135,
+                    y: 10,
+                    w: 20,
+                    h: 45
+                },
+                None
+            )
+            .is_some()
+        );
+    }
+
+    #[test]
+    fn stamp_clicks_share_toolbar_shortcuts_and_restart_at_one() {
+        let h = std::ptr::null_mut();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        s.region = Some(s.full());
+        s.bar = Rect {
+            x: 0,
+            y: 0,
+            w: BAR,
+            h: HEIGHT,
+        };
+        s.down(h, Point(CELL * 5 + 10, 10), false);
+        assert_eq!(s.tool, Tool::Stamp);
+        assert!(SHORTCUTS[8] == Select(Tool::Stamp));
+        s.hide_bar = true;
+        s.down(h, Point(40, 40), false);
+        s.up(Point(60, 60));
+        assert!(!s.dragging());
+        assert_eq!(s.doc.next_stamp(), 2);
+        let rendered = s.render(s.full(), None).unwrap();
+        assert_eq!(pixel(&rendered, 29, 40), [0x33, 0x49, 0xf4, 255]);
+        assert!(
+            rendered
+                .pixels()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|px| px[..3] == [0, 0, 0])
+        );
+        s.command(SHORTCUTS[5]);
+        s.command(SHORTCUTS[6]);
+        s.down(h, Point(100, 50), false);
+        s.command(Command::Undo);
+        assert_eq!(s.doc.next_stamp(), 2);
+        s.down(h, Point(115, 50), false);
+        let stamp = &s.doc.marks()[1];
+        assert!(matches!(
+            stamp.shape,
+            Shape::Stamp {
+                number: 2,
+                center: Point(115, 50)
+            }
+        ));
+        assert_eq!(
+            stamp.style,
+            Style {
+                color: 0x0066e5,
+                width: 5
+            }
+        );
+        let fresh = Session::new(Pattern.capture().unwrap(), s.brush).unwrap();
+        assert_eq!(fresh.doc.next_stamp(), 1);
+    }
+
+    #[test]
     fn selection_and_resize_only_dim_the_exterior() {
         let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
         let h = std::ptr::null_mut();
@@ -604,7 +835,7 @@ mod tests {
         s.hide_bar = true;
         s.down(parent, Point(10, 50), false);
         s.up(Point(36, 50));
-        s.command(3);
+        s.command(Command::Select(Tool::Text));
         s.down(parent, Point(45, 27), true);
         assert_eq!(s.edit.as_ref().unwrap().origin, origin);
         s.finish_edit();
@@ -629,12 +860,12 @@ mod tests {
         s.down(h, Point(25, 35), false);
         s.up(Point(125, 35));
         let line = s.render(original, None).unwrap().pixels();
-        s.command(2);
+        s.command(Command::Select(Tool::Box));
         s.down(h, Point(30, 50), false);
         s.up(Point(55, 75));
         let both = s.render(original, None).unwrap().pixels();
         assert_ne!(line, both);
-        s.command(7);
+        s.command(Command::Undo);
         s.down(h, Point(10, 5), false);
         s.up(Point(70, 20));
         let crop = s.region.unwrap();
@@ -647,7 +878,7 @@ mod tests {
                 h: 75
             }
         );
-        s.command(8);
+        s.command(Command::Redo);
         let cut = s.render(crop, None).unwrap();
         assert_eq!(cut.size(), (80, 75));
         let expected: Vec<_> = line
@@ -668,11 +899,11 @@ mod tests {
         assert_eq!(s.region, Some(original));
         assert_eq!(s.render(original, None).unwrap().pixels(), both);
         s.hide_bar = true;
-        s.command(4);
+        s.command(Command::Select(Tool::Erase));
         s.down(h, Point(30, 50), false);
         s.up(Point(30, 50));
         assert_eq!(s.render(original, None).unwrap().pixels(), line);
-        s.command(7);
+        s.command(Command::Undo);
         assert_eq!(s.render(original, None).unwrap().pixels(), both);
         assert!(s.output().is_some());
     }
@@ -689,10 +920,10 @@ mod tests {
         );
         s.down(std::ptr::null_mut(), Point(10, 5), false);
         s.up(Point(150, 95));
-        s.command(1);
+        s.command(Command::Select(Tool::Arrow));
         assert_eq!(s.tool, Tool::Arrow);
-        s.command(5);
-        s.command(6);
+        s.command(Command::Color);
+        s.command(Command::Width);
         let next = Session::new(Pattern.capture().unwrap(), s.brush).unwrap();
         assert_eq!(next.tool, Tool::Pen);
         assert_eq!(
@@ -711,8 +942,8 @@ mod tests {
         s.down(h, Point(10, 5), false);
         s.up(Point(150, 95));
         assert!(matches!(s.pause(), Action::Cancel(End::NoDraft)));
-        for tool in 0..3 {
-            s.command(tool);
+        for &command in &SHORTCUTS[..3] {
+            s.command(command);
             s.hide_bar = true;
             s.down(h, Point(30, 35), false);
             s.motion(Point(70, 62));
@@ -726,13 +957,13 @@ mod tests {
             s.motion(Point(99, 77));
             assert_eq!(s.render(r, None).unwrap().pixels(), expected);
             assert_eq!(s.doc.marks().len(), 1);
-            s.command(7);
+            s.command(Command::Undo);
             assert!(s.doc.marks().is_empty());
             assert!(matches!(s.pause(), Action::Refresh));
             assert!(s.resume());
-            s.command(8);
+            s.command(Command::Redo);
             assert_eq!(s.render(r, None).unwrap().pixels(), expected);
-            s.command(7);
+            s.command(Command::Undo);
         }
     }
     fn hidden_parent() -> HWND {
@@ -853,18 +1084,18 @@ mod tests {
             .collect();
         assert_eq!(original, expected);
         s.hide_bar = true;
-        for tool in 0..3 {
-            s.command(tool);
+        for &command in &SHORTCUTS[..3] {
+            s.command(command);
             s.down(h, Point(33, 24), false);
             s.motion(Point(50, 50));
             s.up(Point(117, 65));
             let changed = s.render(r, None).unwrap().pixels();
             assert_ne!(changed, original);
-            s.command(7);
+            s.command(Command::Undo);
             assert_eq!(s.render(r, None).unwrap().pixels(), original);
-            s.command(8);
+            s.command(Command::Redo);
             assert_eq!(s.render(r, None).unwrap().pixels(), changed);
-            s.command(4);
+            s.command(Command::Select(Tool::Erase));
             s.down(h, Point(33, 24), false);
             s.up(Point(33, 24));
             assert_eq!(s.render(r, None).unwrap().pixels(), original);
