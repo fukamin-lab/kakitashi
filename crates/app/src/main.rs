@@ -4,6 +4,7 @@
 mod diagnostics;
 use diagnostics::{End, Event, Trace};
 mod edit;
+mod selection;
 mod session;
 use kakitashi_capture::{CaptureBackend, Gdi};
 use kakitashi_doc::Point;
@@ -172,7 +173,7 @@ impl App {
             self.record(source, None);
         }
         self.record(Event::Start, None);
-        let Some(s) = backend
+        let Some(mut s) = backend
             .capture()
             .and_then(|frame| Session::new(frame, self.brush))
         else {
@@ -290,12 +291,20 @@ impl App {
                             .flash("色と太さを保存できません。終了まで保持します。");
                     }
                 }
-                s.paint();
+                let damage = s.paint();
                 unsafe {
                     if matches!(a, Action::Grab) {
                         SetCapture(self.host.overlay);
                     }
-                    InvalidateRect(self.host.overlay, null_mut(), 0);
+                    for r in damage {
+                        let rect = windows_sys::Win32::Foundation::RECT {
+                            left: r.x,
+                            top: r.y,
+                            right: r.x + r.w,
+                            bottom: r.y + r.h,
+                        };
+                        InvalidateRect(self.host.overlay, &rect, 0);
+                    }
                 }
                 if matches!(a, Action::EscapeTextCancel) {
                     self.record(Event::EscapeTextCancel, None);
@@ -436,7 +445,13 @@ impl App {
         let p = Point(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32);
         let a = match msg.message {
             WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => s.down(h, p, msg.message == WM_LBUTTONDBLCLK),
-            WM_MOUSEMOVE if s.dragging() => {
+            WM_MOUSEMOVE => {
+                unsafe {
+                    SetCursor(LoadCursorW(null_mut(), s.cursor(p)));
+                }
+                if !s.dragging() {
+                    return true;
+                }
                 s.motion(p);
                 Action::Refresh
             }

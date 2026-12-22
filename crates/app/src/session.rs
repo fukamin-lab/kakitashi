@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::{diagnostics::End, edit::Edit};
+use crate::{
+    diagnostics::End,
+    edit::Edit,
+    selection::{self, Handle, Resize},
+};
 use kakitashi_capture::Frame;
 use kakitashi_doc::{AnnotDoc, Mark, Point, Rect, Shape, Style, Tool, path};
 use kakitashi_platform::{
@@ -25,7 +29,9 @@ pub struct Session {
     source: Surface,
     dim: Surface,
     pub region: Option<Rect>,
-    layer: Option<Surface>,
+    resize: Option<Resize>,
+    painted: Option<Rect>,
+    floating: Option<Rect>,
     doc: AnnotDoc,
     tool: Tool,
     pub brush: Brush,
@@ -58,12 +64,17 @@ impl Session {
         let dim = Surface::new(w, h)?;
         dim.load(&frame.pixels);
         let view = Box::new(Surface::new(w, h)?);
+        if !view.copy(&dim, Point(0, 0), Rect { x: 0, y: 0, w, h }) {
+            return None;
+        }
         Some(Self {
             bounds,
             source,
             dim,
             view,
-            layer: None,
+            resize: None,
+            painted: None,
+            floating: None,
             region: None,
             doc: AnnotDoc::default(),
             tool: Tool::Pen,
@@ -91,8 +102,7 @@ impl Session {
         }
     }
     fn selection(&self) -> Option<Rect> {
-        let r = Rect::between(*self.drag.first()?, *self.drag.last()?);
-        (r.w > 0 && r.h > 0).then_some(r)
+        selection::initial(*self.drag.first()?, *self.drag.last()?, self.bounds)
     }
     fn preview(&self) -> Option<Mark> {
         if self.drag.is_empty() || self.tool == Tool::Erase {
@@ -104,64 +114,113 @@ impl Session {
             shape: Shape::Path(path(self.tool, &self.drag, style.width)),
         })
     }
-    fn render(&self, r: Rect, preview: Option<&Mark>) -> Option<&Surface> {
-        let layer = self.layer.as_ref()?;
+    fn render(&self, r: Rect, preview: Option<&Mark>) -> Option<Surface> {
+        let layer = Surface::new(r.w, r.h)?;
         if !layer.copy(&self.source, Point(0, 0), r) {
             return None;
         }
-        kakitashi_render::draw(
-            layer,
-            &self.doc,
-            self.edit.as_ref().and_then(|e| e.index),
-            preview,
-        );
-        Some(layer)
+        let clip = Rect { x: 0, y: 0, ..r };
+        layer
+            .draw_region(clip, Point(r.x, r.y), || {
+                kakitashi_render::draw(&layer, &self.doc, None, preview);
+            })
+            .then_some(layer)
     }
     pub fn output(&self) -> Option<Clipboard> {
-        if self.paused || self.edit.is_some() || !self.drag.is_empty() {
+        if self.paused || self.edit.is_some() || self.dragging() {
             return None;
         }
-        Clipboard::prepare(self.render(self.region?, None)?)
+        Clipboard::prepare(&self.render(self.region?, None)?)
     }
-    pub fn paint(&self) {
-        let v = &self.view;
-        v.copy(&self.dim, Point(0, 0), self.full());
-        if let Some(r) = self.region.or_else(|| self.selection()) {
-            let at = Point(r.x, r.y);
-            v.fill(
-                Rect {
-                    x: r.x - 2,
-                    y: r.y - 2,
-                    w: r.w + 4,
-                    h: r.h + 4,
-                },
-                0xffb84a,
-            );
-            if self.region.is_none() {
-                v.copy(&self.source, at, r);
-                let p = Point(r.x.min(self.bounds.w - 158), (r.y - 37).max(0));
-                v.fill(
-                    Rect {
-                        x: p.0,
-                        y: p.1,
-                        w: 156,
-                        h: 32,
-                    },
-                    0x332417,
-                );
+    fn handle(&self, p: Point) -> Option<Handle> {
+        if self.edit.is_some() || !self.drag.is_empty() || (!self.hide_bar && self.bar.contains(p))
+        {
+            return None;
+        }
+        Handle::hit(self.region?, p)
+    }
+    pub fn cursor(&self, p: Point) -> *const u16 {
+        self.resize
+            .map(|d| d.handle)
+            .or_else(|| self.handle(p))
+            .map_or(
+                windows_sys::Win32::UI::WindowsAndMessaging::IDC_CROSS,
+                Handle::cursor,
+            )
+    }
+    pub fn paint(&mut self) -> Vec<Rect> {
+        let v = self.view.as_ref();
+        let current = self.region.or_else(|| self.selection());
+        let old = std::mem::replace(&mut self.painted, current);
+        let mut damage = Vec::new();
+        // The view starts dimmed. Only restore abandoned pixels and floating UI.
+        if let Some(r) = old {
+            damage.extend(selection::strips(
+                selection::expand(r, selection::MARGIN),
+                current,
+            ));
+        }
+        let floating = self.floating.take();
+        damage.extend(floating);
+        for &rect in &damage {
+            v.copy(&self.dim, Point(rect.x, rect.y), rect);
+        }
+        let Some(r) = current else {
+            return damage;
+        };
+        let sizing = self.region.is_none() || self.resize.is_some();
+        // During a resize, the interior common to both crops is already correct.
+        // On the first frame restore any toolbar that may have covered the image.
+        let keep = if sizing && floating != Some(self.bar) {
+            old.map(|prev| selection::expand(prev, -selection::MARGIN))
+        } else {
+            None
+        };
+        let preview = self.region.and_then(|_| self.preview());
+        for clip in selection::strips(r, keep) {
+            v.copy(&self.source, Point(clip.x, clip.y), clip);
+            if !self.doc.marks().is_empty() || preview.is_some() {
+                v.draw_region(clip, Point(0, 0), || {
+                    kakitashi_render::draw(
+                        v,
+                        &self.doc,
+                        self.edit.as_ref().and_then(|e| e.index),
+                        preview.as_ref(),
+                    );
+                });
+            }
+            damage.push(clip);
+        }
+        selection::frame(v, r, self.region.is_some() && self.edit.is_none());
+        damage.extend(selection::strips(
+            selection::expand(r, selection::MARGIN),
+            Some(selection::expand(r, -selection::MARGIN)),
+        ));
+        if sizing {
+            let y = if r.y >= 42 { r.y - 42 } else { r.y + r.h + 10 };
+            if y + 32 <= self.bounds.h && self.bounds.w >= 156 {
+                let x = r.x.min(self.bounds.w - 156);
+                let label = Rect {
+                    x,
+                    y,
+                    w: 156,
+                    h: 32,
+                };
+                v.fill(label, 0x332417);
                 v.label(
-                    p.offset(10, 4),
+                    Point(x + 10, y + 4),
                     &Font::new(16),
                     0xffffff,
                     &format!("{} × {} px", r.w, r.h),
                 );
-            } else if let Some(layer) = self.render(r, self.preview().as_ref()) {
-                v.copy(layer, at, Rect { x: 0, y: 0, ..r });
-                if self.edit.is_none() && !self.hide_bar {
-                    self.toolbar()
-                }
+                self.floating = Some(label);
             }
+        } else if self.edit.is_none() && !self.hide_bar {
+            self.toolbar();
+            self.floating = Some(self.bar);
         }
+        damage.extend(self.floating);
+        damage
     }
     fn toolbar(&self) {
         let v = &self.view;
@@ -235,19 +294,29 @@ impl Session {
             self.finish_edit();
             return Action::Refresh;
         }
+        if self.dragging() {
+            return Action::Wait;
+        }
         let Some(r) = self.region else {
-            self.drag = vec![p];
+            self.drag = vec![self.full().clamp(p)];
             return Action::Grab;
         };
         if !self.hide_bar && self.bar.contains(p) {
             return self.command(((p.0 - self.bar.x) / CELL) as usize);
         }
+        if let Some(handle) = self.handle(p) {
+            self.resize = Some(Resize {
+                handle,
+                start: p,
+                original: r,
+            });
+            return Action::Grab;
+        }
         if !r.contains(p) {
             return Action::Wait;
         }
-        let q = r.local(p);
         if self.tool == Tool::Text {
-            let text = self.doc.top(q).and_then(|i| {
+            let text = self.doc.top(p).and_then(|i| {
                 let m = &self.doc.marks()[i];
                 if let Shape::Text { origin, body, .. } = &m.shape {
                     Some((Some(i), *origin, m.style, body.as_str()))
@@ -258,18 +327,18 @@ impl Session {
             if text.is_some() && !double {
                 return Action::Wait;
             }
-            let (index, origin, style, body) = text.unwrap_or((None, q, self.style(), ""));
+            let (index, origin, style, body) = text.unwrap_or((None, p, self.style(), ""));
             self.edit = Edit::start(h, r, index, origin, style, body, &self.view);
             return Action::Refresh;
         }
         if self.tool == Tool::Erase {
-            self.doc.erase(q);
+            self.doc.erase(p);
         }
-        self.drag = vec![q];
+        self.drag = vec![p];
         Action::Grab
     }
     pub fn command(&mut self, i: usize) -> Action {
-        if self.region.is_none() || !self.drag.is_empty() {
+        if self.region.is_none() || self.dragging() {
             return Action::Wait;
         }
         match i {
@@ -324,11 +393,14 @@ impl Session {
         self.doc.has_history()
     }
     pub fn dragging(&self) -> bool {
-        !self.drag.is_empty()
+        self.resize.is_some() || !self.drag.is_empty()
     }
     // Losing mouse capture is not a mouse-up at the next cursor position.
     // End the current stroke at the last real sample; leave the EDIT intact.
     pub fn interrupt_drag(&mut self) {
+        if let Some(drag) = self.resize.take() {
+            self.bar = bar_at(self.bounds, self.region.unwrap(), drag.start);
+        }
         if self.region.is_some()
             && let Some(mark) = self.preview()
         {
@@ -353,18 +425,23 @@ impl Session {
         std::mem::take(&mut self.paused)
     }
     pub fn motion(&mut self, p: Point) {
+        if let Some(drag) = self.resize {
+            self.region = Some(drag.at(p, self.bounds));
+            return;
+        }
         let Some(&prev) = self.drag.last() else {
             return;
         };
-        let q = if let Some(r) = self.region {
-            r.local(r.clamp(p))
+        let q = if self.region.is_some() {
+            // Keep the real stroke beyond the crop; expanding can reveal it again.
+            self.full().clamp(p)
         } else {
             Point(p.0.clamp(0, self.bounds.w), p.1.clamp(0, self.bounds.h))
         };
         if prev == q {
             return;
         }
-        if self.region.is_some() && self.tool == Tool::Erase {
+        if self.tool == Tool::Erase && self.region.is_some_and(|r| r.contains(q)) {
             self.doc.erase(q);
         }
         if self.drag.len() > 1 && (self.region.is_none() || self.tool != Tool::Pen) {
@@ -377,15 +454,13 @@ impl Session {
             return Action::Wait;
         }
         self.motion(p);
-        if self.region.is_some() {
+        if self.resize.take().is_some() {
+            self.bar = bar_at(self.bounds, self.region.unwrap(), p);
+        } else if self.region.is_some() {
             if let Some(mark) = self.preview() {
                 self.doc.put(None, mark);
             }
         } else if let Some(r) = self.selection() {
-            self.layer = Surface::new(r.w, r.h);
-            if self.layer.is_none() {
-                return Action::Cancel(End::LayerFailed);
-            }
             self.region = Some(r);
             self.bar = bar_at(self.bounds, r, p);
         }
@@ -422,10 +497,15 @@ fn bar_at(bounds: Rect, r: Rect, p: Point) -> Rect {
             };
         }
     }
-    let mut y = r.y + r.h + 10;
-    if y + HEIGHT > screen.y + screen.h {
-        y = r.y - HEIGHT - 10
-    }
+    let bottom = screen.y + screen.h;
+    let y = if r.y + r.h + 10 + HEIGHT <= bottom {
+        r.y + r.h + 10
+    } else if r.y - HEIGHT - 10 >= screen.y {
+        r.y - HEIGHT - 10
+    } else {
+        // When the crop fills this monitor, leave its top handles reachable.
+        r.y.max(screen.y) + 10
+    };
     Rect {
         x: (r.x + (r.w - BAR) / 2).clamp(screen.x, screen.x + (screen.w - BAR).max(0)),
         y: y.clamp(screen.y, screen.y + (screen.h - HEIGHT).max(0)),
@@ -453,6 +533,150 @@ mod tests {
             Some(Frame { bounds, pixels })
         }
     }
+    fn pixel(s: &Surface, x: usize, y: usize) -> [u8; 4] {
+        let pos = 4 * (y * s.size().0 as usize + x);
+        s.pixels()[pos..pos + 4].try_into().unwrap()
+    }
+
+    #[test]
+    fn selection_and_resize_only_dim_the_exterior() {
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        let h = std::ptr::null_mut();
+        s.down(h, Point(20, 10), false);
+        s.motion(Point(140, 90));
+        s.paint();
+        assert_eq!(pixel(&s.view, 60, 50), [60, 50, 22, 255]);
+        assert_eq!(pixel(&s.view, 6, 50), [11, 33, 19, 255]);
+        assert_eq!(pixel(&s.view, 18, 50), [0, 0, 0, 255]);
+        assert_eq!(pixel(&s.view, 19, 50), [255, 255, 255, 255]);
+        s.up(Point(140, 90));
+        s.hide_bar = true;
+        s.paint();
+        assert_eq!(pixel(&s.view, 60, 50), [60, 50, 22, 255]);
+        assert_eq!(pixel(&s.view, 20, 50), [255, 255, 255, 255]);
+        assert!(matches!(s.down(h, Point(20, 50), false), Action::Grab));
+        s.paint();
+        s.motion(Point(80, 35));
+        let damage = s.paint();
+        assert!(!damage.iter().any(|r| r.contains(Point(110, 50))));
+        assert_eq!(pixel(&s.view, 60, 50), [38, 33, 19, 255]);
+        assert_eq!(pixel(&s.view, 110, 50), [110, 50, 22, 255]);
+        assert_eq!(pixel(&s.view, 20, 50), [18, 33, 19, 255]);
+        assert!(s.output().is_none());
+        s.motion(Point(0, 10));
+        s.paint();
+        assert_eq!(pixel(&s.view, 60, 50), [60, 50, 22, 255]);
+        assert_eq!(pixel(&s.view, 80, 50), [80, 50, 22, 255]);
+        s.up(Point(0, 10));
+        assert_eq!(
+            s.region.unwrap(),
+            Rect {
+                x: 0,
+                y: 10,
+                w: 140,
+                h: 80
+            }
+        );
+    }
+
+    #[test]
+    fn expanding_reveals_stroke_beyond_crop_and_text_keeps_its_origin() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow;
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        let parent = hidden_parent();
+        s.down(parent, Point(10, 5), false);
+        s.up(Point(90, 95));
+        s.hide_bar = true;
+        s.down(parent, Point(45, 70), false);
+        s.up(Point(130, 70));
+        s.paint();
+        assert_eq!(pixel(&s.view, 110, 70), [63, 43, 19, 255]);
+        s.down(parent, Point(90, 50), false);
+        s.motion(Point(145, 50));
+        s.paint();
+        assert_eq!(pixel(&s.view, 110, 70), [0x33, 0x49, 0xf4, 255]);
+        s.up(Point(145, 50));
+        let r = s.region.unwrap();
+        let origin = Point(30, 22);
+        s.edit = Edit::start(parent, r, None, origin, s.style(), "Text", &s.view);
+        s.finish_edit();
+        let before = s.render(r, None).unwrap().pixels();
+        s.hide_bar = true;
+        s.down(parent, Point(10, 50), false);
+        s.up(Point(36, 50));
+        s.command(3);
+        s.down(parent, Point(45, 27), true);
+        assert_eq!(s.edit.as_ref().unwrap().origin, origin);
+        s.finish_edit();
+        s.hide_bar = true;
+        s.down(parent, Point(36, 50), false);
+        s.up(Point(10, 50));
+        assert_eq!(s.region, Some(r));
+        assert_eq!(s.render(r, None).unwrap().pixels(), before);
+        unsafe {
+            DestroyWindow(parent);
+        }
+    }
+
+    #[test]
+    fn resize_crops_fixed_marks_and_leaves_undo_redo_intact() {
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        let h = std::ptr::null_mut();
+        s.down(h, Point(10, 5), false);
+        s.up(Point(150, 95));
+        s.hide_bar = true;
+        let original = s.region.unwrap();
+        s.down(h, Point(25, 35), false);
+        s.up(Point(125, 35));
+        let line = s.render(original, None).unwrap().pixels();
+        s.command(2);
+        s.down(h, Point(30, 50), false);
+        s.up(Point(55, 75));
+        let both = s.render(original, None).unwrap().pixels();
+        assert_ne!(line, both);
+        s.command(7);
+        s.down(h, Point(10, 5), false);
+        s.up(Point(70, 20));
+        let crop = s.region.unwrap();
+        assert_eq!(
+            crop,
+            Rect {
+                x: 70,
+                y: 20,
+                w: 80,
+                h: 75
+            }
+        );
+        s.command(8);
+        let cut = s.render(crop, None).unwrap();
+        assert_eq!(cut.size(), (80, 75));
+        let expected: Vec<_> = line
+            .as_chunks::<{ 140 * 4 }>()
+            .0
+            .iter()
+            .skip(15)
+            .flat_map(|row| row[60 * 4..].iter().copied())
+            .collect();
+        assert_eq!(cut.pixels(), expected);
+        s.paint();
+        assert_eq!(pixel(&s.view, 95, 35), pixel(&cut, 25, 15));
+        assert_eq!(pixel(&cut, 25, 15), [0x33, 0x49, 0xf4, 255]);
+        s.down(h, Point(70, 20), false);
+        s.motion(Point(10, 5));
+        assert!(matches!(s.pause(), Action::Refresh));
+        assert!(s.resume() && !s.dragging());
+        assert_eq!(s.region, Some(original));
+        assert_eq!(s.render(original, None).unwrap().pixels(), both);
+        s.hide_bar = true;
+        s.command(4);
+        s.down(h, Point(30, 50), false);
+        s.up(Point(30, 50));
+        assert_eq!(s.render(original, None).unwrap().pixels(), line);
+        s.command(7);
+        assert_eq!(s.render(original, None).unwrap().pixels(), both);
+        assert!(s.output().is_some());
+    }
+
     #[test]
     fn next_capture_keeps_brush_but_starts_with_pen() {
         let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
@@ -653,7 +877,7 @@ mod tests {
             Mark {
                 style,
                 shape: Shape::Text {
-                    origin: Point(4, 4),
+                    origin: Point(24, 14),
                     body,
                     size,
                 },

@@ -117,6 +117,23 @@ impl Surface {
     pub fn copy(&self, from: &Self, at: Point, r: Rect) -> bool {
         unsafe { from.blit(self.dc, at, r) }
     }
+    /// Draw using canvas coordinates within a destination clip (also for cropped output).
+    pub fn draw_region(&self, clip: Rect, origin: Point, draw: impl FnOnce()) -> bool {
+        unsafe {
+            let saved = SaveDC(self.dc);
+            if saved == 0 {
+                return false;
+            }
+            let ok = IntersectClipRect(self.dc, clip.x, clip.y, clip.x + clip.w, clip.y + clip.h)
+                != 0
+                && SetViewportOrgEx(self.dc, -origin.0, -origin.1, null_mut()) != 0;
+            if ok {
+                draw();
+            }
+            RestoreDC(self.dc, saved);
+            ok
+        }
+    }
     pub fn fill(&self, r: Rect, color: u32) {
         unsafe {
             let brush = GetStockObject(DC_BRUSH);

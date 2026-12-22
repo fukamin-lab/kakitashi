@@ -84,11 +84,12 @@ impl Edit {
     pub fn resize(&self, s: &Surface) {
         let Point(w, h) = s.measure(&self.font, &self.body());
         let a = self.area;
-        let Point(x, y) = self.origin;
-        let width = (w + 32).max(160).min(a.w - x);
-        let height = (h + 6).max(32).min(a.h - y);
+        // Origins are fixed on the virtual canvas, even for partially cropped text.
+        let Point(x, y) = a.clamp(self.origin);
+        let width = (w + 32).max(160).min(a.x + a.w - x);
+        let height = (h + 6).max(32).min(a.y + a.h - y);
         unsafe {
-            MoveWindow(self.hwnd, a.x + x, a.y + y, width, height, 1);
+            MoveWindow(self.hwnd, x, y, width, height, 1);
         }
     }
     pub fn body(&self) -> String {

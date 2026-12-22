@@ -51,6 +51,15 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                 return 0;
             }
             WM_ERASEBKGND => return 1,
+            // The overlay selects a cursor per handle on WM_MOUSEMOVE. Prevent
+            // DefWindowProc from restoring the class crosshair before each move.
+            WM_SETCURSOR
+                if w == hwnd as usize
+                    && l as u16 == HTCLIENT as u16
+                    && GetWindowLongPtrW(hwnd, GWLP_USERDATA) != 0 =>
+            {
+                return 1;
+            }
             WM_CTLCOLOREDIT => {
                 let dc = w as HDC;
                 let color = GetWindowLongPtrW(l as HWND, GWLP_USERDATA) as u32;
@@ -281,6 +290,7 @@ impl Host {
             );
             let requested = SetForegroundWindow(self.overlay) != 0;
             SetFocus(self.overlay);
+            SetCursor(LoadCursorW(null_mut(), IDC_CROSS));
             requested
         }
     }

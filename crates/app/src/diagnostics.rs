@@ -20,7 +20,6 @@ pub enum End {
     CancelButton,
     Escape,
     EscapeBackground,
-    LayerFailed,
     ImageFailed,
     ClipboardFailed,
     Copied,
