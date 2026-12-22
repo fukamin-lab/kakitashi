@@ -1,0 +1,5 @@
+# 日時(JST、概算)	種別	参照先	備考
+# J6 Esc 段階化の自己記録。独立走査とデスクトップ操作は未実施。
+2026-12-22T14:09	context	../thread-msg-minimal-impl.txt, ../thread-msg-decisions.txt, ../.goal-contract.json, MEMORY.md（該当なし）, 指定reader resolve, Second Brain 代替検索（該当なし）	J6 の本人決定。共通手順は同一 SHA ebb4fae3e89ead15277eb33320b58b309a5894db
+2026-12-22T14:10	local-read	crates/app/src/{main,session,edit,diagnostics}.rs, crates/platform/src/host.rs, docs/minimal.md, docs/ux/design-system.md, provenance/access-log/D13-return-astra-20261222.tsv	既存の入力欄、IME、背面登録と状態記録
+2026-12-22T14:14	local-build	Cargo.lock, target/j6/release/kakitashi.exe, target/release/{kakitashi.exe,kakitashi.pre-J6-9b9f953.exe}	オフライン試験、cargo deny、release ビルド、新旧ハッシュ照合
