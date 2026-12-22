@@ -22,6 +22,7 @@ use windows_sys::Win32::{
 
 const CAPTURE: i32 = 1;
 const RETRY: usize = 2;
+const CHECK_LOSS: usize = 5;
 
 fn notice(s: &str) {
     unsafe {
@@ -62,6 +63,10 @@ fn change(
     )
 }
 
+fn needs_return(paused: bool, state: WindowState) -> bool {
+    paused || !state.ready()
+}
+
 struct App {
     host: Host,
     path: Option<PathBuf>,
@@ -76,8 +81,47 @@ impl App {
         self.trace.record(event, draft, self.host.state(), sfg);
     }
     fn request_return(&mut self) {
+        // A missed activation event must not turn an existing session into a new capture.
+        let Some(s) = self.session.as_mut() else {
+            return;
+        };
+        if !needs_return(s.paused, self.host.state()) {
+            return;
+        }
+        if !s.paused {
+            s.interrupt_drag();
+            s.paused = true;
+            s.pending = false;
+            self.retry = None;
+            unsafe {
+                KillTimer(self.host.owner, RETRY);
+            }
+        }
+        unsafe {
+            KillTimer(self.host.owner, CHECK_LOSS);
+        }
         let result = self.host.request_return();
         self.record(Event::ReturnRequest, Some(result));
+        if !self.confirm_return() {
+            self.host.pause(true);
+            self.record(Event::ReturnFailed, None);
+            self.action(Action::Refresh);
+        }
+    }
+    fn confirm_return(&mut self) -> bool {
+        let Some(s) = self.session.as_mut() else {
+            return false;
+        };
+        if !s.paused || !self.host.resume(s.edit.as_ref().map(|e| e.hwnd)) {
+            return false;
+        }
+        unsafe {
+            KillTimer(self.host.owner, CHECK_LOSS);
+        }
+        s.resume();
+        self.record(Event::Resumed, None);
+        self.action(Action::Refresh);
+        true
     }
     fn reload(&mut self) {
         if self.path.is_none() {
@@ -116,17 +160,16 @@ impl App {
         }
     }
     fn capture(&mut self, backend: &dyn CaptureBackend, source: Event) {
-        if let Some(s) = &self.session {
-            let paused = s.paused;
+        if self.session.is_some() {
             self.record(source, None);
-            if paused {
-                self.request_return();
-            }
+            self.request_return();
             return;
         }
-        self.trace.start(self.path.as_deref());
+        if !matches!(source, Event::TrayMenu) {
+            self.trace.start(self.path.as_deref());
+            self.record(source, None);
+        }
         self.record(Event::Start, None);
-        self.record(source, None);
         let Some(s) = backend.capture().and_then(Session::new) else {
             self.record(Event::End(End::CaptureFailed), None);
             notice("画面を取得できません。");
@@ -151,6 +194,7 @@ impl App {
             self.record(Event::End(reason), None);
         }
         unsafe {
+            KillTimer(self.host.owner, CHECK_LOSS);
             KillTimer(self.host.owner, RETRY);
         }
         self.retry = None;
@@ -159,35 +203,36 @@ impl App {
     }
     fn activation(&mut self, active: bool) {
         self.record(if active { Event::Gain } else { Event::Loss }, None);
+        if active {
+            self.confirm_return();
+            return;
+        }
         let Some(s) = self.session.as_mut() else {
             return;
         };
-        if active {
-            if self.host.foreground() && s.resume() {
-                self.host.resume(s.edit.as_ref().map(|e| e.hwnd));
-                self.record(Event::Resumed, None);
-                self.action(Action::Refresh);
-            }
-            return;
-        }
         let action = s.pause();
         if matches!(action, Action::Refresh) {
-            // Never complete a queued clipboard write behind another app.
             unsafe {
                 KillTimer(self.host.owner, RETRY);
             }
             self.retry = None;
-            if self.host.foreground() {
-                // Loss and return can both be queued before we run.
-                s.resume();
-                self.host.resume(s.edit.as_ref().map(|e| e.hwnd));
-                self.record(Event::Resumed, None);
+            // A loss notification can precede the actual switch. Recheck
+            // once after the queued activation messages have settled.
+            if self.host.foreground()
+                && unsafe { SetTimer(self.host.owner, CHECK_LOSS, 120, None) } != 0
+            {
+                self.record(Event::CheckPending, None);
             } else {
-                self.host.pause();
-                self.record(Event::Kept, None);
+                self.settle_loss();
             }
         }
         self.action(action);
+    }
+    fn settle_loss(&mut self) {
+        if self.session.as_ref().is_some_and(|s| s.paused) && !self.confirm_return() {
+            self.host.pause(false);
+            self.record(Event::Kept, None);
+        }
     }
     fn publish(&mut self, clip: Clipboard, left: u8) {
         unsafe {
@@ -241,14 +286,24 @@ impl App {
     }
     fn tray(&mut self, event: u32) -> bool {
         if self.session.is_some() {
-            if event == WM_LBUTTONUP {
-                self.capture(&Gdi, Event::TrayLeft);
+            match event {
+                WM_LBUTTONUP => self.capture(&Gdi, Event::TrayLeft),
+                WM_RBUTTONUP => {
+                    let (choice, requested) = self.host.menu(true);
+                    self.record(Event::TrayMenu, Some(requested));
+                    if choice == RESUME_DRAFT {
+                        self.record(Event::TrayResume, None);
+                        self.request_return();
+                    }
+                }
+                _ => {}
             }
             return true;
         }
         let cmd = match event {
             WM_RBUTTONUP => {
-                let (choice, requested) = self.host.menu();
+                let (choice, requested) = self.host.menu(false);
+                self.trace.start(self.path.as_deref());
                 self.record(Event::TrayMenu, Some(requested));
                 choice
             }
@@ -307,6 +362,17 @@ impl App {
         }
         if msg.hwnd == h && msg.message == ACTIVATION {
             self.activation(msg.wParam != 0);
+            return true;
+        }
+        if s.paused
+            && msg.message == WM_KEYDOWN
+            && key == VK_ESCAPE
+            && (msg.hwnd == h
+                || s.edit
+                    .as_ref()
+                    .is_some_and(|e| msg.hwnd == e.hwnd && !e.composing()))
+        {
+            self.cancel(End::Escape);
             return true;
         }
         if s.paused {
@@ -414,6 +480,11 @@ impl App {
                             }
                             continue;
                         }
+                        WM_TIMER if msg.wParam == CHECK_LOSS => {
+                            KillTimer(self.host.owner, CHECK_LOSS);
+                            self.settle_loss();
+                            continue;
+                        }
                         WM_TIMER if msg.wParam == HIDE_NOTICE => {
                             self.host.hide_notice();
                             continue;
@@ -459,6 +530,19 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn retry_depends_on_real_window_state_not_only_pause_flag() {
+        for mask in 0..16 {
+            let state = WindowState {
+                visible: mask & 1 != 0,
+                minimized: mask & 2 != 0,
+                foreground: mask & 4 != 0,
+                escape_registered: false,
+            };
+            let paused = mask & 8 != 0;
+            assert_eq!(needs_return(paused, state), mask != 5);
+        }
+    }
     #[test]
     fn rollback_and_race() {
         let old = parse(kakitashi_store::DEFAULT);

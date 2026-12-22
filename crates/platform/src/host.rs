@@ -25,6 +25,7 @@ pub const ACTIVATION: u32 = WM_APP + 6;
 pub const INTERRUPT: u32 = WM_APP + 7;
 pub const PAUSED_ESCAPE: i32 = 3;
 pub const HIDE_NOTICE: usize = 4;
+pub const RESUME_DRAFT: i32 = 5;
 
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
@@ -207,16 +208,21 @@ impl Host {
         n.szTip[..tip.len()].copy_from_slice(&tip);
         unsafe { Shell_NotifyIconW(action, &n) != 0 }
     }
-    pub fn menu(&self) -> (i32, bool) {
+    pub fn menu(&self, draft: bool) -> (i32, bool) {
         unsafe {
             let menu = CreatePopupMenu();
-            for (id, name) in [
-                (1, "範囲を撮影"),
-                (2, "設定フォルダーを開く"),
-                (3, "設定を再読み込み"),
-                (4, "終了"),
-            ] {
-                AppendMenuW(menu, MF_STRING, id, wide(name).as_ptr());
+            let items: &[(i32, &str)] = if draft {
+                &[(RESUME_DRAFT, "下書きを再開")]
+            } else {
+                &[
+                    (1, "範囲を撮影"),
+                    (2, "設定フォルダーを開く"),
+                    (3, "設定を再読み込み"),
+                    (4, "終了"),
+                ]
+            };
+            for &(id, name) in items {
+                AppendMenuW(menu, MF_STRING, id as usize, wide(name).as_ptr());
             }
             let mut p = POINT::default();
             GetCursorPos(&mut p);
@@ -274,17 +280,19 @@ impl Host {
     }
     pub fn request_return(&self) -> bool {
         unsafe {
-            if IsIconic(self.overlay) != 0 {
+            // SW_RESTORE can activate the window itself. Still check the
+            // actual foreground after the explicit request in the caller.
+            let state = self.state();
+            if !state.visible {
+                ShowWindow(self.overlay, SW_SHOWNA);
+            }
+            if state.minimized || IsIconic(self.overlay) != 0 {
                 ShowWindow(self.overlay, SW_RESTORE);
             }
-            let requested = SetForegroundWindow(self.overlay) != 0;
-            if self.foreground() {
-                PostMessageW(self.overlay, ACTIVATION, 1, 0);
-            }
-            requested
+            SetForegroundWindow(self.overlay) != 0
         }
     }
-    pub fn pause(&mut self) {
+    pub fn pause(&mut self, failed: bool) {
         unsafe {
             if GetCapture() == self.overlay {
                 ReleaseCapture();
@@ -302,10 +310,13 @@ impl Host {
                 self.escape_registered =
                     RegisterHotKey(self.owner, PAUSED_ESCAPE, MOD_NOREPEAT, VK_ESCAPE as u32) != 0;
             }
-            self.flash(if self.escape_registered {
-                "別の画面に切り替わったため下書きを保持しました。Esc で破棄"
-            } else {
-                "下書きを保持しました。Esc が競合中です。戻ってから破棄できます"
+            self.flash(match (failed, self.escape_registered) {
+                (false, true) => {
+                    "下書きを保持。起動キーかトレイの「下書きを再開」で復帰。Esc で破棄"
+                }
+                (false, false) => "下書きを保持。起動キーかトレイで再開。Esc は競合中です",
+                (true, true) => "前面に戻れません。下書きは保持中。起動キーかトレイで再試行",
+                (true, false) => "復帰できません。下書きは保持中。トレイで再試行。Esc は競合中です",
             });
         }
     }
@@ -314,10 +325,12 @@ impl Host {
             self.escape_registered = false;
         }
     }
-    pub fn resume(&mut self, edit: Option<HWND>) {
-        self.release_escape();
+    pub fn resume(&mut self, edit: Option<HWND>) -> bool {
+        if !self.foreground() {
+            return false;
+        }
         unsafe {
-            SetWindowPos(
+            if SetWindowPos(
                 self.overlay,
                 HWND_TOPMOST,
                 0,
@@ -325,10 +338,19 @@ impl Host {
                 0,
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            );
+            ) == 0
+                || !self.foreground()
+            {
+                return false;
+            }
             SetFocus(edit.unwrap_or(self.overlay));
         }
+        if !self.foreground() {
+            return false;
+        }
+        self.release_escape();
         self.flash("画面の切り替え前の下書きを保持しました。続きから描けます");
+        true
     }
     // Separate non-activating window: the notice is never part of the document.
     fn flash(&self, text: &str) {
@@ -344,7 +366,7 @@ impl Host {
                 return;
             }
             let r = info.rcWork;
-            let width = 600.min(r.right - r.left);
+            let width = 680.min(r.right - r.left);
             SetWindowTextW(self.notice, wide(text).as_ptr());
             if SetTimer(self.owner, HIDE_NOTICE, 2400, None) != 0 {
                 SetWindowPos(

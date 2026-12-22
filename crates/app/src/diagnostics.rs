@@ -40,7 +40,10 @@ pub enum Event {
     Hotkey,
     TrayLeft,
     TrayMenu,
+    TrayResume,
+    CheckPending,
     ReturnRequest,
+    ReturnFailed,
     End(End),
 }
 
@@ -119,9 +122,16 @@ impl Trace {
     }
 }
 fn append(path: &Path, line: &str) -> io::Result<()> {
-    let mut file = OpenOptions::new().create(true).append(true).open(path)?;
-    if file.metadata()?.len() + line.len() as u64 > LIMIT {
+    use std::io::{Seek, SeekFrom};
+    // On Windows append-only access cannot reliably shorten an existing file.
+    let mut file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(path)?;
+    if file.seek(SeekFrom::End(0))? + line.len() as u64 > LIMIT {
         file.set_len(0)?;
+        file.rewind()?;
     }
     file.write_all(line.as_bytes())
 }
@@ -129,6 +139,43 @@ fn append(path: &Path, line: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn session_sequence_and_limit() {
+        let path = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("kakitashi-d13-test.log");
+        std::fs::File::create(&path).unwrap();
+        let mut trace = Trace {
+            path: Some(path.clone()),
+            ..Default::default()
+        };
+        trace.start(None);
+        let id = trace.id;
+        trace.record(Event::Loss, Draft::default(), WindowState::default(), None);
+        trace.record(
+            Event::End(End::NoDraft),
+            Draft::default(),
+            WindowState::default(),
+            None,
+        );
+        let lines = std::fs::read_to_string(&path).unwrap();
+        assert!(lines.starts_with(&format!("sid={id} seq=1 event=Loss")));
+        assert!(lines.contains(&format!("sid={id} seq=2 event=End end=NoDraft")));
+        trace.start(None);
+        assert!(trace.id > id);
+        OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(LIMIT)
+            .unwrap();
+        trace.record(Event::Start, Draft::default(), WindowState::default(), None);
+        let lines = std::fs::read_to_string(path).unwrap();
+        assert!(lines.starts_with(&format!("sid={} seq=1 event=Start", trace.id)));
+        assert_eq!(lines.lines().count(), 1);
+    }
     #[test]
     fn log_has_fixed_fields_and_no_payload() {
         let trace = Trace {
