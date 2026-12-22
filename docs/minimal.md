@@ -4,7 +4,7 @@ Windows 11 x64 向け、ローカル試用版。D13 版の Cua 実機試験は 5
 
 ## 起動からコピーまで
 
-1. `kakitashi/target/release/kakitashi.exe` を起動する。通知領域の青いアイコンに常駐する。二重起動はセッション単位の名前付き Mutex で防ぐ。
+1. `kakitashi/target/release/kakitashi.exe` を起動する。通知領域の青緑色のノートのアイコンに常駐する。二重起動はセッション単位の名前付き Mutex で防ぐ。
 2. **Win+Alt+S** またはアイコンの左クリックで画面を静止し、ドラッグで選ぶ。離すとその場で注釈できる。
 3. バーのペン、矢印、四角、文字、消すを選ぶ。数字の 1〜5 でも選べる。「色」と太さのボタンまたは 6、7 で切り替える。太さは文字の大きさにも反映する。バーが重なったときは Space を押している間だけ隠せる。
 4. 文字は選択範囲内をクリックして入力し、Shift+Enter で改行、Enter または入力欄外のクリックで確定する。文字ツールで既存の文字をダブルクリックすると再編集できる。消しゴムは触れた注釈をオブジェクト単位で消す。Ctrl+Z で戻し、Ctrl+Y または Ctrl+Shift+Z でやり直す。
@@ -96,7 +96,12 @@ cargo deny --offline check
 
 ## ローカル成果物
 
-2026-12-22 JST。J6 版 `8d83c38` は `--target-dir target/j6` でビルドし、通常パス `target/release/kakitashi.exe` に配置して照合した。572,928 bytes。
+2026-12-22 19:56 JST。アイコン更新版は `--target-dir target/icon` でビルドし、通常パスに配置。679,424 bytes。
+SHA-256 `2965F6C2433F57B2F905DD58E76AF636D2687CDB85B1217EA4D2B20A6A204080`。
+
+原本 [icon-source.webp](../assets/icon-source.webp) は変更せず、外周からつながる白地だけを透過した。変換時に sharp 0.35.5 の Lanczos3 で 16、20、24、32、40、48、64、128、256 px に縮小し、各 PNG を [kakitashi.ico](../assets/kakitashi.ico) に格納した。通常のビルドでは変換せず、Windows SDK の `rc.exe` で ICO を実行ファイルに埋め込む。トレイとオーバーレイも同じリソースを使う。
+
+2026-12-22 JST。アイコン更新前の J6 版（履歴書き換え前の `8d83c38`）は `target/release/kakitashi.pre-icon-8d83c38.exe` に保全した。572,928 bytes。
 SHA-256 `4C8D729F8D25F43CE0FC25AADB4EC938D7D89953A1E5DAEA2D62CCFAD11BA6E7`。
 
 D13 版（状態記録 `811bccd`、復帰処理・トレイ・ログ上限試験 `9b9f953`）は `target/release/kakitashi.pre-J6-9b9f953.exe` に保全した。572,928 bytes。

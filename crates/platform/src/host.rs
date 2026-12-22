@@ -135,15 +135,19 @@ impl Host {
             SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             let class = wide("Kakitashi.Region");
             let module = GetModuleHandleW(null());
+            // Resource 1 in crates/app/app.rc. The class icon is shared by Windows.
+            let resource = std::ptr::without_provenance::<u16>(1);
             let wc = WNDCLASSW {
                 lpfnWndProc: Some(proc),
                 hInstance: module,
+                hIcon: LoadIconW(module, resource),
                 lpszClassName: class.as_ptr(),
                 hCursor: LoadCursorW(null_mut(), IDC_CROSS),
                 style: CS_DBLCLKS,
                 ..Default::default()
             };
-            if RegisterClassW(&wc) == 0 {
+            if wc.hIcon.is_null() || RegisterClassW(&wc) == 0 {
+                CloseHandle(mutex);
                 return Err("ウィンドウを登録できません。");
             }
             let create = |ex| {
@@ -183,13 +187,28 @@ impl Host {
                 owner,
                 overlay,
                 mutex,
-                icon: icon(),
+                // Load a separate small frame for the tray and window switcher.
+                // Without LR_SHARED this handle belongs to Host.
+                icon: LoadImageW(
+                    module,
+                    resource,
+                    IMAGE_ICON,
+                    GetSystemMetrics(SM_CXSMICON),
+                    GetSystemMetrics(SM_CYSMICON),
+                    0,
+                ),
                 notice,
                 escape_registered: false,
             };
-            if owner.is_null() || overlay.is_null() || notice.is_null() || !host.tray(NIM_ADD) {
+            if owner.is_null()
+                || overlay.is_null()
+                || notice.is_null()
+                || host.icon.is_null()
+                || !host.tray(NIM_ADD)
+            {
                 return Err("トレイを開始できません。");
             }
+            SendMessageW(overlay, WM_SETICON, ICON_SMALL as _, host.icon as _);
             ImmAssociateContext(overlay, null_mut());
             Ok(Some(host))
         }
@@ -410,38 +429,5 @@ impl Drop for Host {
             DestroyIcon(self.icon);
             CloseHandle(self.mutex);
         }
-    }
-}
-fn icon() -> HICON {
-    // Own aperture and diagonal pen, in a 32px square.
-    let mut color = [0u32; 1024];
-    let mut mask = [255u8; 128];
-    for y in 0..32i32 {
-        for x in 0..32i32 {
-            let edge = x.min(31 - x).min(y).min(31 - y);
-            if edge < 1 || (edge < 4 && (x.min(31 - x) + y.min(31 - y)) < 6) {
-                continue;
-            }
-            let i = (y * 32 + x) as usize;
-            mask[i / 8] &= !(128 >> (i % 8));
-            let line = (x + y - 31).abs() <= 2 && (8..=23).contains(&x);
-            let corner = (5..=6).contains(&edge) && (x.min(31 - x) + y.min(31 - y)) < 18;
-            color[i] = if line || corner {
-                0xffffffff
-            } else {
-                0xff1267cf
-            };
-        }
-    }
-    unsafe {
-        CreateIcon(
-            null_mut(),
-            32,
-            32,
-            1,
-            32,
-            mask.as_ptr(),
-            color.as_ptr().cast(),
-        )
     }
 }

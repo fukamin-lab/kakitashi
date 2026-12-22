@@ -4,7 +4,7 @@
 
 | パス | 内容 |
 |---|---|
-| `ledger.toml` | 来歴台帳（1件＝1対象）。crate 530件＋手書き10件（repo 6、asset 1、tool 3）。2026-12-21T08:46 の再生成（G1a の部品候補を足した後）。crate 項目は生成物で手で直さない |
+| `ledger.toml` | 来歴台帳（1件＝1対象）。crate 530件＋手書き11件（repo 6、asset 1、tool 4）。2026-12-21T08:46 の生成分に、2026-12-22 にアイコン埋め込み用の Windows SDK rc.exe を追加。crate 項目は生成物で手で直さない |
 | `manual/*.toml` | 手で書く台帳項目（repo・tool・asset）と、クレートごとの扱い（`crate_override`：LICENSE 実物なしの扱い、ビルド時に外部ツールを呼ぶ依存の注記〔`build-tools.toml`、G1a U-6〕） |
 | `no-license-file.md` | LICENSE 実物なしクレートの一覧と扱い（生成物） |
 | `dependency-assets.md` | 依存の配布物の資産ファイルと `include_bytes!` の走査（5.5-2） |

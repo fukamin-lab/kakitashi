@@ -21,7 +21,7 @@ use std::process::ExitCode;
 const SUPPLEMENT_DIR: &str = "provenance/notices-supplement";
 const LEDGER: &str = "provenance/ledger.toml";
 const ALLOWLIST: &str = "assets/allowlist.toml";
-const ASSET_EXT: &[&str] = &["ttf", "otf", "ttc", "woff", "woff2", "ico", "cur", "svg", "png", "jpg", "jpeg", "bmp", "gif"];
+const ASSET_EXT: &[&str] = &["ttf", "otf", "ttc", "woff", "woff2", "ico", "cur", "svg", "png", "jpg", "jpeg", "bmp", "gif", "webp"];
 
 fn parse_list(v: &str) -> Vec<String> {
     let v = v.split("  #").next().unwrap_or(v);

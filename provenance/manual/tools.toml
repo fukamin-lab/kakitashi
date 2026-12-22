@@ -64,3 +64,22 @@ notice_file = "no"
 targets = "yes"
 sets = ["spikes", "main"]
 notes = "Cargo.lock に載らない標準ライブラリとその内部依存（PLAN-v2 5.4）。rust-toolchain.toml で 1.98.1 に固定。"
+
+[[entry]]
+kind = "tool"
+name = "Windows SDK Resource Compiler (rc.exe)"
+version = "10.0.26100.7705"
+source = "Microsoft Windows SDK 10.0.26100.0, bin/10.0.26100.0/x64/rc.exe"
+revision = "43da1503c262c30894c851589bf0155f8365d77e63a5f7bc13982320e3a6b42d"
+license_spdx = "LicenseRef-Microsoft-Windows-SDK"
+license_files = []
+evidence = "Windows Kits/10/Licenses/10.0.26100.0/sdk_license.rtf (SHA-256 0f4a26ac9dc50066f8a1bfeaaf3f092d1b9e4791df5487b9f3c31e7c3dc4d7f5)"
+checked_by = "Codex"
+checked_at = "2026-12-22T19:53+09:00"
+method = "Get-FileHash (SHA-256), FileVersion, Get-AuthenticodeSignature (Valid, Microsoft Corporation)"
+verdict = "allow"
+notice = "none"
+notice_file = "no"
+targets = "no"
+sets = ["tool"]
+notes = "ビルド時に app.rc からアイコンの .res を生成する。ツール本体と SDK のライセンス文書は同梱しない。原本と ICO のハッシュは assets/allowlist.toml に記録。"
