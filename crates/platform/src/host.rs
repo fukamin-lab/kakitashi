@@ -28,6 +28,7 @@ pub const INTERRUPT: u32 = WM_APP + 7;
 pub const PAUSED_ESCAPE: i32 = 3;
 pub const HIDE_NOTICE: usize = 4;
 pub const RESUME_DRAFT: i32 = 5;
+pub const RESIDENT_BUILD: &str = "Kakitashi.Resident.Build";
 
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
@@ -264,7 +265,7 @@ pub struct Host {
     escape_registered: bool,
 }
 impl Host {
-    pub fn start() -> Result<Option<Self>, &'static str> {
+    pub fn start(build: usize) -> Result<Option<Self>, &'static str> {
         unsafe {
             let mutex = CreateMutexW(null(), 0, wide("Local\\Kakitashi.Region").as_ptr());
             if mutex.is_null() {
@@ -310,6 +311,22 @@ impl Host {
                 )
             };
             let owner = create(WS_EX_TOOLWINDOW);
+            // Publish the build before the pair of windows can be mistaken for
+            // a pre-handover release by a simultaneous scheduled/manual start.
+            if owner.is_null() {
+                CloseHandle(mutex);
+                return Err("常駐ウィンドウを作成できません。");
+            }
+            if SetPropW(
+                owner,
+                wide(RESIDENT_BUILD).as_ptr(),
+                std::ptr::without_provenance_mut(build),
+            ) == 0
+            {
+                DestroyWindow(owner);
+                CloseHandle(mutex);
+                return Err("常駐版の識別に失敗しました。");
+            }
             // Keep a return target in Alt+Tab while another app is in front.
             let overlay = create(WS_EX_APPWINDOW | WS_EX_TOPMOST);
             let notice = CreateWindowExW(
@@ -344,12 +361,7 @@ impl Host {
                 notice_view: None,
                 escape_registered: false,
             };
-            if owner.is_null()
-                || overlay.is_null()
-                || notice.is_null()
-                || host.icon.is_null()
-                || !host.tray(NIM_ADD)
-            {
+            if overlay.is_null() || notice.is_null() || host.icon.is_null() || !host.tray(NIM_ADD) {
                 return Err("トレイを開始できません。");
             }
             SendMessageW(overlay, WM_SETICON, ICON_SMALL as _, host.icon as _);
@@ -618,6 +630,7 @@ impl Drop for Host {
             self.tray(NIM_DELETE);
             DestroyWindow(self.notice);
             DestroyWindow(self.overlay);
+            RemovePropW(self.owner, wide(RESIDENT_BUILD).as_ptr());
             DestroyWindow(self.owner);
             DestroyIcon(self.icon);
             CloseHandle(self.mutex);

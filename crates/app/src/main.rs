@@ -5,6 +5,7 @@ mod diagnostics;
 use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, ShowTrigger, Trace};
 mod edit;
 mod loupe;
+mod resident;
 mod selection;
 mod session;
 mod toolbar;
@@ -703,7 +704,12 @@ impl App {
                 }
             }
             3 => self.reload(),
-            4 => return false,
+            4 => {
+                if resident::remember_quit().is_err() {
+                    notice("終了状態を保存できません。定期起動で再開する可能性があります。");
+                }
+                return false;
+            }
             _ => {}
         }
         true
@@ -852,6 +858,12 @@ impl App {
                 }
                 if msg.hwnd == self.host.owner {
                     match msg.message {
+                        resident::HANDOVER => {
+                            if resident::accept(msg.wParam, msg.lParam, self.session.is_some()) {
+                                break;
+                            }
+                            continue;
+                        }
                         WM_TIMER if msg.wParam == SHOW_RETRY => continue, // stale after KillTimer
                         TRAY_EVENT => {
                             if !self.tray(msg.lParam as u32) {
@@ -903,7 +915,7 @@ impl App {
     }
 }
 fn main() {
-    match Host::start() {
+    match resident::start() {
         Ok(Some(host)) => App {
             host,
             path: None,

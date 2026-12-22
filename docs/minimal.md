@@ -9,7 +9,43 @@ Windows 11 x64 向け、ローカル試用版。D13 版の Cua 実機試験は 5
 3. バーのツールは左からペン（1）、矢印（2）、四角（3）、モザイク（8）、文字（4）、番号（9）、消す（5）。括弧内は数字キー。横に並ぶ [赤・青・黒・白](ux/design-system.md#c4-注釈の色のパレット) をクリックして直接選ぶ。数字キー 6 は未割り当て。線の見本を押すか 7 で 2・5・9 px を切り替える。太さは文字と番号の大きさにも反映する。バーが重なったときは Space を押している間だけ隠せる。
 4. 文字は選択範囲内をクリックして入力し、Shift+Enter で改行、Enter または入力欄外のクリックで確定する。文字ツールで既存の文字をダブルクリックすると再編集できる。消しゴムは触れた注釈をオブジェクト単位で消す。Ctrl+Z で戻し、Ctrl+Y または Ctrl+Shift+Z でやり直す。
 5. **コピー**、Enter、Ctrl+C のいずれかで選択範囲と注釈だけをコピーして閉じる。文字入力中の Ctrl+C は EDIT 内の操作。撮影した画像のファイル保存・履歴はない。
-6. 終了はトレイを右クリックして「終了」。
+6. トレイを右クリックして「終了」を選ぶと、次のサインインまたは手動起動まで自動復旧も休止する。
+
+### サインイン時の起動と常駐の復旧（Unit 8）
+
+リリース版をビルドした後、利用する本人の通常権限の PowerShell でリポジトリ直下から登録する。再実行すると同じタスクを更新して有効にする。リポジトリを移動したら新しい場所で再登録する。
+
+```powershell
+.\scripts\register-resident.ps1
+```
+
+- タスク スケジューラのルートに `Kakitashi-Resident-<本人の SID>` を登録する。本人のログオン時と、登録の 5 分後から 5 分間隔で、本人がログオン中の対話セッションでのみ実行する。パスワードは保存しない。
+- 実行対象は登録時の絶対パスの `target\release\kakitashi.exe --scheduled`。作業フォルダーは exe と同じ。GUI 版を直接起動するので、定期実行時にコンソールや別の監視プロセスは不要。バッテリー動作時も有効で、常駐の実行時間に上限を設けない。
+- タスクの重複実行は許可する。タスクから起動した常駐が生きていても、次の起動で新版を検出できるため。同じビルドなら後発だけが終了する。異常終了していれば次の実行で常駐を再開する。編集中の画像や下書きはディスクに保存しないため、プロセス終了をまたいで復元できない。
+- トレイの「終了」だけが `%LOCALAPPDATA%\kakitashi\quit-<セッション ID>.txt` に Windows のログオン時刻を記録する。自動起動時に同じセッション ID・ログオン時刻なら起動を見送る。次のログオンでは古い記録は効かず、同じ ID の古い記録を消す。通常の手動起動も現在の ID の記録を消す。ロック解除は再ログオンに含まない。記録に失敗した場合は終了時に警告し、定期実行で再起動する可能性がある。
+- ローカル版の新旧は exe に埋め込んだビルド時刻（ミリ秒）で判定する。PC の時計が正しいことを前提とし、同じ exe のコピーは同版として扱う。新版は旧版に終了を依頼し、最大 2.5 秒待ってから Mutex を再取得する。撮影中・下書き保持中は引き継がず、応答がない場合も強制終了しない。次の定期実行または手動起動で再試行できる。Unit 8 より前の版には、待機中のウィンドウと実行ファイル名を確認してから `WM_QUIT` を送る。
+- ポータブル設定でも終了記録と常駐ログはユーザー単位。診断は `%LOCALAPPDATA%\kakitashi\resident.log`（64 KiB 上限）に時刻、ビルド、事象名だけを記録する。例は `ScheduledStart`、`TrayQuit`、`ScheduledSuppressed`、`ManualStart`、`Duplicate`、`HandoverComplete`、`HandoverBusy`、`HandoverTimeout`。
+
+自動起動と定期復旧は PowerShell で制御する。無効化・登録解除だけでは現在の常駐は終了しない。今すぐ止める場合はトレイからも終了する。
+
+```powershell
+$name = 'Kakitashi-Resident-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+Disable-ScheduledTask -TaskName $name
+```
+
+再び有効にする場合は次を実行する。
+
+```powershell
+Enable-ScheduledTask -TaskName ('Kakitashi-Resident-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+```
+
+登録を解除する場合は次を実行する。
+
+```powershell
+Unregister-ScheduledTask -TaskName ('Kakitashi-Resident-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) -Confirm:$false
+```
+
+実装時の参照資料（2026-12-23）　Microsoft Learn の [タスクの登録](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskfolder-registertaskdefinition) と [WTSINFOW](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/ns-wtsapi32-wtsinfow)。
 
 ### 操作バーと通知（Unit 6）
 
@@ -191,4 +227,4 @@ D13 版（状態記録 `811bccd`、復帰処理・トレイ・ログ上限試験
 SHA-256 `BEF744895B7319AD48D6F319D561FABCE0D3C5FC8E55A33C8BB10E5929CD2EA1`。
 
 D13 の復帰修正前の版は `target/release/kakitashi.pre-return-4ceda5c.exe` に保全している。
-旧版のプロセスは停止していない。切り替えるときは編集中の内容を先にコピーし、トレイの「終了」から旧版を終了して通常の exe を起動する。
+旧版から切り替える際は編集中の内容を先にコピーする。常駐の引き継ぎ条件は「サインイン時の起動と常駐の復旧」を参照。

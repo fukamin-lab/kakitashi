@@ -191,7 +191,7 @@ impl Trace {
         )
     }
 }
-fn append(path: &Path, line: &str) -> io::Result<()> {
+pub(crate) fn append(path: &Path, line: &str) -> io::Result<()> {
     use std::io::{Seek, SeekFrom};
     // On Windows append-only access cannot reliably shorten an existing file.
     let mut file = OpenOptions::new()

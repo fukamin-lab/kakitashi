@@ -28,6 +28,16 @@ fn sdk_rc() -> Option<PathBuf> {
 }
 
 fn main() {
+    // Local releases share a package version. Stamp the build, not the
+    // installed file: copying the same exe must not trigger a handover.
+    for path in ["..", "../../Cargo.toml", "../../Cargo.lock"] {
+        println!("cargo::rerun-if-changed={path}");
+    }
+    let build = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis();
+    println!("cargo::rustc-env=KAKITASHI_BUILD={build}");
     println!("cargo::rerun-if-changed=app.rc");
     println!("cargo::rerun-if-changed=../../assets/kakitashi.ico");
     println!("cargo::rerun-if-env-changed=WindowsSdkDir");
