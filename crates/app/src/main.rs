@@ -136,6 +136,19 @@ fn needs_return(paused: bool, state: WindowState) -> bool {
     paused || !state.ready()
 }
 
+// Opening (including ShowPending cancellation) is handled before dispatch.
+// A background press only resumes, even if a crop is already fixed.
+fn active_capture(s: &mut Session, source: Event, state: WindowState) -> Action {
+    if !matches!(source, Event::Hotkey) || needs_return(s.paused, state) {
+        Action::RequestReturn
+    } else if s.edit.is_some() || s.pending() {
+        Action::Wait
+    } else {
+        // The corner button's command also rejects missing crops and drags.
+        s.command(Command::Copy)
+    }
+}
+
 fn foreground_kind(current: HWND, original: HWND, overlay: HWND) -> Foreground {
     if current.is_null() {
         Foreground::None
@@ -362,9 +375,10 @@ impl App {
         }
     }
     fn capture(&mut self, backend: &dyn CaptureBackend, source: Event) {
-        if self.session.is_some() {
+        if let Some(s) = self.session.as_mut() {
+            let action = active_capture(s, source, self.host.state());
             self.record(source, None);
-            self.request_return();
+            self.action(action);
             return;
         }
         let started = Instant::now();
@@ -653,6 +667,7 @@ impl App {
         };
         match a {
             Action::Cancel(reason) => self.cancel(reason),
+            Action::RequestReturn => self.request_return(),
             Action::Wait => {}
             Action::Copy | Action::RetryCopy => {
                 let owner = self.host.owner;

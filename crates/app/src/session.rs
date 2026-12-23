@@ -65,6 +65,7 @@ pub enum CopyFailure {
 
 pub enum Action {
     Refresh,
+    RequestReturn,
     EscapeTextCancel,
     Reselect,
     MaskFailed,
@@ -620,6 +621,18 @@ mod tests {
             Some(Frame { bounds, pixels })
         }
     }
+    fn launch(s: &mut Session) -> Action {
+        crate::active_capture(
+            s,
+            crate::Event::Hotkey,
+            crate::WindowState {
+                visible: true,
+                foreground: true,
+                ..Default::default()
+            },
+        )
+    }
+
     fn pixel(s: &Surface, x: usize, y: usize) -> [u8; 4] {
         let pos = 4 * (y * s.size().0 as usize + x);
         s.pixels()[pos..pos + 4].try_into().unwrap()
@@ -702,6 +715,75 @@ mod tests {
     }
 
     #[test]
+    fn launch_key_requires_a_fixed_crop_and_a_finished_drag() {
+        let h = std::ptr::null_mut();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        assert!(matches!(launch(&mut s), Action::Wait));
+        s.down(h, Point(10, 5), false);
+        s.motion(Point(150, 95));
+        assert!(matches!(launch(&mut s), Action::Wait));
+        s.up(Point(150, 95));
+        assert!(matches!(launch(&mut s), Action::Copy));
+        s.hide_bar = true;
+        for (from, to) in [
+            (Point(25, 35), Point(125, 35)),
+            (Point(10, 5), Point(20, 10)),
+        ] {
+            s.down(h, from, false);
+            s.motion(to);
+            assert!(matches!(launch(&mut s), Action::Wait));
+            assert!(s.dragging());
+            s.up(to);
+            assert!(matches!(launch(&mut s), Action::Copy));
+        }
+        assert!(matches!(s.command(Command::Reselect), Action::Reselect));
+        assert!(matches!(launch(&mut s), Action::Wait));
+        s.down(h, Point(0, 0), false);
+        assert!(matches!(launch(&mut s), Action::Wait));
+        s.up(Point(160, 100));
+        assert!(matches!(launch(&mut s), Action::Copy));
+        assert_eq!(s.doc.marks().len(), 1);
+    }
+
+    #[test]
+    fn only_a_fresh_foreground_hotkey_requests_copy() {
+        use crate::{Event, WindowState, active_capture, eisu_repeat};
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        s.region = Some(s.full());
+        let ready = WindowState {
+            visible: true,
+            foreground: true,
+            ..Default::default()
+        };
+        assert!(matches!(
+            active_capture(&mut s, Event::TrayLeft, ready),
+            Action::RequestReturn
+        ));
+        let background = WindowState {
+            foreground: false,
+            ..ready
+        };
+        assert!(matches!(
+            active_capture(&mut s, Event::Hotkey, background),
+            Action::RequestReturn
+        ));
+        let mut last = Some(1000);
+        let mut press = |time| (!eisu_repeat(&mut last, time, 1)).then(|| launch(&mut s));
+        assert!(press(1599).is_none());
+        assert!(press(1600).is_none());
+        assert!(matches!(press(2200), Some(Action::Copy)));
+        assert!(matches!(
+            s.copy_step(false, Attempt::Busy, || true),
+            Action::Refresh
+        ));
+        assert!(matches!(launch(&mut s), Action::Wait));
+        assert!(matches!(
+            s.copy_step(true, |_| Attempt::Done, || panic!()),
+            Action::Copied
+        ));
+    }
+
+    #[test]
     fn clipboard_failure_keeps_marks_and_history_until_retry_succeeds() {
         let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
         let r = s.full();
@@ -718,9 +800,11 @@ mod tests {
             WriteFailure::WritePartial,
             WriteFailure::CloseFailed,
         ] {
+            assert!(matches!(launch(&mut s), Action::Copy));
             let action = s.copy_step(false, |_| Attempt::Failed(error), || panic!());
             assert!(matches!(action,Action::CopyFailed(CopyFailure::Clipboard(e)) if e==error));
             assert!(s.paused && !s.pending());
+            assert!(matches!(launch(&mut s), Action::RequestReturn));
             assert_eq!(s.region, Some(r));
             assert!(matches!(
                 s.copy_step(true, |_| panic!(), || panic!()),
@@ -991,6 +1075,7 @@ mod tests {
         let copy = s.actions.center(Command::Copy);
         let cancel = s.actions.center(Command::Cancel);
         assert!(matches!(s.down(h, copy, false), Action::Copy));
+        assert!(matches!(launch(&mut s), Action::Copy));
         assert!(matches!(
             s.down(h, cancel, false),
             Action::Cancel(End::CancelButton)
@@ -1344,6 +1429,7 @@ mod tests {
         s.doc.undo();
         for index in [None, Some(0)] {
             s.edit = Edit::start(parent, r, index, Point(1, 1), s.style(), "未確定", &s.view);
+            assert!(matches!(launch(&mut s), Action::Wait));
             assert!(matches!(s.escape(false, true), Action::Wait));
             assert!(s.edit.is_some());
             assert!(matches!(s.escape(false, false), Action::EscapeTextCancel));
