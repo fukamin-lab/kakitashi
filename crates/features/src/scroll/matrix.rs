@@ -423,3 +423,5 @@ macro_rules! corpus {
     )*}
 }
 corpus!(article, code, chat, table, sparse, photo, samerows);
+
+mod regimes;
