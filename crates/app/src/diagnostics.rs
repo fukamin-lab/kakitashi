@@ -86,6 +86,7 @@ pub enum Event {
     Gain,
     Interrupted,
     EscapeTextCancel,
+    Reselect,
     Kept,
     Resumed,
     Hotkey,
@@ -223,6 +224,12 @@ mod tests {
         };
         trace.start(None);
         let id = trace.id;
+        trace.record(
+            Event::Reselect,
+            Draft::default(),
+            WindowState::default(),
+            None,
+        );
         trace.record(Event::Loss, Draft::default(), WindowState::default(), None);
         trace.record(
             Event::End(End::NoDraft),
@@ -231,8 +238,9 @@ mod tests {
             None,
         );
         let lines = std::fs::read_to_string(&path).unwrap();
-        assert!(lines.starts_with(&format!("sid={id} seq=1 event=Loss")));
-        assert!(lines.contains(&format!("sid={id} seq=2 event=End end=NoDraft")));
+        assert!(lines.starts_with(&format!("sid={id} seq=1 event=Reselect end=-")));
+        assert!(lines.contains(&format!("sid={id} seq=2 event=Loss")));
+        assert!(lines.contains(&format!("sid={id} seq=3 event=End end=NoDraft")));
         trace.start(None);
         assert!(trace.id > id);
         OpenOptions::new()

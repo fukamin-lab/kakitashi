@@ -24,6 +24,7 @@ pub enum Command {
     Undo,
     Redo,
     Copy,
+    Reselect,
     Cancel,
 }
 use Command::Select;
@@ -65,6 +66,7 @@ pub enum CopyFailure {
 pub enum Action {
     Refresh,
     EscapeTextCancel,
+    Reselect,
     MaskFailed,
     Copy,
     RetryCopy,
@@ -457,6 +459,18 @@ impl Session {
             Command::Undo => self.doc.undo(),
             Command::Redo => self.doc.redo(),
             Command::Copy => return Action::Copy,
+            Command::Reselect => {
+                if self.edit.is_some() || self.pending() || self.paused {
+                    return Action::Wait;
+                }
+                // Only the crop changes. Keep the old damage rectangles until
+                // paint() restores the dimmed frame under both panels.
+                self.region = None;
+                self.bar = Toolbar::default();
+                self.actions = Toolbar::default();
+                self.hide_bar = false;
+                return Action::Reselect;
+            }
             Command::Cancel => return Action::Cancel(End::CancelButton),
         }
         Action::Refresh
@@ -530,9 +544,8 @@ impl Session {
             return Action::Wait;
         }
         self.interrupt_drag();
-        if self.region.is_none()
-            || !(self.copy_started || self.doc.has_history() || self.edit.is_some())
-        {
+        // Between crops a draft may have no region, even with redo-only history.
+        if !(self.copy_started || self.doc.has_history() || self.edit.is_some()) {
             return Action::Cancel(End::NoDraft);
         }
         self.hold();
@@ -1004,6 +1017,94 @@ mod tests {
         s.paint();
         assert_eq!(s.action_damage, Some(tracked));
         assert_eq!(intersection(tracked, s.bar.bounds), None);
+    }
+
+    fn reselect(s: &mut Session) {
+        let button = s.actions.center(Command::Reselect);
+        assert!(matches!(
+            s.down(std::ptr::null_mut(), button, false),
+            Action::Reselect
+        ));
+        s.paint();
+        assert!(s.region.is_none() && !s.dragging());
+        assert!(s.floating.is_none() && s.action_bounds().is_none());
+        assert_eq!(s.view.pixels(), s.dim.pixels());
+        assert!(s.output().is_err());
+    }
+
+    #[test]
+    fn empty_reselection_accepts_a_new_drag_or_escape() {
+        let h = std::ptr::null_mut();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        s.down(h, Point(0, 0), false);
+        s.up(Point(160, 100));
+        s.paint();
+        reselect(&mut s);
+        assert!(!s.has_history());
+        assert!(matches!(s.down(h, Point(110, 70), false), Action::Grab));
+        s.up(Point(40, 20));
+        assert_eq!(
+            s.region,
+            Some(Rect {
+                x: 40,
+                y: 20,
+                w: 70,
+                h: 50
+            })
+        );
+        s.paint();
+        reselect(&mut s);
+        assert!(matches!(
+            s.escape(false, false),
+            Action::Cancel(End::Escape)
+        ));
+    }
+
+    #[test]
+    fn reselect_keeps_coordinates_and_history_across_focus_loss_and_multiple_crops() {
+        let h = std::ptr::null_mut();
+        let mut s = Session::new(Pattern.capture().unwrap(), Brush::default()).unwrap();
+        let start = Point(10, 5);
+        let end = Point(150, 95);
+        s.down(h, start, false);
+        s.up(end);
+        let original = s.region.unwrap();
+        let blank = s.render(original, None).unwrap().pixels();
+        s.hide_bar = true;
+        s.down(h, Point(25, 30), false);
+        s.up(Point(60, 30));
+        let ink = s.render(original, None).unwrap().pixels();
+        assert_ne!(ink, blank);
+        s.hide_bar = false;
+        s.paint();
+        reselect(&mut s);
+        s.down(h, start, false);
+        s.up(end);
+        assert_eq!(s.render(s.region.unwrap(), None).unwrap().pixels(), ink);
+        s.command(Command::Undo);
+        assert_eq!(s.render(original, None).unwrap().pixels(), blank);
+        s.paint();
+        reselect(&mut s);
+        // Losing foreground with just a redo stack must still keep the draft.
+        assert!(matches!(s.pause(), Action::Refresh));
+        assert!(s.resume());
+        s.down(h, Point(90, 45), false);
+        s.up(end);
+        let disjoint = s.region.unwrap();
+        let before_redo = s.render(disjoint, None).unwrap().pixels();
+        s.command(Command::Redo);
+        assert_eq!(s.render(disjoint, None).unwrap().pixels(), before_redo);
+        assert_eq!(s.doc.marks().len(), 1);
+        s.paint();
+        reselect(&mut s);
+        s.down(h, start, false);
+        s.motion(Point(80, 60));
+        assert!(matches!(s.pause(), Action::Refresh));
+        assert!(s.resume() && !s.dragging() && s.region.is_none());
+        s.down(h, start, false);
+        s.up(end);
+        assert_eq!(s.render(s.region.unwrap(), None).unwrap().pixels(), ink);
+        assert_eq!(s.doc.marks().len(), 1);
     }
 
     #[test]

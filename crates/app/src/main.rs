@@ -618,6 +618,14 @@ impl App {
                     .flash("モザイクを準備できません。ツールは変更していません。");
                 self.host.avoid_notice_overlap(s.action_bounds());
             }
+            Action::Reselect => {
+                if s.has_history() {
+                    self.host
+                        .flash("注釈の履歴を保持しました。新しい範囲をドラッグしてください。");
+                }
+                self.record(Event::Reselect, None);
+                self.action(Action::Refresh);
+            }
             Action::Refresh | Action::Grab | Action::EscapeTextCancel => {
                 if s.brush != self.brush {
                     self.brush = s.brush;
@@ -634,6 +642,9 @@ impl App {
                 self.host.avoid_notice_overlap(s.action_bounds());
                 unsafe {
                     if matches!(a, Action::Grab) {
+                        if s.region.is_none() {
+                            self.host.hide_notice();
+                        }
                         SetCapture(self.host.overlay);
                     }
                     for r in damage {

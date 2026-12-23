@@ -43,6 +43,7 @@ fn label(command: Command, pending: bool, width: &str) -> &str {
         Redo => "やり直す",
         Copy if pending => "待機中",
         Copy => "コピー",
+        Reselect => "範囲を再選択",
         Cancel => "取消",
         Swatch(_) => "",
     }
@@ -52,6 +53,7 @@ fn label(command: Command, pending: bool, width: &str) -> &str {
 pub struct Toolbar {
     pub bounds: Rect,
     dpi: i32,
+    wrap_limit: i32,
     items: Vec<(Command, Rect)>,
 }
 
@@ -76,10 +78,11 @@ impl Toolbar {
     fn anchor_on(&mut self, view: &Surface, screen: Rect, r: Rect, mut dpi: i32) {
         // Reuse measured button widths during resize, including the waiting label.
         loop {
-            if self.dpi != dpi {
-                *self = Self::wrap(view, i32::MAX, dpi, &[Copy, Cancel]);
+            if self.dpi != dpi || self.wrap_limit != screen.w {
+                *self = Self::wrap(view, screen.w, dpi, &[Copy, Reselect, Cancel]);
             }
-            if self.bounds.w <= screen.w && self.bounds.h <= screen.h {
+            // Wrap first. On tiny desktops leave room for the editing bar too.
+            if self.bounds.w <= screen.w && self.bounds.h + px(64, dpi) <= screen.h {
                 break;
             }
             if dpi <= 1 {
@@ -255,7 +258,7 @@ impl Toolbar {
                 2 * pad + d(20) + gap + text
             };
             if x > pad {
-                let space = if matches!(command, Swatch(_) | Undo | Copy | Cancel) {
+                let space = if matches!(command, Swatch(_) | Undo | Reselect | Cancel) {
                     d(12)
                 } else {
                     gap
@@ -293,6 +296,7 @@ impl Toolbar {
                 h: y + h + pad,
             },
             dpi,
+            wrap_limit: limit,
             items,
         }
     }
@@ -456,6 +460,15 @@ fn glyph(v: &Surface, command: Command, Point(x, y): Point, dpi: i32, width: i32
             line(&[(4, 13), (2, 13), (2, 2), (13, 2), (13, 4)]);
             line(&[(7, 7), (18, 7), (18, 18), (7, 18), (7, 7)]);
         }
+        Reselect => {
+            // Four corners of a new selection, distinct from a drawn box.
+            line(&[(2, 7), (2, 2), (7, 2)]);
+            line(&[(13, 2), (18, 2), (18, 7)]);
+            line(&[(18, 13), (18, 18), (13, 18)]);
+            line(&[(7, 18), (2, 18), (2, 13)]);
+            line(&[(7, 10), (13, 10)]);
+            line(&[(10, 7), (10, 13)]);
+        }
         Cancel => {
             line(&[(3, 3), (17, 17)]);
             line(&[(17, 3), (3, 17)]);
@@ -528,8 +541,9 @@ mod tests {
         };
         let mut place = |r: Rect| {
             panel.anchor_on(&v, screen, r, 120);
-            assert_eq!(panel.items.len(), 2);
-            assert!(panel.center(Copy).0 < panel.center(Cancel).0);
+            assert_eq!(panel.items.len(), 3);
+            assert!(panel.center(Copy).0 < panel.center(Reselect).0);
+            assert!(panel.center(Reselect).0 < panel.center(Cancel).0);
             for &(c, rect) in &panel.items {
                 assert_eq!(rect.h, 40);
                 assert!(panel.hit(panel.center(c)) == Some(c));
@@ -578,7 +592,7 @@ mod tests {
     }
 
     #[test]
-    fn tools_leave_both_corner_buttons_clickable_even_on_narrow_screens() {
+    fn tools_leave_all_three_corner_buttons_clickable_even_on_narrow_screens() {
         let v = Surface::new(1, 1).unwrap();
         let mut panel = Toolbar::default();
         for (w, h, dpi) in [
@@ -610,7 +624,7 @@ mod tests {
                 assert_eq!(intersection(bar.bounds, panel.bounds), None);
                 assert_eq!(intersection(bar.bounds, screen), Some(bar.bounds));
                 assert_eq!(intersection(panel.bounds, screen), Some(panel.bounds));
-                for c in [Copy, Cancel] {
+                for c in [Copy, Reselect, Cancel] {
                     assert!(panel.hit(panel.center(c)) == Some(c));
                     assert!(!bar.items.iter().any(|&(cmd, _)| cmd == c));
                 }
