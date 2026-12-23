@@ -45,6 +45,8 @@ pub struct Session {
     drag: Vec<Point>,
     pub edit: Option<Edit>,
     bar: Toolbar,
+    actions: Toolbar,
+    action_damage: Option<Rect>,
     pub hide_bar: bool,
     retry: Option<(Clipboard, u8)>,
     // Once the user asked for output, even a bare selection is worth retrying.
@@ -106,6 +108,8 @@ impl Session {
             drag: vec![],
             edit: None,
             bar: Toolbar::default(),
+            actions: Toolbar::default(),
+            action_damage: None,
             hide_bar: false,
             retry: None,
             copy_started: false,
@@ -212,11 +216,27 @@ impl Session {
         self.suspend();
         Action::CopyFailed(reason)
     }
+    fn layout_controls(&mut self, region: Rect) {
+        self.actions.anchor(&self.view, self.bounds, region);
+        self.bar = Toolbar::at(&self.view, self.bounds, region, self.actions.bounds);
+    }
+
+    fn panel_at(&self, p: Point) -> Option<&Toolbar> {
+        [&self.actions, &self.bar]
+            .into_iter()
+            .find(|bar| !self.hide_bar && bar.bounds.contains(p))
+    }
+
+    pub fn action_bounds(&self) -> Option<Rect> {
+        self.action_damage.map(|r| Rect {
+            x: self.bounds.x + r.x,
+            y: self.bounds.y + r.y,
+            ..r
+        })
+    }
+
     fn handle(&self, p: Point) -> Option<Handle> {
-        if self.edit.is_some()
-            || !self.drag.is_empty()
-            || (!self.hide_bar && self.bar.bounds.contains(p))
-        {
+        if self.edit.is_some() || !self.drag.is_empty() || self.panel_at(p).is_some() {
             return None;
         }
         Handle::hit(self.region?, p)
@@ -275,8 +295,8 @@ impl Session {
                 current,
             ));
         }
-        let floating = self.floating.take();
-        damage.extend(floating);
+        let floating = [self.floating.take(), self.action_damage.take()];
+        damage.extend(floating.into_iter().flatten());
         for &rect in &damage {
             v.copy(&self.dim, Point(rect.x, rect.y), rect);
         }
@@ -287,9 +307,10 @@ impl Session {
             let keep = cursor
                 .and(old)
                 .map(|prev| selection::expand(prev, -selection::MARGIN));
-            let covered = keep
-                .and_then(|k| intersection(k, floating?))
-                .and_then(|part| intersection(part, r));
+            let covered = floating
+                .into_iter()
+                .flatten()
+                .filter_map(|panel| intersection(intersection(keep?, panel)?, r));
             let preview = self.region.and_then(|_| self.preview());
             for clip in selection::strips(r, keep).into_iter().chain(covered) {
                 v.copy(&self.source, Point(clip.x, clip.y), clip);
@@ -327,7 +348,27 @@ impl Session {
             self.bar.paint(v, self.tool, self.brush, self.pending());
             self.floating = Some(self.bar.bounds);
         }
+        if let Some(r) = self.region
+            && self.edit.is_none()
+            && !self.hide_bar
+            && !self.paused
+        {
+            if self.resize.is_some() {
+                self.actions.anchor(v, self.bounds, r);
+            }
+            let rect = self.actions.bounds;
+            if rect.w > 0
+                && !self
+                    .floating
+                    .is_some_and(|other| intersection(rect, other).is_some())
+                && !cursor.is_some_and(|p| selection::expand(rect, 6).contains(p))
+            {
+                self.actions.paint(v, self.tool, self.brush, self.pending());
+                self.action_damage = Some(rect);
+            }
+        }
         damage.extend(self.floating);
+        damage.extend(self.action_damage);
         damage
     }
     pub fn down(&mut self, h: HWND, p: Point, double: bool) -> Action {
@@ -342,8 +383,8 @@ impl Session {
             self.drag = vec![self.full().clamp(p)];
             return Action::Grab;
         };
-        if !self.hide_bar && self.bar.bounds.contains(p) {
-            return match self.bar.hit(p) {
+        if let Some(panel) = self.panel_at(p) {
+            return match panel.hit(p) {
                 Some(command) => self.command(command),
                 None => Action::Wait,
             };
@@ -466,7 +507,7 @@ impl Session {
     // End the current stroke at the last real sample; leave the EDIT intact.
     pub fn interrupt_drag(&mut self) {
         if self.resize.take().is_some() {
-            self.bar = Toolbar::at(&self.view, self.bounds, self.region.unwrap());
+            self.layout_controls(self.region.unwrap());
         }
         if self.region.is_some()
             && let Some(mark) = self.preview()
@@ -532,14 +573,14 @@ impl Session {
         }
         self.motion(p);
         if self.resize.take().is_some() {
-            self.bar = Toolbar::at(&self.view, self.bounds, self.region.unwrap());
+            self.layout_controls(self.region.unwrap());
         } else if self.region.is_some() {
             if let Some(mark) = self.preview() {
                 self.doc.put(None, mark);
             }
         } else if let Some(r) = self.selection() {
             self.region = Some(r);
-            self.bar = Toolbar::at(&self.view, self.bounds, r);
+            self.layout_controls(r);
         }
         self.drag.clear();
         Action::Refresh
@@ -906,6 +947,63 @@ mod tests {
         let output = s.render(s.region.unwrap(), None).unwrap();
         assert_eq!(pixel(&output, 400, 105), ink);
         assert_eq!(pixel(&output, 35, 20), [21, 80, 135, 255]);
+    }
+
+    #[test]
+    fn corner_buttons_dispatch_only_in_editing_and_never_enter_output() {
+        let h = std::ptr::null_mut();
+        let mut s = Session::new(
+            Frame {
+                bounds: Rect {
+                    x: 0,
+                    y: 0,
+                    w: 1024,
+                    h: 768,
+                },
+                pixels: [12, 40, 90, 255].repeat(1024 * 768),
+            },
+            Brush::default(),
+        )
+        .unwrap();
+        s.down(h, Point(0, 0), false);
+        s.motion(Point(1024, 768));
+        s.paint();
+        assert!(s.action_bounds().is_none());
+        s.up(Point(1024, 768));
+        s.paint();
+        let r = s.region.unwrap();
+        let buttons = s.action_bounds().unwrap();
+        assert_eq!(intersection(r, buttons), Some(buttons));
+        assert_eq!(s.render(r, None).unwrap().pixels(), s.source.pixels());
+        let copy = s.actions.center(Command::Copy);
+        let cancel = s.actions.center(Command::Cancel);
+        assert!(matches!(s.down(h, copy, false), Action::Copy));
+        assert!(matches!(
+            s.down(h, cancel, false),
+            Action::Cancel(End::CancelButton)
+        ));
+        assert!(!s.has_history());
+        s.hide_bar = true;
+        s.paint();
+        assert!(s.action_bounds().is_none() && s.panel_at(copy).is_none());
+        s.hide_bar = false;
+        s.paint();
+        assert!(matches!(s.down(h, Point(1023, 767), false), Action::Grab));
+        s.motion(Point(420, 360));
+        s.paint();
+        assert_ne!(s.actions.bounds, buttons);
+        assert_eq!(
+            pixel(&s.view, copy.0 as usize, copy.1 as usize),
+            [14, 28, 53, 255]
+        );
+        if let (Some(lens), Some(panel)) = (s.floating, s.action_damage) {
+            assert_eq!(intersection(lens, panel), None);
+        }
+        let tracked = s.actions.bounds;
+        s.up(Point(420, 360));
+        s.paint();
+        assert_eq!(s.action_damage, Some(tracked));
+        assert_eq!(intersection(tracked, s.bar.bounds), None);
     }
 
     #[test]

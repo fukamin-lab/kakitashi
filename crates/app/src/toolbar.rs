@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    loupe::{intersection, monitor_for, px},
+    loupe::{intersection, monitor_at, monitor_for, px},
     selection::expand,
     session::Command::{self, *},
 };
@@ -15,7 +15,7 @@ const ACCENT: u32 = 0xd66f2f;
 const WHITE: u32 = 0xffffff;
 
 // The first swatch anchors the four adjacent buttons as a single layout group.
-const ORDER: [Command; 13] = [
+const ORDER: [Command; 11] = [
     Select(Tool::Pen),
     Select(Tool::Arrow),
     Select(Tool::Box),
@@ -27,8 +27,6 @@ const ORDER: [Command; 13] = [
     Width,
     Undo,
     Redo,
-    Copy,
-    Cancel,
 ];
 
 fn label(command: Command, pending: bool, width: &str) -> &str {
@@ -58,19 +56,118 @@ pub struct Toolbar {
 }
 
 impl Toolbar {
-    pub fn at(view: &Surface, bounds: Rect, region: Rect) -> Self {
+    pub fn anchor(&mut self, view: &Surface, bounds: Rect, region: Rect) {
+        let full = Rect {
+            x: 0,
+            y: 0,
+            ..bounds
+        };
+        // The exclusive right/bottom coordinates may already be on another monitor.
+        let corner = Point(region.x + region.w - 1, region.y + region.h - 1);
+        let (screen, dpi) = monitor_at(bounds, corner).unwrap_or((full, 96));
+        self.anchor_on(
+            view,
+            intersection(screen, full).unwrap_or(full),
+            region,
+            dpi,
+        );
+    }
+
+    fn anchor_on(&mut self, view: &Surface, screen: Rect, r: Rect, mut dpi: i32) {
+        // Reuse measured button widths during resize, including the waiting label.
+        loop {
+            if self.dpi != dpi {
+                *self = Self::wrap(view, i32::MAX, dpi, &[Copy, Cancel]);
+            }
+            if self.bounds.w <= screen.w && self.bounds.h <= screen.h {
+                break;
+            }
+            if dpi <= 1 {
+                return;
+            }
+            dpi = dpi * 3 / 4;
+        }
+        let gap = px(8, dpi).max(7); // handle hit radius is six physical pixels
+        let Rect { w, h, .. } = self.bounds;
+        let max_x = screen.x + screen.w - w;
+        let max_y = screen.y + screen.h - h;
+        let right = r.x + r.w;
+        let bottom = r.y + r.h;
+        let x = (right - w).clamp(screen.x, max_x);
+        let y = (bottom - h).clamp(screen.y, max_y);
+        let (x, y) = if right + gap <= max_x {
+            (right + gap, y)
+        } else if bottom + gap <= max_y {
+            (x, bottom + gap)
+        } else if r.x - gap - w >= screen.x {
+            (r.x - gap - w, y)
+        } else if r.y - gap - h >= screen.y {
+            (x, r.y - gap - h)
+        } else {
+            (right - gap - w, bottom - gap - h)
+        };
+        self.move_to(x.clamp(screen.x, max_x), y.clamp(screen.y, max_y));
+    }
+
+    pub fn at(view: &Surface, bounds: Rect, region: Rect, actions: Rect) -> Self {
         let full = Rect {
             x: 0,
             y: 0,
             ..bounds
         };
         let (screen, dpi) = monitor_for(bounds, region).unwrap_or((full, 96));
-        Self::layout(
+        Self::avoiding(
             view,
             intersection(screen, full).unwrap_or(full),
             region,
             dpi,
+            actions,
         )
+    }
+
+    fn avoiding(view: &Surface, screen: Rect, region: Rect, dpi: i32, actions: Rect) -> Self {
+        let bar = Self::layout(view, screen, region, dpi);
+        if intersection(bar.bounds, expand(actions, px(8, dpi))).is_none() {
+            return bar;
+        }
+        // Keep the corner fixed. Reuse the normal wrapping and placement in
+        // each free band, preferring full scale and unobscured content.
+        let right = actions.x + actions.w;
+        let bottom = actions.y + actions.h;
+        [
+            Rect {
+                w: actions.x - screen.x,
+                ..screen
+            },
+            Rect {
+                x: right,
+                w: screen.x + screen.w - right,
+                ..screen
+            },
+            Rect {
+                h: actions.y - screen.y,
+                ..screen
+            },
+            Rect {
+                y: bottom,
+                h: screen.y + screen.h - bottom,
+                ..screen
+            },
+        ]
+        .into_iter()
+        .filter_map(|band| intersection(screen, band))
+        .map(|band| Self::layout(view, band, region, dpi))
+        .filter(|candidate| !candidate.items.is_empty())
+        .min_by_key(|candidate| {
+            let b = candidate.bounds;
+            let overlap = intersection(b, region).map_or(0, |r| r.w * r.h);
+            (
+                -candidate.dpi,
+                overlap,
+                (b.x - bar.bounds.x).abs() + (b.y - bar.bounds.y).abs(),
+            )
+        })
+        .unwrap_or_default()
     }
 
     pub(super) fn layout(view: &Surface, screen: Rect, region: Rect, mut dpi: i32) -> Self {
@@ -80,7 +177,7 @@ impl Toolbar {
         // Wrap before reducing scale. Only very small desktops need the latter.
         let bar = loop {
             let gap = px(8, dpi);
-            let bar = Self::wrap(view, screen.w - 2 * gap, dpi);
+            let bar = Self::wrap(view, screen.w - 2 * gap, dpi, &ORDER);
             if bar.bounds.h + 2 * gap <= screen.h && bar.bounds.w + 2 * gap <= screen.w {
                 break bar;
             }
@@ -103,7 +200,7 @@ impl Toolbar {
         // Try the roomier side first, reflowing to fit the available column.
         let left_space = r.x - screen.x;
         let right_space = right - r.x - r.w;
-        let side = Self::wrap(view, left_space.max(right_space) - 2 * gap, dpi);
+        let side = Self::wrap(view, left_space.max(right_space) - 2 * gap, dpi, &ORDER);
         let sw = side.bounds.w;
         let sh = side.bounds.h;
         if sw + 2 * gap <= left_space.max(right_space) && sh + 2 * gap <= screen.h {
@@ -123,24 +220,28 @@ impl Toolbar {
     }
 
     fn place(mut self, x: i32, y: i32) -> Self {
-        self.bounds.x = x;
-        self.bounds.y = y;
-        for (_, rect) in &mut self.items {
-            rect.x += x;
-            rect.y += y;
-        }
+        self.move_to(x, y);
         self
     }
 
-    fn wrap(view: &Surface, limit: i32, dpi: i32) -> Self {
+    fn move_to(&mut self, x: i32, y: i32) {
+        for (_, rect) in &mut self.items {
+            rect.x += x - self.bounds.x;
+            rect.y += y - self.bounds.y;
+        }
+        self.bounds.x = x;
+        self.bounds.y = y;
+    }
+
+    fn wrap(view: &Surface, limit: i32, dpi: i32, order: &[Command]) -> Self {
         let d = |n| px(n, dpi);
         let font = Font::new(d(14));
         let pad = d(8);
         let gap = d(4);
         let h = d(32);
-        let mut items = Vec::with_capacity(16);
+        let mut items = Vec::with_capacity(order.len());
         let (mut x, mut y, mut width) = (pad, pad, 0);
-        for command in ORDER {
+        for &command in order {
             let w = if matches!(command, Swatch(_)) {
                 4 * h + 3 * gap
             } else {
@@ -416,6 +517,108 @@ mod tests {
     }
 
     #[test]
+    fn actions_follow_the_corner_and_fall_back_outside_before_covering_content() {
+        let v = Surface::new(1, 1).unwrap();
+        let mut panel = Toolbar::default();
+        let screen = Rect {
+            x: 1920,
+            y: 120,
+            w: 1600,
+            h: 900,
+        };
+        let mut place = |r: Rect| {
+            panel.anchor_on(&v, screen, r, 120);
+            assert_eq!(panel.items.len(), 2);
+            assert!(panel.center(Copy).0 < panel.center(Cancel).0);
+            for &(c, rect) in &panel.items {
+                assert_eq!(rect.h, 40);
+                assert!(panel.hit(panel.center(c)) == Some(c));
+            }
+            let b = panel.bounds;
+            assert_eq!(intersection(b, screen), Some(b));
+            b
+        };
+        let r = Rect {
+            x: 2200,
+            y: 260,
+            w: 500,
+            h: 300,
+        };
+        let right = place(r);
+        assert_eq!((right.x, right.y + right.h), (2710, 560));
+        let moved = place(Rect {
+            x: 2310,
+            y: 300,
+            ..r
+        });
+        assert_eq!((moved.x, moved.y), (right.x + 110, right.y + 40));
+        let below = place(Rect { x: 3000, ..r });
+        assert_eq!((below.x + below.w, below.y), (3500, 570));
+        let left = place(Rect {
+            x: 3020,
+            y: 720,
+            ..r
+        });
+        assert_eq!((left.x + left.w, left.y + left.h), (3010, 1020));
+        let above = place(Rect {
+            y: 720,
+            h: 300,
+            ..screen
+        });
+        assert_eq!(above.y + above.h, 710);
+        let inside = place(screen);
+        assert_eq!((inside.x + inside.w, inside.y + inside.h), (3510, 1010));
+        // Most of this selection lies on the other display.
+        let across = place(Rect {
+            x: 300,
+            w: 1800,
+            ..r
+        });
+        assert_eq!(across.x, 2110);
+    }
+
+    #[test]
+    fn tools_leave_both_corner_buttons_clickable_even_on_narrow_screens() {
+        let v = Surface::new(1, 1).unwrap();
+        let mut panel = Toolbar::default();
+        for (w, h, dpi) in [
+            (1920, 1080, 120),
+            (1280, 720, 144),
+            (600, 900, 192),
+            (320, 240, 192),
+            (160, 100, 96),
+        ] {
+            let screen = Rect { x: 0, y: 0, w, h };
+            for region in [
+                screen,
+                Rect {
+                    w: w / 2,
+                    h: h / 2,
+                    x: w / 2,
+                    y: 0,
+                },
+                Rect {
+                    w: 16,
+                    h: 16,
+                    x: w - 16,
+                    y: h - 16,
+                },
+            ] {
+                panel.anchor_on(&v, screen, region, dpi);
+                let bar = Toolbar::avoiding(&v, screen, region, dpi, panel.bounds);
+                assert_eq!(bar.items.len(), 14, "{screen:?} {region:?}");
+                assert_eq!(intersection(bar.bounds, panel.bounds), None);
+                assert_eq!(intersection(bar.bounds, screen), Some(bar.bounds));
+                assert_eq!(intersection(panel.bounds, screen), Some(panel.bounds));
+                for c in [Copy, Cancel] {
+                    assert!(panel.hit(panel.center(c)) == Some(c));
+                    assert!(!bar.items.iter().any(|&(cmd, _)| cmd == c));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn narrow_desktops_keep_every_action_and_four_adjacent_swatches() {
         for (w, h, dpi) in [
             (1280, 720, 144),
@@ -427,7 +630,7 @@ mod tests {
             let screen = Rect { x: 0, y: 0, w, h };
             let bar = Toolbar::layout(&v, screen, screen, dpi);
             assert_eq!(intersection(screen, bar.bounds), Some(bar.bounds));
-            assert_eq!(bar.items.len(), 16);
+            assert_eq!(bar.items.len(), 14);
             assert!(bar.hit(Point(bar.bounds.x, bar.bounds.y)).is_none());
             for &(c, b) in &bar.items {
                 assert_eq!(intersection(b, bar.bounds), Some(b));

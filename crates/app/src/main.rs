@@ -613,9 +613,11 @@ impl App {
             Action::CopyFailed(reason) => {
                 self.keep_after_failure(PauseReason::CopyFailed, Event::CopyFailed(reason))
             }
-            Action::MaskFailed => self
-                .host
-                .flash("モザイクを準備できません。ツールは変更していません。"),
+            Action::MaskFailed => {
+                self.host
+                    .flash("モザイクを準備できません。ツールは変更していません。");
+                self.host.avoid_notice_overlap(s.action_bounds());
+            }
             Action::Refresh | Action::Grab | Action::EscapeTextCancel => {
                 if s.brush != self.brush {
                     self.brush = s.brush;
@@ -629,6 +631,7 @@ impl App {
                     }
                 }
                 let damage = s.paint();
+                self.host.avoid_notice_overlap(s.action_bounds());
                 unsafe {
                     if matches!(a, Action::Grab) {
                         SetCapture(self.host.overlay);

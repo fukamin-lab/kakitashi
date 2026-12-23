@@ -605,6 +605,53 @@ impl Host {
             }
         }
     }
+    // Move a short-lived notice instead of shifting a button under the pointer.
+    pub fn avoid_notice_overlap(&self, buttons: Option<Rect>) {
+        let Some(b) = buttons else { return };
+        unsafe {
+            if self.notice_view.is_none() || IsWindowVisible(self.notice) == 0 {
+                return;
+            }
+            let mut n = RECT::default();
+            if GetWindowRect(self.notice, &mut n) == 0
+                || b.x >= n.right
+                || b.x + b.w <= n.left
+                || b.y >= n.bottom
+                || b.y + b.h <= n.top
+            {
+                return;
+            }
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as _,
+                ..Default::default()
+            };
+            if GetMonitorInfoW(
+                MonitorFromWindow(self.notice, MONITOR_DEFAULTTONEAREST),
+                &mut info,
+            ) == 0
+            {
+                return;
+            }
+            let r = info.rcWork;
+            let gap = (GetDpiForWindow(self.notice) as i32 / 12).max(1);
+            let h = n.bottom - n.top;
+            let y = if b.y + b.h + gap + h <= r.bottom {
+                b.y + b.h + gap
+            } else {
+                (b.y - gap - h).max(r.top)
+            };
+            SetWindowPos(
+                self.notice,
+                HWND_TOPMOST,
+                n.left,
+                y,
+                0,
+                0,
+                SWP_NOACTIVATE | SWP_NOSIZE,
+            );
+        }
+    }
+
     pub fn hide_notice(&self) {
         unsafe {
             KillTimer(self.owner, HIDE_NOTICE);
