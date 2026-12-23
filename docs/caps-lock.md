@@ -30,7 +30,7 @@ Microsoft 日本語 IME、HKL 04110411、キーボード種別 7 / 副種別 2�
 Windows の Caps Lock を再割り当てする「CapsMania」の配布元は、今回の検索範囲では特定できなかった。**ライセンス名・版・SPDX 式は不明**。OSS であることも未確認。検索結果だけで非公開・不存在・ライセンスなしとは判断できない。
 
 - GitHub 公開 API で [名前・説明等（fork 含む）](https://api.github.com/search/repositories?q=capsmania+fork%3Atrue)、[README](https://api.github.com/search/repositories?q=CapsMania+in%3Areadme)、[Issue・PR](https://api.github.com/search/issues?q=%22CapsMania%22)、[コミット](https://api.github.com/search/commits?q=%22CapsMania%22) は各 0 件。[GitLab 公開プロジェクト](https://gitlab.com/api/v4/projects?search=capsmania) も 0 件。表記違いの CapsLockMania、Caps Mania や国内のソフト配布情報からも一致する製品を確認できなかった。
-- 同名の [Capsmania](https://www.taptap.cn/app/740671) はボトルとキャップのゲーム。Windows 向けのキー変更ツール [CapsUnlocked](https://github.com/reclaimed/CapsUnlocked#readme) も、CapsMania の別名だと示す根拠がないため区別した。
+- 同名の [Capsmania](https://www.taptap.cn/app/740671) はボトルとキャップのゲーム。さらに機能・名称から逆引きし、[kanade-k-1228/CapsLock](https://github.com/kanade-k-1228/CapsLock#readme)、[miozus/CapslockMagic](https://github.com/miozus/CapslockMagic#readme)、[aixiuh/CapslockMagic](https://github.com/aixiuh/CapslockMagic#readme)、[reclaimed/CapsUnlocked](https://github.com/reclaimed/CapsUnlocked#readme) の公開メタデータと README を照合した。4 件とも CapsMania という別名の記載は見つからず、いずれのライセンスや処理方式も CapsMania に帰属させていない。
 - 対象を特定するには、作者名、配布ページ、リポジトリ URL など照合できる手掛かりが必要。フックの有無や登録方法、トグル抑止、押下・解放・同時押し、時間判定はすべて当該製品については不明。第三者のソースは取得・移植していない。
 
 ### 独自に実装する場合の比較案
@@ -42,6 +42,8 @@ Windows の Caps Lock を再割り当てする「CapsMania」の配布元は、�
 3. **Caps を先に押して別キーを待つ**操作まで必要なら、押下時に撮影せず、別キーで組み合わせを確定し、単独のまま離したときだけ単押しと判定する。反復を新規押下に数えず、判定に固定時間を要しない半面、単押しの起動が解放まで遅れる。今回の 6 候補はこの操作を必要としない。
 
 ### 再利用と保守
+
+併用時には、別の常駐ツールが Caps の入力を先に消費・変換すると、登録に成功しても Kakitashi には元のキーが届かない可能性がある。例えば [CapsUnlocked の FAQ](https://github.com/reclaimed/CapsUnlocked#readme) は Caps の入力を取り除いて別の操作に割り当てる動作を説明している。上表は他のリマップツールとの併用試験を含まない。単押しだけを変更する設定か、Shift・Ctrl 付きも対象かによって影響範囲が変わる。
 
 ライセンス不明のため Apache-2.0 との両立を確認できない。さらに現行のクリーンルーム方針では、許容ライセンスでも第三者コードの直接移植は行わず、GPL 系は公開された挙動だけを参考にする。ライブラリなら依存・来歴・更新の監査、別プログラムの同梱なら加えて配布・常駐・終了と競合の管理、コードの複製なら修正の追随を自分たちで負う。独自フックにも全キーの処理負荷とタイムアウト時の障害対応が残る。
 
