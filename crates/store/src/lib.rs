@@ -11,6 +11,9 @@ use std::{
     path::{Path, PathBuf},
     ptr::null_mut,
 };
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    MAPVK_VSC_TO_VK_EX, MOD_SHIFT, MapVirtualKeyW, VK_CAPITAL, VK_DBE_ALPHANUMERIC,
+};
 use windows_sys::Win32::{System::Com::CoTaskMemFree, UI::Shell::*};
 
 pub const DEFAULT: &str = "[hotkeys]\ncapture_region = \"Win+Alt+S\"\n";
@@ -21,6 +24,10 @@ pub struct Hotkey {
     pub vk: u32,
 }
 pub fn parse(s: &str) -> Option<Hotkey> {
+    parse_with_layout(s, || unsafe { MapVirtualKeyW(0x3a, MAPVK_VSC_TO_VK_EX) })
+}
+
+fn parse_with_layout(s: &str, caps_position: impl Fn() -> u32) -> Option<Hotkey> {
     let table = s
         .trim_start_matches('\u{feff}')
         .parse::<toml::Table>()
@@ -47,6 +54,15 @@ pub fn parse(s: &str) -> Option<Hotkey> {
         modifiers |= bit;
     }
     let vk = match main {
+        // JIS Eisu is VK_CAPITAL only with Shift alone. Do not silently
+        // capture another key on a layout we have not tested.
+        "CAPSLOCK" | "CAPS LOCK" if caps_position() == u32::from(VK_DBE_ALPHANUMERIC) => {
+            match modifiers {
+                MOD_SHIFT => u32::from(VK_CAPITAL),
+                0 | 1 | 2 | 6 | 8 => u32::from(VK_DBE_ALPHANUMERIC),
+                _ => return None,
+            }
+        }
         "PRTSC" => 44,
         s if s.len() == 1 && s.as_bytes()[0].is_ascii_alphanumeric() && modifiers != 0 => {
             s.as_bytes()[0] as u32
@@ -119,6 +135,35 @@ fn app_data(folder: &windows_sys::core::GUID) -> io::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn caps_follows_the_tested_jis_scan_code_mapping() {
+        for (key, modifiers, vk) in [
+            ("CapsLock", 0, 0xf0),
+            ("Alt+CapsLock", 1, 0xf0),
+            ("Ctrl+CapsLock", 2, 0xf0),
+            ("Shift+CapsLock", 4, 0x14),
+            ("ctrl + SHIFT + caps lock", 6, 0xf0),
+            ("Win+CapsLock", 8, 0xf0),
+        ] {
+            let input = DEFAULT.replace("Win+Alt+S", key);
+            assert_eq!(
+                parse_with_layout(&input, || 0xf0),
+                Some(Hotkey { modifiers, vk })
+            );
+            assert_eq!(parse_with_layout(&input, || 0x14), None);
+        }
+        for key in [
+            "Alt+Shift+CapsLock",
+            "Ctrl+Ctrl+CapsLock",
+            "Caps",
+            "CapsLock+A",
+        ] {
+            assert_eq!(
+                parse_with_layout(&DEFAULT.replace("Win+Alt+S", key), || 0xf0),
+                None
+            );
+        }
+    }
     #[test]
     fn settings_accept_valid_only() {
         assert_eq!(

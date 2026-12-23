@@ -61,6 +61,34 @@ fn notice(s: &str) {
     }
 }
 
+fn requested_key(input: &str, current: Option<Hotkey>) -> (Hotkey, bool) {
+    match parse(input) {
+        Some(key) => (key, true),
+        None => (
+            current.unwrap_or_else(|| parse(kakitashi_store::DEFAULT).unwrap()),
+            false,
+        ),
+    }
+}
+
+fn registration_flags(key: Hotkey) -> u32 {
+    // With IME off JIS Eisu may have no key-up. MOD_NOREPEAT then
+    // swallows subsequent presses until another modifier is pressed.
+    if key.vk == u32::from(VK_DBE_ALPHANUMERIC) && key.modifiers == 0 {
+        0
+    } else {
+        key.modifiers | MOD_NOREPEAT
+    }
+}
+
+// With IME on even repeated Eisu downs can each produce a synthetic
+// release. Filter bursts before dispatch, including pending cancellation.
+fn eisu_repeat(last: &mut Option<u32>, time: u32, delay: u32) -> bool {
+    let quiet_ms = (250 * (delay.min(3) + 1) + 100).max(450);
+    last.replace(time)
+        .is_some_and(|prev| time.wrapping_sub(prev) < quiet_ms)
+}
+
 // Keep the live binding separate from the user's requested TOML value.
 fn change(
     current: &mut Option<Hotkey>,
@@ -291,20 +319,19 @@ impl App {
             .and_then(|p| fs::read_to_string(p).ok())
             .unwrap_or_default();
         self.brush = Brush::parse(&input);
-        let Some(key) = parse(&input) else {
-            notice(
-                "settings.toml の [hotkeys] capture_region を確認してください。現在の登録は変更しません。",
-            );
-            return;
-        };
+        let (key, valid) = requested_key(&input, self.binding);
         let owner = self.host.owner;
         if let Err(msg) = change(&mut self.binding, key, |k| unsafe {
             match k {
                 None => UnregisterHotKey(owner, CAPTURE) != 0,
-                Some(k) => RegisterHotKey(owner, CAPTURE, k.modifiers | MOD_NOREPEAT, k.vk) != 0,
+                Some(k) => RegisterHotKey(owner, CAPTURE, registration_flags(k), k.vk) != 0,
             }
         }) {
             notice(msg)
+        } else if !valid {
+            notice(
+                "起動キーの設定が無効です。前の登録または既定の Win+Alt+S を使用します。settings.toml の [hotkeys] capture_region を確認してください。",
+            );
         }
     }
     fn capture(&mut self, backend: &dyn CaptureBackend, source: Event) {
@@ -844,6 +871,7 @@ impl App {
     }
     fn run(&mut self) {
         self.reload();
+        let mut last_eisu = None;
         let mut msg = MSG::default();
         unsafe {
             loop {
@@ -866,6 +894,19 @@ impl App {
                         continue;
                     }
                     _ => {}
+                }
+                if msg.hwnd == self.host.owner
+                    && msg.message == WM_HOTKEY
+                    && msg.wParam == CAPTURE as usize
+                    && self
+                        .binding
+                        .is_some_and(|k| k.vk == u32::from(VK_DBE_ALPHANUMERIC))
+                {
+                    let mut delay = 3u32;
+                    SystemParametersInfoW(SPI_GETKEYBOARDDELAY, 0, (&raw mut delay).cast(), 0);
+                    if eisu_repeat(&mut last_eisu, msg.time, delay) {
+                        continue;
+                    }
                 }
                 if self.opening(&msg) {
                     continue;
@@ -1168,6 +1209,49 @@ mod tests {
             assert_eq!(needs_return(paused, state), mask != 5);
         }
     }
+    #[test]
+    fn invalid_hotkey_keeps_live_key_or_uses_default_on_start() {
+        let default = parse(kakitashi_store::DEFAULT).unwrap();
+        let custom = Hotkey {
+            modifiers: 2,
+            vk: 54,
+        };
+        assert_eq!(requested_key("invalid", None), (default, false));
+        assert_eq!(
+            requested_key("[hotkeys]\ncapture_region='CapsLokk'", Some(custom)),
+            (custom, false)
+        );
+        assert_eq!(
+            requested_key(kakitashi_store::DEFAULT, Some(custom)),
+            (default, true)
+        );
+    }
+
+    #[test]
+    fn only_plain_eisu_needs_native_repeat_suppression_disabled() {
+        for (modifiers, vk, flags) in [
+            (0, 0xf0, 0),
+            (2, 0xf0, 2 | MOD_NOREPEAT),
+            (4, 0x14, 4 | MOD_NOREPEAT),
+            (0, 44, MOD_NOREPEAT),
+            (9, 83, 9 | MOD_NOREPEAT),
+        ] {
+            assert_eq!(registration_flags(Hotkey { modifiers, vk }), flags);
+        }
+    }
+
+    #[test]
+    fn eisu_hold_does_not_cancel_pending_but_a_new_press_can() {
+        let mut last = None;
+        assert!(!eisu_repeat(&mut last, u32::MAX - 499, 1));
+        for time in [0, 33, 66, 99, 132, 165, 198, 231] {
+            assert!(eisu_repeat(&mut last, time, 1));
+        }
+        assert!(!eisu_repeat(&mut last, 831, 1));
+        assert!(eisu_repeat(&mut last, 1831, 3));
+        assert!(eisu_repeat(&mut last, 2231, 0));
+    }
+
     #[test]
     fn rollback_and_race() {
         let old = parse(kakitashi_store::DEFAULT);

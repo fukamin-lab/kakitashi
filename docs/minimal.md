@@ -178,7 +178,11 @@ capture_region = "Win+Alt+S"
 標準は SHGetKnownFolderPath で得た `%APPDATA%\kakitashi\settings.toml`。
 exe の隣に `portable.flag` があれば隣の `data\settings.toml` を使い、書けないときは通知して標準に戻る。
 修飾は Win / Alt / Ctrl / Shift、主キーは英数字・F1〜F24・PrtSc。英数字には修飾が必要。
-構文エラーでは登録を維持する。変更は [G2(e)](spikes/g2e.md) の順で旧キー解除、新キー登録、失敗時に旧キー再登録。
+日本語配列で Caps Lock の位置が英数キーの場合、`capture_region` に `"CapsLock"`、`"Shift+CapsLock"`、`"Ctrl+CapsLock"`、`"Alt+CapsLock"`、`"Win+CapsLock"`、`"Ctrl+Shift+CapsLock"` も指定できる。既定は引き続き `"Win+Alt+S"`。配列は起動・再読み込み時に判定する。配列を変更した場合は再読み込みする。
+
+単押しを割り当てると通常の英数切替、Shift 付きなら通常の Caps 切替が使えなくなる。英数として届く組み合わせ（Shift 単独修飾以外）は長押し対策で連続通知をまとめる。前面化待ちを取り消すときや下書きを再開するときは、いったん両方を離し、少し間を空けて押し直す（検証機では最後の通知から 0.6 秒以上）。[実測結果・制約](caps-lock.md) も参照。
+
+構文エラーや未対応の値・配列では現在の登録を維持し、登録がないときは既定の Win+Alt+S を試す。変更は [G2(e)](spikes/g2e.md) の順で旧キー解除、新キー登録、失敗時に旧キー再登録。
 再登録も競合したら未登録を通知する。起動キーの値は自動で書き戻さないため、競合した値は修正が必要。トレイからも撮影できる。
 
 ## 実装の範囲と根拠
