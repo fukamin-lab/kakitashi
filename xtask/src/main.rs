@@ -2,16 +2,17 @@
 //! Kakitashi のローカル検査スクリプト（PLAN-v2 3.1「G3 の前に許すもの」、5.4、5.5）。依存を持たない。
 //!
 //! 使い方（kakitashi/ で）:
-//!   cargo xtask notices --set <spikes|main>        第三者表示を生成する（cargo about の出力＋追補を連結し、鮮度の値を先頭に書く）
-//!   cargo xtask check-notices --set <spikes|main>  鮮度の検査（Cargo.lock と追補一覧のハッシュを計算し直して照合）
+//!   cargo xtask notices --set <spikes|main|workspace>        第三者表示を生成する
+//!   cargo xtask check-notices --set <spikes|main|workspace>  鮮度を検査する
 //!   cargo xtask check-supplements                  追補ファイルと台帳の `supplement:` が1対1か
 //!   cargo xtask check-assets                       リポジトリへの資産の持ち込み走査（5.5-1）
-//!   cargo xtask check --set <spikes|main>          上の検査をまとめて行う
+//!   cargo xtask check --set <spikes|main|workspace>          上の検査をまとめて行う
 //!
-//! 段0では本体に依存が無いので、候補集合 provenance/candidates/<set>/ を対象にする。
-//! 段1以降は、本体の Cargo.lock を対象にする形へ広げる（--set workspace を足す予定。未実装）。
+//! workspace は配布用。spikes と main は従来の候補集合専用。
 
 mod sha256;
+#[cfg(test)]
+mod release_notices;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -130,6 +131,9 @@ fn notices_path(root: &Path, set: &str) -> PathBuf {
 }
 
 fn cmd_notices(root: &Path, set: &str) -> Result<(), String> {
+    if set == "workspace" {
+        return workspace_notices(root, false);
+    }
     let entries = read_ledger(root)?;
     let f = freshness(root, set, &entries)?;
     let about_path = root.join("provenance/candidates").join(set).join("about-output.txt");
@@ -165,7 +169,24 @@ fn header_value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     text.lines().take(64).find_map(|l| l.strip_prefix(&format!("# {key}: ")))
 }
 
+fn workspace_notices(root: &Path, check: bool) -> Result<(), String> {
+    let mut tool = std::process::Command::new("python");
+    tool.current_dir(root)
+        .args(["-I", "-B", "-X", "utf8", "provenance/tools/workspace_notices.py"]);
+    if check {
+        tool.arg("--check");
+    }
+    let status = tool.status().map_err(|e| format!("Python 3.11+ が必要です: {e}"))?;
+    if !status.success() {
+        return Err(format!("配布用の第三者表示の{}に失敗", if check { "検査" } else { "生成" }));
+    }
+    Ok(())
+}
+
 fn cmd_check_notices(root: &Path, set: &str) -> Result<(), String> {
+    if set == "workspace" {
+        return workspace_notices(root, true);
+    }
     let entries = read_ledger(root)?;
     let f = freshness(root, set, &entries)?;
     let path = notices_path(root, set);
@@ -236,10 +257,10 @@ fn read_allowlist(root: &Path) -> BTreeMap<String, String> {
     for l in text.lines().map(str::trim) {
         if let Some(v) = l.strip_prefix("path = ") {
             path = Some(unquote(v));
-        } else if let Some(v) = l.strip_prefix("sha256 = ") {
-            if let Some(p) = path.take() {
-                out.insert(p, unquote(v));
-            }
+        } else if let Some(v) = l.strip_prefix("sha256 = ")
+            && let Some(p) = path.take()
+        {
+            out.insert(p, unquote(v));
         }
     }
     out
@@ -293,7 +314,8 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().map(Path::to_path_buf).unwrap_or_default();
     let set = args.iter().position(|a| a == "--set").and_then(|i| args.get(i + 1)).cloned();
-    let need_set = || set.clone().ok_or_else(|| "--set <spikes|main> が要る".to_string());
+    let need_set = || set.clone().filter(|s| matches!(s.as_str(), "spikes" | "main" | "workspace"))
+        .ok_or_else(|| "--set <spikes|main|workspace> が要る".to_string());
     let r = match args.first().map(String::as_str) {
         Some("notices") => need_set().and_then(|s| cmd_notices(&root, &s)),
         Some("check-notices") => need_set().and_then(|s| cmd_check_notices(&root, &s)),
@@ -308,7 +330,7 @@ fn main() -> ExitCode {
             }
             if errs.is_empty() { Ok(()) } else { Err(errs.join("\n")) }
         }),
-        _ => Err("使い方: cargo xtask <notices|check-notices|check-supplements|check-assets|check> [--set <spikes|main>]".to_string()),
+        _ => Err("使い方: cargo xtask <notices|check-notices|check-supplements|check-assets|check> [--set <spikes|main|workspace>]".to_string()),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,

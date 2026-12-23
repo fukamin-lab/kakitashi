@@ -52,11 +52,10 @@ fn compress(h: &mut [u32; 8], block: &[u8]) {
 /// バイト列の SHA-256 を小文字の16進文字列で返す。
 pub fn hex(data: &[u8]) -> String {
     let mut h = H0;
-    let mut chunks = data.chunks_exact(64);
-    for block in &mut chunks {
+    let (chunks, rest) = data.as_chunks::<64>();
+    for block in chunks {
         compress(&mut h, block);
     }
-    let rest = chunks.remainder();
     let bit_len = (data.len() as u64).wrapping_mul(8);
     let mut tail = Vec::with_capacity(128);
     tail.extend_from_slice(rest);
@@ -65,7 +64,7 @@ pub fn hex(data: &[u8]) -> String {
         tail.push(0);
     }
     tail.extend_from_slice(&bit_len.to_be_bytes());
-    for block in tail.chunks_exact(64) {
+    for block in tail.as_chunks::<64>().0 {
         compress(&mut h, block);
     }
     h.iter().map(|x| format!("{x:08x}")).collect()

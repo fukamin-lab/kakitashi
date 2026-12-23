@@ -18,7 +18,23 @@
 | `tools/` | 台帳生成（`build_ledger.py`）と crates.io の照会（`cratesio_versions.py`）。Python 標準ライブラリだけ |
 | `about-text.hbs` | cargo about のテキスト出力のひな形 |
 
-## 作り直す手順（kakitashi/ で。ネットワークは 1・2 と 4 の advisories だけ）
+## Windows 版の配布用表示（workspace）
+
+配布時にはリポジトリ直下の [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt) を exe に同梱する。下記の候補集合 `main` と `spikes` は調査記録専用。配布物の作成・公開は別工程。
+
+```powershell
+cargo xtask notices --set workspace
+cargo xtask check-notices --set workspace
+cargo xtask check --set workspace
+```
+
+依存更新時に 1 行目で生成し、差分を確認してコミットする。2 行目は書き込まず再生成結果と全バイトを比較する。3 行目は同じ検査に加えて追補の対応とリポジトリ全体の資産検査を行う。生成・再照合には Python 3.11 以上の標準ライブラリと Cargo のローカルキャッシュを使う。
+
+- `cargo tree --workspace --frozen --target x86_64-pc-windows-msvc --edges normal,build` で有効な依存を求める。通常依存とビルド時だけの依存を含む。ロックにだけある版は別欄に記載し、有効な依存と区別する。
+- 全外部パッケージの名前・版・配布物チェックサムを台帳の allow と照合する。本文には証跡の SHA-256 を検証したライセンス原文を使い、同じバイト列の本文だけをまとめる。追補と自作分の LICENSE も含める。台帳・原文・追補に不足があれば生成を止める。
+- リリースビルドでは、Cargo を再帰起動せず、記録したロック、マニフェスト、台帳、生成器、原文、追補と表示本文のハッシュを検査する。不一致時はビルドを止める。通常のビルドに Python は不要。
+
+## 候補集合の表示を作り直す手順（kakitashi/ で。ネットワークは 1・2 と 4 の advisories だけ）
 
 ```sh
 # 1. 依存の解決と取得（候補集合ごと）

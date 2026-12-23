@@ -270,10 +270,10 @@ DESIGN.md と PLAN-v2 の `SessionMode`・`OverlayTool`・`PostCaptureAction` �
 | `qrcode` 0.14.1 | リポジトリ外の合成試験のみ | 例外の範囲外なので dev-dependency にも加えない。単体試験には合成した 21×21 モジュールの値を収録 |
 
 - `rqrr` で `Cargo.lock` に新しく入るのは 7 件：`rqrr` 0.11.0、`lru` 0.18.5、`foldhash` 0.2.0、`g2p`・`g2gen`・`g2poly` 1.2.2、`syn` 2.0.119。どれも台帳で allow。ほかの 4 件は現在の `Cargo.lock` に同じ版がある。
-- `syn` は 3 系と 2 系の 2 版になる。どちらもビルド時だけ使い、`deny.toml` では警告扱い。
+- `syn` は 3 系と 2 系がロックにあり、現行の Windows ビルドで有効なのは 2 系。
 - `rqrr` は quirc に由来する ISC の表示が必須。第三者表示に `LICENSE-ISC` の本文を含める。
 
-候補集合の機能・固定版・ロック・メタデータ・第三者表示と台帳の採用記録を更新した。本体ロックの外部 35 件は版・チェックサム・allow を照合済み。候補集合 main の第三者表示と追補は検査合格。`cargo xtask check --set main` 全体は従来の試作 PNG 109 件（g2b 35、g2d 74）が資産許可一覧にないため失敗。今回その許可は変更していない。配布用の `--set workspace` も未実装。
+配布用の [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt) は [workspace の手順](../provenance/README.md) で生成・検査する。Windows の通常・ビルド依存 29 件とロック上だけの 6 件を区分し、全 35 件の版・チェックサム・allow を照合した。`rqrr` の ISC 原文はバイト単位で照合する。`cargo xtask check-notices --set workspace` は表示全体を再生成して比較する。総合検査では従来の試作 PNG 109 件（g2b 35、g2d 74）が資産許可一覧にないため失敗。今回その許可は変更していない。
 
 ## 10. 試験計画
 
