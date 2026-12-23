@@ -16,7 +16,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::{System::Com::CoTaskMemFree, UI::Shell::*};
 
-pub const DEFAULT: &str = "[hotkeys]\ncapture_region = \"Win+Alt+S\"\n";
+pub const DEFAULT: &str = "[hotkeys]\ncapture_region = \"CapsLock\"\n";
 
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub struct Hotkey {
@@ -145,7 +145,7 @@ mod tests {
             ("ctrl + SHIFT + caps lock", 6, 0xf0),
             ("Win+CapsLock", 8, 0xf0),
         ] {
-            let input = DEFAULT.replace("Win+Alt+S", key);
+            let input = DEFAULT.replace("CapsLock", key);
             assert_eq!(
                 parse_with_layout(&input, || 0xf0),
                 Some(Hotkey { modifiers, vk })
@@ -159,20 +159,31 @@ mod tests {
             "CapsLock+A",
         ] {
             assert_eq!(
-                parse_with_layout(&DEFAULT.replace("Win+Alt+S", key), || 0xf0),
+                parse_with_layout(&DEFAULT.replace("CapsLock", key), || 0xf0),
                 None
             );
         }
     }
     #[test]
-    fn settings_accept_valid_only() {
+    fn default_is_unmodified_jis_eisu_and_legacy_setting_still_loads() {
         assert_eq!(
-            parse(DEFAULT),
+            parse_with_layout(DEFAULT, || 0xf0),
+            Some(Hotkey {
+                modifiers: 0,
+                vk: 0xf0
+            })
+        );
+        assert_eq!(parse_with_layout(DEFAULT, || 0x14), None);
+        assert_eq!(
+            parse("[hotkeys]\ncapture_region='Win+Alt+S'"),
             Some(Hotkey {
                 modifiers: 9,
                 vk: 83
             })
         );
+    }
+    #[test]
+    fn settings_accept_valid_only() {
         for bad in [
             "Ctrl+Ctrl+A",
             "A",
@@ -181,7 +192,7 @@ mod tests {
             "Ctrl+",
             "Win+Ctrl+日本",
         ] {
-            assert!(parse(&DEFAULT.replace("Win+Alt+S", bad)).is_none());
+            assert!(parse(&DEFAULT.replace("CapsLock", bad)).is_none());
         }
         assert_eq!(
             parse("[hotkeys]\ncapture_region='Ctrl+Shift+F14' # alternate")

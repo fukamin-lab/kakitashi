@@ -35,7 +35,7 @@ fn local_file(name: &str) -> io::Result<PathBuf> {
     Ok(kakitashi_store::diagnostic_path(None)?.with_file_name(name))
 }
 
-fn log(event: &'static str) {
+pub(super) fn log(event: &'static str) {
     if let Ok(path) = local_file("resident.log") {
         let _ = diagnostics::append(
             &path,

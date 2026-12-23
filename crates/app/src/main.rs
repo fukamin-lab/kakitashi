@@ -61,11 +61,22 @@ fn notice(s: &str) {
     }
 }
 
+const CAPS_LOCK: Hotkey = Hotkey {
+    modifiers: 0,
+    vk: VK_DBE_ALPHANUMERIC as u32,
+};
+const WIN_ALT_S: Hotkey = Hotkey {
+    modifiers: MOD_WIN | MOD_ALT,
+    vk: VK_S as u32,
+};
+
 fn requested_key(input: &str, current: Option<Hotkey>) -> (Hotkey, bool) {
     match parse(input) {
         Some(key) => (key, true),
         None => (
-            current.unwrap_or_else(|| parse(kakitashi_store::DEFAULT).unwrap()),
+            current
+                .or_else(|| parse(kakitashi_store::DEFAULT))
+                .unwrap_or(WIN_ALT_S),
             false,
         ),
     }
@@ -110,6 +121,10 @@ fn change(
         return Err(
             "新しいキーは登録できないため元のキーに戻しました。設定を修正し、再読み込みしてください。",
         );
+    }
+    if old.is_none() && new == CAPS_LOCK && register(Some(WIN_ALT_S)) {
+        *current = Some(WIN_ALT_S);
+        return Err("CapsLock を登録できないため Win+Alt+S を使用します。");
     }
     *current = None;
     Err(
@@ -324,14 +339,26 @@ impl App {
         if let Err(msg) = change(&mut self.binding, key, |k| unsafe {
             match k {
                 None => UnregisterHotKey(owner, CAPTURE) != 0,
-                Some(k) => RegisterHotKey(owner, CAPTURE, registration_flags(k), k.vk) != 0,
+                Some(k) => {
+                    let registered =
+                        RegisterHotKey(owner, CAPTURE, registration_flags(k), k.vk) != 0;
+                    if registered && k == CAPS_LOCK {
+                        resident::log("CapsLockRegistered");
+                    }
+                    registered
+                }
             }
         }) {
             notice(msg)
         } else if !valid {
-            notice(
-                "起動キーの設定が無効です。前の登録または既定の Win+Alt+S を使用します。settings.toml の [hotkeys] capture_region を確認してください。",
-            );
+            let message = match key {
+                CAPS_LOCK => "起動キーの設定が無効なため、既定の CapsLock を使用します。",
+                WIN_ALT_S => "設定または配列が未対応のため、Win+Alt+S を使用します。",
+                _ => "起動キーの設定が無効なため、前の登録を維持します。",
+            };
+            notice(&format!(
+                "{message}settings.toml の [hotkeys] capture_region を確認してください。"
+            ));
         }
     }
     fn capture(&mut self, backend: &dyn CaptureBackend, source: Event) {
@@ -1211,20 +1238,62 @@ mod tests {
     }
     #[test]
     fn invalid_hotkey_keeps_live_key_or_uses_default_on_start() {
-        let default = parse(kakitashi_store::DEFAULT).unwrap();
+        let default = parse(kakitashi_store::DEFAULT);
         let custom = Hotkey {
             modifiers: 2,
             vk: 54,
         };
-        assert_eq!(requested_key("invalid", None), (default, false));
+        for input in [
+            "",
+            "invalid",
+            "[hotkeys]",
+            "[hotkeys]\ncapture_region='CapsLokk'",
+        ] {
+            assert_eq!(
+                requested_key(input, None),
+                (
+                    if default.is_some() {
+                        CAPS_LOCK
+                    } else {
+                        WIN_ALT_S
+                    },
+                    false
+                )
+            );
+        }
         assert_eq!(
             requested_key("[hotkeys]\ncapture_region='CapsLokk'", Some(custom)),
             (custom, false)
         );
         assert_eq!(
             requested_key(kakitashi_store::DEFAULT, Some(custom)),
-            (default, true)
+            if default.is_some() {
+                (CAPS_LOCK, true)
+            } else {
+                (custom, false)
+            }
         );
+        assert_eq!(
+            requested_key("[hotkeys]\ncapture_region='Win+Alt+S'", Some(CAPS_LOCK)),
+            (WIN_ALT_S, true)
+        );
+    }
+
+    #[test]
+    fn startup_caps_conflict_tries_win_alt_s_and_warns() {
+        let mut current = None;
+        let mut calls = Vec::new();
+        let warning = change(&mut current, CAPS_LOCK, |key| {
+            calls.push(key);
+            key == Some(WIN_ALT_S)
+        })
+        .unwrap_err();
+        assert_eq!(calls, [Some(CAPS_LOCK), Some(WIN_ALT_S)]);
+        assert_eq!(current, Some(WIN_ALT_S));
+        assert!(warning.contains("Win+Alt+S"));
+        let mut failed = None;
+        assert!(change(&mut failed, CAPS_LOCK, |_| false).is_err());
+        assert_eq!(failed, None);
     }
 
     #[test]
@@ -1254,7 +1323,7 @@ mod tests {
 
     #[test]
     fn rollback_and_race() {
-        let old = parse(kakitashi_store::DEFAULT);
+        let old = Some(WIN_ALT_S);
         let new = Hotkey {
             modifiers: 2,
             vk: 54,

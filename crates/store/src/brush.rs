@@ -160,6 +160,20 @@ mod tests {
     }
 
     #[test]
+    fn saving_brush_preserves_explicit_win_alt_s() {
+        let input = "[hotkeys]\r\ncapture_region = \"Win+Alt+S\" # keep\r\n";
+        let saved = Brush::default().update(input).unwrap();
+        assert!(saved.ends_with(input));
+        assert_eq!(
+            crate::parse(&saved),
+            Some(crate::Hotkey {
+                modifiers: 9,
+                vk: 83
+            })
+        );
+    }
+
+    #[test]
     fn settings_file_round_trip_preserves_hotkey_and_comments() {
         let path = std::env::current_exe()
             .unwrap()
