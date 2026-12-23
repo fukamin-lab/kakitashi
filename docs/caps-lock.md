@@ -23,6 +23,30 @@ Microsoft 日本語 IME、HKL 04110411、キーボード種別 7 / 副種別 2�
 
 これは実機上の合成入力による登録・配送試験。物理打鍵、実際の長押し、変換途中、他配列、各アプリ、Caps 設定での本体の一連の操作は未検証。配列ごとに [日本語 IME のキー操作](https://support.microsoft.com/ja-jp/windows/hardware/input-devices/microsoft-japanese-ime) は異なる。
 
+## CapsMania の調査と採否（2026-12-23 JST）
+
+### 対象とライセンス
+
+Windows の Caps Lock を再割り当てする「CapsMania」の配布元は、今回の検索範囲では特定できなかった。**ライセンス名・版・SPDX 式は不明**。OSS であることも未確認。検索結果だけで非公開・不存在・ライセンスなしとは判断できない。
+
+- GitHub 公開 API で [名前・説明等（fork 含む）](https://api.github.com/search/repositories?q=capsmania+fork%3Atrue)、[README](https://api.github.com/search/repositories?q=CapsMania+in%3Areadme)、[Issue・PR](https://api.github.com/search/issues?q=%22CapsMania%22)、[コミット](https://api.github.com/search/commits?q=%22CapsMania%22) は各 0 件。[GitLab 公開プロジェクト](https://gitlab.com/api/v4/projects?search=capsmania) も 0 件。表記違いの CapsLockMania、Caps Mania や国内のソフト配布情報からも一致する製品を確認できなかった。
+- 同名の [Capsmania](https://www.taptap.cn/app/740671) はボトルとキャップのゲーム。Windows 向けのキー変更ツール [CapsUnlocked](https://github.com/reclaimed/CapsUnlocked#readme) も、CapsMania の別名だと示す根拠がないため区別した。
+- 対象を特定するには、作者名、配布ページ、リポジトリ URL など照合できる手掛かりが必要。フックの有無や登録方法、トグル抑止、押下・解放・同時押し、時間判定はすべて当該製品については不明。第三者のソースは取得・移植していない。
+
+### 独自に実装する場合の比較案
+
+以下は Microsoft の公開 API に基づく設計案。CapsMania の動作を裏付ける資料は得られていない。
+
+1. 専用のメッセージループで [SetWindowsHookExW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowshookexw) に WH_KEYBOARD_LL を指定する。撮影は常駐窓に通知して処理し、フック内では待たない。設定解除・終了時には [UnhookWindowsHookEx](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-unhookwindowshookex) で解除する。
+2. [キー情報](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-kbdllhookstruct) のスキャンコードと解放フラグ、修飾キーの押下状態で対象を判定する。Shift・Ctrl などを先に押す現行候補は、Caps の初回押下で一致を確定できる。対象外は後続へ渡し、一致した押下・反復・対応する解放だけを [コールバックの非ゼロ返却](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc) で止め、通常のトグルを抑える。修飾キーが先に離れても同じ押下を追跡する。日本語配列で物理解放を識別できるか、IME や Caps が実際に変化しないかは別途実測が必要。
+3. **Caps を先に押して別キーを待つ**操作まで必要なら、押下時に撮影せず、別キーで組み合わせを確定し、単独のまま離したときだけ単押しと判定する。反復を新規押下に数えず、判定に固定時間を要しない半面、単押しの起動が解放まで遅れる。今回の 6 候補はこの操作を必要としない。
+
+### 再利用と保守
+
+ライセンス不明のため Apache-2.0 との両立を確認できない。さらに現行のクリーンルーム方針では、許容ライセンスでも第三者コードの直接移植は行わず、GPL 系は公開された挙動だけを参考にする。ライブラリなら依存・来歴・更新の監査、別プログラムの同梱なら加えて配布・常駐・終了と競合の管理、コードの複製なら修正の追随を自分たちで負う。独自フックにも全キーの処理負荷とタイムアウト時の障害対応が残る。
+
+**採否**　既存の 6 候補は上表の実測を根拠に維持する。追加依存・同梱・フックは採用しない。単押しの速い押し直しが必須になったときは、まず実機の物理解放を識別できるかを検証する。既定は Win+Alt+S のまま。
+
 ## 実装と制約
 
 - [日本語 106 キーの実装例](https://github.com/microsoft/Windows-driver-samples/blob/main/input/layout/fe_kbds/jpn/106/kbd106.c#L467-L493) と実測に合わせた。0x3A の MapVirtualKeyW 結果は VK_DBE_ALPHANUMERIC (F0)。Shift だけを付けたときは VK_CAPITAL (14) で届いた。単押しを 14 で登録しても IME オフの試験では 0/3。
