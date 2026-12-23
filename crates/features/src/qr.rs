@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Frozen luminance planes and decoded locations use overlay-local coordinates.
 #[cfg(test)]
+mod matrix;
+#[cfg(test)]
 mod tests;
 use kakitashi_doc::{Point, Rect};
 use rqrr::PreparedImage;
