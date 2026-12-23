@@ -1,0 +1,25 @@
+# 日時(JST、概算)	種別	検索語またはURL	備考
+# セッション：claude-code 3b4d7c9c-7fac-460b-aa47-81d60d6aa902（スクロール撮影の調査役）。自己記録。別セッションによる走査は未実施。
+# 区分 II のリポジトリ・ソースファイルは開いていない。clone なし。ページの読取は読取用の補助エージェントにも行わせ、「ソースを開かない・コードを報告しない」と指示した。
+# このセッションは調査役を務めたので、スクロール撮影の実装役にはなれない（4章 第9条）。
+2026-12-23T22:49	local-read	../PLAN-v2.md 4章, provenance/{README,contamination-log}.md, provenance/access-log/*, provenance/ledger.toml	区分の確認
+2026-12-23T22:50	web-search	ShareX scrolling capture documentation start capture scroll top options scroll method delay	getsharex.com に限定。公式文書と変更履歴だけ
+2026-12-23T22:50	web-search	PicPick / FastStone / Snagit / Snipaste / PixPin のスクロール撮影の使い方・失敗・公式文書（5 件）	
+2026-12-23T22:50	web-search	DXGI Desktop Duplication と WGC と BitBlt の性能比較	
+2026-12-23T22:50	web-search	Android ScrollCaptureCallback	
+2026-12-23T22:50	web-search	scrolling screenshot stitching algorithm vertical overlap detection paper ...	要約に、来歴未確認のリポジトリ（image-stitch、mcp-screencatch、scrollshot、TAILOR）の方式の文章が混じった。コードは含まれず、ページは開いていない。根拠に使っていない
+2026-12-23T22:51	web-fetch	getsharex.com/docs/scrolling-screenshot.html, getsharex.com/changelog.html	公式の文章
+2026-12-23T22:51	web-fetch	pixpin.com/docs（long-capture, faq）, shottr.cc/kb/scrollingcapture, longshot.chitaner.com の記事 2 件, support.screenpal.com の記事	公式の文章
+2026-12-23T22:51	web-fetch	support.techsmith.com の記事 3 件, techsmith.com/learn/tutorials/snagit/scrolling-capture	公式の文章
+2026-12-23T22:51	web-fetch	picpick.app/en/changelog, faststone.org/FSCaptureDetail.htm, snipaste.com/download.html, snipaste.com/faq.html, help.madcapsoftware.com の記事, techsupportalert.com の投稿	公式の文章と利用者の投稿
+2026-12-23T22:51	web-fetch	learn.microsoft.com（DXGI、WGC、D3D11、D3D10、DWM、Direct2D、BitBlt、SendInput、WM_MOUSEWHEEL、UI オートメーション、SetWindowDisplayAffinity）, devblogs.microsoft.com/oldnewthing/20211223-00	区分 I
+2026-12-23T22:51	web-fetch	github.com/ra1nty/DXcam（README）, github.com/pazone/ashot（README）, github.com/Blinue/Magpie/wiki/Comparison-of-capture-methods, virtualdub.org/blog2/entry_356.html	文章と表だけ。ソースは開いていない。Magpie と ashot は本文の根拠に使っていない
+2026-12-23T22:51	web-fetch	docs.rs と crates.io（windows-capture, xcap, dxgi-capture-rs, win_desktop_duplication, scrap, windows, windows-sys）	文書の表紙と README だけ
+2026-12-23T22:51	web-fetch	playwright.dev（toHaveScreenshot, actionability）, developer.android.com（ScrollCaptureCallback）	
+2026-12-23T22:51	web-fetch	en.wikipedia.org/wiki/Phase_correlation, scribblethink.org（Lewis）, cs.ubc.ca/~lowe/papers/ijcv04.pdf	
+2026-12-23T22:52	web-search	Szeliski の解説, Applitools のつなぎ方, GoFullPage, Snipping Tool, CAPTUREBLT のちらつき, 取得方式の速度比較, CopySubresourceRegion, windows-sys（8 件）	GPL を含む製品の投稿の要約が出た（FFmpeg、OBS、RustDesk）。文章だけで、ページは開いていない
+2026-12-23T22:52	download	people.cs.umass.edu の Szeliski の PDF, arxiv.org/pdf/2512.19107	作業用フォルダだけ。論文
+2026-12-23T22:54	download	faststonesoft.net/DN/FSC_Tutorial.pdf	作業用フォルダだけ。利用者向けの手引き
+2026-12-23T22:54	web-search	OpenCV の文書, CopySubresourceRegion, Applitools の講座（3 件）	
+2026-12-23T22:56	web-fetch	引用の照合：上記のうち 13 ページと docs.rs/crate/windows-sys/latest	本文の引用と原文を機械照合
+2026-12-23T22:56	failed	docs.opencv.org（403）, help.applitools.com（403）, thewindowsclub.com（403）, ghacks.net（403）, softpedia.com（403）, kennykerr.ca（名前解決の失敗）, docs.snipaste.com と gofullpage.com（本文が空）	迂回していない
