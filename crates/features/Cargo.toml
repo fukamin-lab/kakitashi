@@ -8,4 +8,7 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-# G3 まで空のまま（PLAN-v2 3.1「本体のクレートに依存を足すこと」は禁止）
+# G3 前の外部依存追加は rqrr 0.11.0 のみ承認済み。
+rqrr = { version = "=0.11.0", default-features = false }
+kakitashi-doc = { path = "../doc" }
+windows-sys = { workspace = true, features = ["Win32_Globalization"] }

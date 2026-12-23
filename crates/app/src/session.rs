@@ -18,6 +18,7 @@ use windows_sys::Win32::Foundation::HWND;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Command {
+    ReadQr,
     Select(Tool),
     Swatch(u32),
     Width,
@@ -32,7 +33,9 @@ use Command::Select;
 pub struct Session {
     pub bounds: Rect,
     pub view: Box<Surface>,
-    source: Surface,
+    pub(crate) source: Surface,
+    pub qr: Option<crate::qr::Panel>,
+    qr_damage: Vec<Rect>,
     dim: Surface,
     mosaic: Option<Surface>,
     pub region: Option<Rect>,
@@ -64,6 +67,7 @@ pub enum CopyFailure {
 }
 
 pub enum Action {
+    ReadQr,
     Refresh,
     RequestReturn,
     EscapeTextCancel,
@@ -97,6 +101,8 @@ impl Session {
         Some(Self {
             bounds,
             source,
+            qr: None,
+            qr_damage: Vec::new(),
             dim,
             mosaic: None,
             view,
@@ -170,7 +176,7 @@ impl Session {
             .then_some(layer)
     }
     fn output(&self) -> Result<Clipboard, CopyFailure> {
-        if self.paused || self.edit.is_some() || self.dragging() {
+        if self.paused || self.qr.is_some() || self.edit.is_some() || self.dragging() {
             return Err(CopyFailure::ImageFailed);
         }
         let image = self
@@ -192,6 +198,7 @@ impl Session {
     ) -> Action {
         if self.paused
             || self.pending() != retry
+            || self.qr.is_some()
             || self.region.is_none()
             || self.dragging()
             || self.edit.is_some()
@@ -299,6 +306,7 @@ impl Session {
             ));
         }
         let floating = [self.floating.take(), self.action_damage.take()];
+        damage.append(&mut self.qr_damage);
         damage.extend(floating.into_iter().flatten());
         for &rect in &damage {
             v.copy(&self.dim, Point(rect.x, rect.y), rect);
@@ -338,6 +346,11 @@ impl Session {
                 selection::expand(r, selection::MARGIN),
                 Some(selection::expand(r, -selection::MARGIN)),
             ));
+        }
+        if let (Some(panel), Some(region)) = (&mut self.qr, self.region) {
+            self.qr_damage = panel.paint(v, self.bounds, region);
+            damage.extend_from_slice(&self.qr_damage);
+            return damage;
         }
         if let Some(p) = cursor {
             if !self.loupe.as_ref().is_some_and(|lens| lens.on_monitor(p)) {
@@ -442,10 +455,14 @@ impl Session {
         Action::Grab
     }
     pub fn command(&mut self, command: Command) -> Action {
-        if self.region.is_none() || self.dragging() {
+        if self.region.is_none() || self.dragging() || self.qr.is_some() {
             return Action::Wait;
         }
         match command {
+            Command::ReadQr if self.edit.is_some() || self.pending() || self.paused => {
+                return Action::Wait;
+            }
+            Command::ReadQr => return Action::ReadQr,
             Select(tool) => {
                 if tool == Tool::Mosaic && self.mosaic.is_none() {
                     self.mosaic = self.source.mosaic_source();
@@ -537,6 +554,7 @@ impl Session {
         self.hold();
     }
     fn hold(&mut self) {
+        self.qr = None;
         self.retry = None;
         self.paused = true;
     }

@@ -8624,7 +8624,7 @@ notice_file = "no"
 targets = "yes"
 sets = ["main"]
 target_sets = ["main"]  # 対象ターゲットのビルドに入る候補集合（cargo tree の集合）
-notes = ""
+notes = "2026-12-23 ADR-006: 本体 QR 読み取りに =0.11.0 (default-features = false) を採用。G3 前の例外はこの直接依存のみ。ISC 本文を含める。"
 
 [[entry]]
 kind = "crate"

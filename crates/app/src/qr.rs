@@ -1,0 +1,441 @@
+// SPDX-License-Identifier: Apache-2.0
+//! One channel per panel. An old notification can only poll the current
+//! receiver, never deliver data to a newer capture or a second search.
+mod panel;
+#[cfg(test)]
+mod tests;
+pub(super) mod worker;
+use super::*;
+use crate::loupe::intersection;
+use kakitashi_doc::Rect;
+use kakitashi_features::qr::{self as decode, Payload, Plane, Results, web_host};
+use kakitashi_platform::clipboard::{Attempt, Clipboard};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+    mpsc::{self, Receiver, TryRecvError},
+};
+use windows_sys::Win32::Foundation::RECT;
+
+pub(super) const READY: u32 = WM_APP + 23;
+pub(super) const TIMER: usize = 7;
+const LIMIT: Duration = Duration::from_secs(3);
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Status {
+    Found,
+    Empty,
+    Unreadable,
+    Timeout,
+    Error,
+    Busy,
+    Cancelled,
+}
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum Button {
+    Close,
+    Whole,
+    Copy(usize),
+    All,
+    Open(usize),
+    Next,
+    Prev,
+}
+
+struct Worker;
+impl Drop for Worker {
+    fn drop(&mut self) {
+        BUSY.store(false, Ordering::Release);
+    }
+}
+struct Job {
+    rx: Receiver<Option<Results>>,
+    slot: Arc<worker::Slot>,
+}
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.slot.cancel();
+    }
+}
+fn monitors(bounds: Rect) -> Option<Vec<Rect>> {
+    unsafe extern "system" fn collect(_: HMONITOR, _: HDC, r: *mut RECT, data: isize) -> i32 {
+        // SAFETY: EnumDisplayMonitors invokes synchronously with the supplied vector.
+        unsafe {
+            let r = *r;
+            (*(data as *mut Vec<Rect>)).push(Rect {
+                x: r.left,
+                y: r.top,
+                w: r.right - r.left,
+                h: r.bottom - r.top,
+            });
+        }
+        1
+    }
+    let mut rects: Vec<Rect> = vec![];
+    if unsafe {
+        EnumDisplayMonitors(
+            null_mut(),
+            std::ptr::null(),
+            Some(collect),
+            (&raw mut rects) as isize,
+        )
+    } == 0
+    {
+        return None;
+    }
+    let mut local = vec![];
+    for rect in rects {
+        if let Some(r) = intersection(rect, bounds) {
+            let plane = Rect {
+                x: r.x - bounds.x,
+                y: r.y - bounds.y,
+                ..r
+            };
+            if !local.contains(&plane) {
+                local.push(plane);
+            }
+        }
+    }
+    (!local.is_empty()).then_some(local)
+}
+fn planes(s: &Session, region: Option<Rect>) -> Option<Vec<Plane>> {
+    let areas = match region {
+        Some(r) => vec![intersection(
+            crate::selection::expand(r, 32),
+            Rect {
+                x: 0,
+                y: 0,
+                ..s.bounds
+            },
+        )?],
+        None => monitors(s.bounds)?,
+    };
+    areas
+        .into_iter()
+        .map(|bounds| {
+            Some(Plane {
+                bounds,
+                pixels: s.source.luma(bounds)?,
+            })
+        })
+        .collect()
+}
+impl Job {
+    fn launch(s: &Session, whole: bool, owner: HWND) -> Result<Self, Status> {
+        if BUSY.swap(true, Ordering::AcqRel) {
+            return Err(Status::Busy);
+        }
+        let worker = Worker;
+        let region = if whole { None } else { s.region };
+        let planes = planes(s, region).ok_or(Status::Error)?;
+        let (tx, rx) = mpsc::sync_channel(1);
+        let slot = Arc::new(worker::Slot::default());
+        let process = slot.clone();
+        let window = owner as usize;
+        std::thread::Builder::new()
+            .name("qr".into())
+            .spawn(move || {
+                let result = process.run(&planes, region).ok();
+                process.cancel();
+                drop(worker);
+                if tx.send(result).is_ok() {
+                    unsafe {
+                        PostMessageW(window as HWND, READY, 0, 0);
+                    }
+                }
+            })
+            .map_err(|_| Status::Error)?;
+        Ok(Self { rx, slot })
+    }
+}
+pub struct Panel {
+    whole: bool,
+    started: Instant,
+    job: Option<Job>,
+    results: Option<Results>,
+    message: &'static str,
+    buttons: Vec<(Rect, Button)>,
+    pressed: Option<Button>,
+    copy: Option<(Clipboard, u8)>,
+    first: usize,
+}
+impl Panel {
+    fn new(whole: bool) -> Self {
+        Self {
+            whole,
+            started: Instant::now(),
+            job: None,
+            results: None,
+            message: "",
+            buttons: vec![],
+            pressed: None,
+            copy: None,
+            first: 0,
+        }
+    }
+    fn hit(&self, p: Point) -> Option<Button> {
+        self.buttons
+            .iter()
+            .find(|(r, _)| r.contains(p))
+            .map(|(_, b)| *b)
+    }
+    // A release left over from the toolbar click must never trigger an
+    // action on the newly drawn panel. Require a matching press and release.
+    fn input(&mut self, msg: &MSG, p: Point) -> Option<Button> {
+        match msg.message {
+            WM_KEYDOWN if msg.wParam == VK_ESCAPE as usize && msg.lParam & (1 << 30) == 0 => {
+                Some(Button::Close)
+            }
+            WM_LBUTTONDOWN => {
+                self.pressed = self.hit(p);
+                None
+            }
+            WM_LBUTTONUP => self.pressed.take().filter(|&b| self.hit(p) == Some(b)),
+            _ => None,
+        }
+    }
+    fn text(&self, index: usize) -> Option<&str> {
+        match &self.results.as_ref()?.codes.get(index)?.data {
+            Payload::Text(s) => Some(s),
+            _ => None,
+        }
+    }
+    fn joined(&self) -> Option<String> {
+        let items = (0..self.results.as_ref()?.codes.len())
+            .filter_map(|i| self.text(i))
+            .collect::<Vec<_>>();
+        (!items.is_empty()).then(|| items.join("\n"))
+    }
+    fn finish(&mut self, outcome: Result<Results, Status>) -> Event {
+        self.job = None;
+        self.pressed = None;
+        let status = match outcome {
+            Ok(r) => {
+                let state = if !r.codes.is_empty() {
+                    Status::Found
+                } else if r.unreadable {
+                    Status::Unreadable
+                } else {
+                    Status::Empty
+                };
+                self.results = Some(r);
+                state
+            }
+            Err(reason) => reason,
+        };
+        self.message = match status {
+            Status::Found => "",
+            Status::Empty if self.whole => "画面全体にも QR コードが見つかりません。",
+            Status::Empty => {
+                "QR コードが見つかりません。コード全体と周りの余白が入るように選び直してください。"
+            }
+            Status::Unreadable => "QR コードを読み取れません。表示を拡大して撮り直してください。",
+            Status::Busy => "前の読み取りを終了中です。少し待ってからお試しください。",
+            _ => "読み取りを中断しました。範囲を狭めて試してください。",
+        };
+        Event::QrFinished {
+            count: self.results.as_ref().map_or(0, |r| r.codes.len()),
+            elapsed_ms: self.started.elapsed().as_millis(),
+            status,
+        }
+    }
+    fn poll(&mut self) -> Option<Event> {
+        let job = self.job.as_ref()?;
+        let result = if self.started.elapsed() >= LIMIT {
+            Err(Status::Timeout)
+        } else {
+            match job.rx.try_recv() {
+                Ok(Some(r)) => Ok(r),
+                Err(TryRecvError::Empty) => return None,
+                _ => Err(Status::Error),
+            }
+        };
+        Some(self.finish(result))
+    }
+}
+impl App {
+    pub(super) fn drop_qr(&mut self) {
+        unsafe {
+            KillTimer(self.host.owner, TIMER);
+        }
+        if let Some(mut panel) = self.session.as_mut().and_then(|s| s.qr.take()) {
+            if panel.job.is_some() {
+                self.record(panel.finish(Err(Status::Cancelled)), None);
+            }
+            self.record(Event::QrClosed, None);
+        }
+    }
+    pub(super) fn start_qr(&mut self, whole: bool) {
+        self.host.hide_notice();
+        self.record(Event::QrStart { whole }, None);
+        let s = self.session.as_mut().unwrap();
+        s.hide_bar = false;
+        let mut panel = Panel::new(whole);
+        let launch = if unsafe { SetTimer(self.host.owner, TIMER, 30, None) } == 0 {
+            Err(Status::Error)
+        } else {
+            Job::launch(s, whole, self.host.owner)
+        };
+        let mut error = None;
+        match launch {
+            Ok(j) => panel.job = Some(j),
+            Err(reason) => {
+                unsafe {
+                    KillTimer(self.host.owner, TIMER);
+                }
+                error = Some(panel.finish(Err(reason)));
+            }
+        }
+        s.qr = Some(panel);
+        if let Some(e) = error {
+            self.record(e, None);
+        }
+        self.action(Action::Refresh);
+    }
+    pub(super) fn poll_qr(&mut self) {
+        let Some(panel) = self.session.as_mut().and_then(|s| s.qr.as_mut()) else {
+            unsafe {
+                KillTimer(self.host.owner, TIMER);
+            }
+            return;
+        };
+        if !self.host.foreground() {
+            self.activation(false);
+            return;
+        }
+        if let Some((clip, left)) = panel.copy.take() {
+            self.write_qr(clip, left);
+        } else if let Some(event) = panel.poll() {
+            unsafe {
+                KillTimer(self.host.owner, TIMER);
+            }
+            self.record(event, None);
+            self.action(Action::Refresh);
+        }
+    }
+    fn qr_error(&mut self, open: bool) {
+        unsafe {
+            KillTimer(self.host.owner, TIMER);
+        }
+        let panel = self.session.as_mut().unwrap().qr.as_mut().unwrap();
+        panel.message = if open {
+            "ブラウザーを開けませんでした。"
+        } else {
+            "文字をコピーできませんでした。もう一度お試しください。"
+        };
+        panel.pressed = None;
+        self.record(
+            if open {
+                Event::QrOpenFailed
+            } else {
+                Event::QrCopyFailed
+            },
+            None,
+        );
+        self.action(Action::Refresh);
+    }
+    fn write_qr(&mut self, clip: Clipboard, left: u8) {
+        let owner = self.host.owner;
+        match unsafe { clip.publish(owner) } {
+            Attempt::Busy(clip) if left > 0 && unsafe { SetTimer(owner, TIMER, 30, None) } != 0 => {
+                self.session.as_mut().unwrap().qr.as_mut().unwrap().copy = Some((clip, left - 1));
+                if left == 34 {
+                    self.action(Action::Refresh);
+                }
+            }
+            Attempt::Done => self.qr_done(false),
+            _ => self.qr_error(false),
+        }
+    }
+    fn qr_done(&mut self, open: bool) {
+        self.drop_qr();
+        let s = self.session.as_mut().unwrap();
+        if !s.has_history() {
+            self.cancel(if open { End::QrOpened } else { End::QrCopied });
+        } else if open {
+            s.suspend();
+            self.action(Action::Refresh);
+            self.keep_draft(PauseReason::QrOpened, Event::QrOpened);
+        } else {
+            self.record(Event::QrCopied, None);
+            self.host.flash("文字をコピーしました");
+            self.action(Action::Refresh);
+        }
+    }
+    fn click_qr(&mut self, button: Button) {
+        let panel = self.session.as_mut().unwrap().qr.as_mut().unwrap();
+        match button {
+            Button::Close => {
+                self.drop_qr();
+                self.action(Action::Refresh);
+            }
+            Button::Whole => self.start_qr(true),
+            Button::Prev | Button::Next => {
+                if button == Button::Prev {
+                    panel.first = panel.first.saturating_sub(1);
+                } else {
+                    panel.first += 1;
+                }
+                self.action(Action::Refresh);
+            }
+            Button::Open(i) => {
+                let Some(url) = panel.text(i).filter(|s| web_host(s).is_some()) else {
+                    return;
+                };
+                let opened = unsafe {
+                    ShellExecuteW(
+                        null_mut(),
+                        wide("open").as_ptr(),
+                        wide(url).as_ptr(),
+                        null_mut(),
+                        null_mut(),
+                        SW_SHOWNORMAL,
+                    ) as isize
+                        > 32
+                };
+                if opened {
+                    self.qr_done(true);
+                } else {
+                    self.qr_error(true);
+                }
+            }
+            Button::Copy(_) | Button::All => {
+                let clip = match button {
+                    Button::Copy(i) => panel.text(i).and_then(Clipboard::text),
+                    _ => panel.joined().as_deref().and_then(Clipboard::text),
+                };
+                if let Some(c) = clip {
+                    self.write_qr(c, 34);
+                } else {
+                    self.qr_error(false);
+                }
+            }
+        }
+    }
+    pub(super) fn qr_input(&mut self, msg: &MSG) -> bool {
+        let panel = self.session.as_mut().unwrap().qr.as_mut().unwrap();
+        let p = Point(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32);
+        if let Some(button) = panel.input(msg, p) {
+            if self.host.foreground() {
+                self.click_qr(button);
+            }
+            return true;
+        }
+        match msg.message {
+            WM_MOUSEMOVE => unsafe {
+                SetCursor(LoadCursorW(
+                    null_mut(),
+                    if panel.hit(p).is_some() {
+                        IDC_HAND
+                    } else {
+                        IDC_ARROW
+                    },
+                ));
+            },
+            WM_MOUSEFIRST..=WM_MOUSELAST | WM_KEYDOWN | WM_KEYUP | WM_CHAR => {}
+            _ => return false,
+        }
+        true
+    }
+}

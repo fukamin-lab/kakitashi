@@ -1,7 +1,7 @@
 # Kakitashi THIRD-PARTY NOTICES（`cargo xtask notices` で生成。手で編集しない）
 # set: main
 # target: x86_64-pc-windows-msvc
-# cargo-lock-sha256: 826a72692b4eaf46be6d5e87177c09aac7b44ceb6f8e40e7e66d73a4c31457cf
+# cargo-lock-sha256: 08e418a7a7d717c17f20648e3b319171064da0cceeace957e044ad05a8f550a8
 # supplements-sha256: eb79364e29871baa04781c7bc823b637f153f62b960033ff2793768981aac778
 # about-output-sha256: edbd5ccc114d0b81b1808055a539ddc084521f94c1bdc1be35b596061a50ff43
 # supplements:

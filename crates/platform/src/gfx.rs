@@ -92,6 +92,35 @@ impl Surface {
     pub fn size(&self) -> (i32, i32) {
         (self.w, self.h)
     }
+    /// Copy only the requested top-down BGRA crop. No DC crosses threads.
+    pub fn luma(&self, r: Rect) -> Option<Vec<u8>> {
+        if r.x < 0
+            || r.y < 0
+            || r.w <= 0
+            || r.h <= 0
+            || r.x.checked_add(r.w)? > self.w
+            || r.y.checked_add(r.h)? > self.h
+        {
+            return None;
+        }
+        let mut out = Vec::new();
+        out.try_reserve_exact((r.w * r.h) as usize).ok()?;
+        // SAFETY: the rectangle is inside this owned DIB and no GDI operations
+        // occur while the read-only slices are live.
+        unsafe {
+            if GdiFlush() == 0 {
+                return None;
+            }
+            for y in r.y..r.y + r.h {
+                let start = self.bits.add(((y * self.w + r.x) * 4) as usize);
+                let row = std::slice::from_raw_parts(start, (r.w * 4) as usize);
+                out.extend(row.as_chunks::<4>().0.iter().map(|p| {
+                    ((77 * p[2] as u32 + 150 * p[1] as u32 + 29 * p[0] as u32) >> 8) as u8
+                }));
+            }
+        }
+        Some(out)
+    }
     pub fn load(&self, data: &[u8]) {
         assert_eq!(data.len(), (self.w * self.h * 4) as usize);
         unsafe {

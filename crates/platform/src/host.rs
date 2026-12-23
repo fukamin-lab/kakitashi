@@ -139,6 +139,7 @@ pub struct ShowResult {
 
 #[derive(Clone, Copy)]
 pub enum PauseReason {
+    QrOpened,
     LostFocus,
     ReturnFailed,
     CopyFailed,
@@ -149,10 +150,12 @@ impl PauseReason {
     fn message(self, escape_registered: bool) -> &'static str {
         use PauseReason::*;
         match (self, escape_registered) {
-            (LostFocus, true) => {
+            (LostFocus | QrOpened, true) => {
                 "下書きを保持。起動キーかトレイの「下書きを再開」で復帰。Esc で破棄"
             }
-            (LostFocus, false) => "下書きを保持。起動キーかトレイで再開。Esc は競合中です",
+            (LostFocus | QrOpened, false) => {
+                "下書きを保持。起動キーかトレイで再開。Esc は競合中です"
+            }
             (ReturnFailed, true) => "前面に戻れません。下書きは保持中。起動キーかトレイで再試行",
             (ReturnFailed, false) => {
                 "復帰できません。下書きは保持中。トレイで再試行。Esc は競合中です"
@@ -501,7 +504,9 @@ impl Host {
             }
             // Unlike focus loss, an output error can occur while still foreground.
             // Minimize the draft so the normal D13 restore path can bring it back.
-            if matches!(reason, CopyFailed | MessageFailed) && IsIconic(self.overlay) == 0 {
+            if matches!(reason, CopyFailed | MessageFailed | QrOpened)
+                && IsIconic(self.overlay) == 0
+            {
                 ShowWindow(
                     self.overlay,
                     if self.foreground() {

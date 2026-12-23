@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: Apache-2.0
+use super::{Button, Panel, Payload, Point, Rect, decode, web_host};
+use crate::{
+    loupe::{intersection, monitor_for, px},
+    selection::expand,
+};
+use kakitashi_platform::gfx::{Font, Surface};
+
+const INK: u32 = 0xffffff;
+const BASE: u32 = 0x30241b;
+const BORDER: u32 = 0x907c6b;
+const ACCENT: u32 = 0xd66f2f;
+const MAX_ITEMS: usize = 5;
+
+fn wrap(text: &str, width: i32, limit: usize, measure: impl Fn(&str) -> i32) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let visible = if decode::invisible(c) { '�' } else { c };
+        if c != '\n' {
+            line.push(visible);
+            if measure(&line) <= width || line.len() == visible.len_utf8() {
+                continue;
+            }
+            line.pop();
+        }
+        lines.push(std::mem::take(&mut line));
+        if lines.len() == limit {
+            let rest = chars.count() + usize::from(c != '\n');
+            if rest > 0 {
+                lines.push(format!("ほか {rest} 文字"));
+            }
+            return lines;
+        }
+        if c != '\n' {
+            line.push(visible);
+        }
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+struct Layout {
+    width: i32,
+    height: i32,
+    dpi: i32,
+    labels: Vec<(Point, String)>,
+    buttons: Vec<(Rect, Button, &'static str)>,
+}
+impl Layout {
+    fn new(dpi: i32) -> Self {
+        Self {
+            width: px(480, dpi),
+            height: px(16, dpi),
+            dpi,
+            labels: vec![],
+            buttons: vec![],
+        }
+    }
+    fn lines(&mut self, lines: Vec<String>) {
+        for line in lines {
+            self.labels
+                .push((Point(px(16, self.dpi), self.height), line));
+            self.height += px(20, self.dpi);
+        }
+    }
+    fn row(&mut self, items: &[(Button, &'static str)], measure: &impl Fn(&str) -> i32) {
+        let d = |n| px(n, self.dpi);
+        let mut x = d(16);
+        self.height += d(8);
+        for &(button, label) in items {
+            let w = measure(label) + d(24);
+            if x + w > self.width - d(16) && x > d(16) {
+                x = d(16);
+                self.height += d(40);
+            }
+            self.buttons.push((
+                Rect {
+                    x,
+                    y: self.height,
+                    w,
+                    h: d(32),
+                },
+                button,
+                label,
+            ));
+            x += w + d(8);
+        }
+        self.height += d(32);
+    }
+    fn build(panel: &Panel, dpi: i32, measure: impl Fn(&str) -> i32, single: bool) -> Self {
+        let mut layout = Self::new(dpi);
+        let width = layout.width - 2 * px(16, dpi);
+        let codes = panel
+            .results
+            .as_ref()
+            .map_or(&[][..], |r| r.codes.as_slice());
+        let count = codes.len();
+        let shown = count.min(MAX_ITEMS);
+        let heading = match count {
+            0 if panel.job.is_some() => "QR コード　読み取り中…".into(),
+            0 => "QR コード".into(),
+            1 => "QR コード　1 件".into(),
+            _ if count > shown => format!("QR コード　{count} 件（ほか {} 件）", count - shown),
+            _ => format!("QR コード　{count} 件"),
+        };
+        layout.lines(vec![heading]);
+        if !panel.message.is_empty() {
+            layout.lines(wrap(panel.message, width, usize::MAX, &measure));
+        }
+        let mut footer = Vec::new();
+        if !panel.whole && panel.results.is_some() && count == 0 {
+            footer.push((Button::Whole, "画面全体から探す"));
+        }
+        let first = if single { panel.first } else { 0 };
+        for (i, code) in codes
+            .iter()
+            .enumerate()
+            .take(shown)
+            .skip(first)
+            .take(if single { 1 } else { shown })
+        {
+            layout.height += px(8, dpi);
+            let prefix = if count > 1 {
+                format!("{}. ", i + 1)
+            } else {
+                String::new()
+            };
+            let value = match &code.data {
+                Payload::Text(s) => format!("{prefix}{s}"),
+                Payload::Binary(n) => format!("{prefix}文字として表示できないデータ（{n} バイト）"),
+                Payload::Empty => format!("{prefix}空の QR コードです。"),
+            };
+            layout.lines(wrap(&value, width, 6, &measure));
+            if let Payload::Text(s) = &code.data {
+                let mut actions = vec![(Button::Copy(i), "文字をコピー")];
+                if let Some(host) = web_host(s) {
+                    layout.lines(wrap(
+                        &format!("開く先：{host}"),
+                        width,
+                        usize::MAX,
+                        &measure,
+                    ));
+                    actions.push((Button::Open(i), "ブラウザーで開く"));
+                }
+                if panel.copy.is_none() {
+                    layout.row(&actions, &measure);
+                }
+            }
+        }
+        if panel.copy.is_some() {
+            layout.lines(vec!["コピー待機中…".into()]);
+        } else {
+            if single && first > 0 {
+                footer.push((Button::Prev, "前へ"));
+            }
+            if single && first + 1 < shown {
+                footer.push((Button::Next, "次へ"));
+            }
+            if count > 1 && codes.iter().any(|c| matches!(c.data, Payload::Text(_))) {
+                footer.push((Button::All, "すべてコピー"));
+            }
+        }
+        footer.push((Button::Close, "閉じる"));
+        layout.row(&footer, &measure);
+        layout.height += px(16, dpi);
+        layout
+    }
+}
+
+fn anchor(screen: Rect, r: Rect, w: i32, h: i32, gap: i32) -> Rect {
+    let right = screen.x + screen.w;
+    let bottom = screen.y + screen.h;
+    let x = r.x + (r.w - w) / 2;
+    let y = r.y + (r.h - h) / 2;
+    let (x, y) = if r.y + r.h + gap + h <= bottom {
+        (x, r.y + r.h + gap)
+    } else if r.y - gap - h >= screen.y {
+        (x, r.y - gap - h)
+    } else if r.x + r.w + gap + w <= right {
+        (r.x + r.w + gap, y)
+    } else if r.x - gap - w >= screen.x {
+        (r.x - gap - w, y)
+    } else {
+        (x, r.y + r.h - gap - h)
+    };
+    Rect {
+        x: x.clamp(screen.x, (right - w).max(screen.x)),
+        y: y.clamp(screen.y, (bottom - h).max(screen.y)),
+        w,
+        h,
+    }
+}
+
+impl Panel {
+    pub(crate) fn paint(&mut self, v: &Surface, bounds: Rect, region: Rect) -> Vec<Rect> {
+        let full = Rect {
+            x: 0,
+            y: 0,
+            ..bounds
+        };
+        let (monitor, mut dpi) = monitor_for(bounds, region).unwrap_or((full, 96));
+        let screen = intersection(monitor, full).unwrap_or(full);
+        let (layout, font) = loop {
+            let font = Font::new(px(14, dpi));
+            let measure = |s: &str| v.measure(&font, s).0;
+            let mut layout = Layout::build(self, dpi, measure, false);
+            if layout.height > screen.h || self.first > 0 {
+                layout = Layout::build(self, dpi, measure, true);
+            }
+            if dpi <= 12 || (layout.width <= screen.w && layout.height <= screen.h) {
+                break (layout, font);
+            }
+            dpi = dpi * 7 / 8;
+        };
+        let d = |n| px(n, dpi);
+        let area = anchor(screen, region, layout.width, layout.height, d(8));
+        let mut damage = vec![area];
+        let centered = |r: Rect, text: &str| {
+            let Point(w, h) = v.measure(&font, text);
+            v.label(
+                Point(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2),
+                &font,
+                INK,
+                text,
+            );
+        };
+        if let Some(results) = &self.results
+            && results.codes.len() > 1
+        {
+            for (i, code) in results.codes.iter().take(MAX_ITEMS).enumerate() {
+                let size = d(24);
+                let Point(x, y) = code.center;
+                let badge = Rect {
+                    x: (x - size / 2).clamp(0, (bounds.w - size).max(0)),
+                    y: (y - size / 2).clamp(0, (bounds.h - size).max(0)),
+                    w: size,
+                    h: size,
+                };
+                v.fill(badge, INK);
+                v.fill(expand(badge, -d(1)), ACCENT);
+                centered(badge, &(i + 1).to_string());
+                damage.push(badge);
+            }
+        }
+        v.fill(area, BORDER);
+        v.fill(expand(area, -d(1)), BASE);
+        for (p, line) in layout.labels {
+            v.label(p.offset(area.x, area.y), &font, INK, &line);
+        }
+        self.buttons.clear();
+        for (mut r, b, label) in layout.buttons {
+            r.x += area.x;
+            r.y += area.y;
+            v.fill(r, BORDER);
+            v.fill(
+                expand(r, -d(1)),
+                if matches!(b, Button::Copy(_)) {
+                    ACCENT
+                } else {
+                    BASE
+                },
+            );
+            centered(r, label);
+            self.buttons.push((r, b));
+        }
+        damage
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn long_preview_counts_unicode_and_marks_direction_controls() {
+        let text = format!("{}\u{202e}あい", "あ".repeat(17));
+        let preview = wrap(&text, 3, 6, |s| s.chars().count() as i32);
+        assert_eq!(preview.len(), 7);
+        assert_eq!(preview[5], "ああ�");
+        assert_eq!(preview[6], "ほか 2 文字");
+    }
+}

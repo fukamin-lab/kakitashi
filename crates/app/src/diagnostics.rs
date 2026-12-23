@@ -24,6 +24,8 @@ pub enum End {
     Escape,
     EscapeBackground,
     Copied,
+    QrCopied,
+    QrOpened,
     Exit,
 }
 
@@ -65,6 +67,19 @@ pub enum ShowTrigger {
 
 #[derive(Debug, Clone, Copy)]
 pub enum Event {
+    QrStart {
+        whole: bool,
+    },
+    QrFinished {
+        count: usize,
+        elapsed_ms: u128,
+        status: crate::qr::Status,
+    },
+    QrClosed,
+    QrCopyFailed,
+    QrOpenFailed,
+    QrCopied,
+    QrOpened,
     Start,
     Show {
         attempt: u8,
@@ -166,6 +181,14 @@ impl Trace {
             Event::ShowActivated(trigger) => {
                 format!("event=ShowActivated end=- trigger={trigger:?}")
             }
+            Event::QrStart { whole } => format!("event=QrStart end=- whole={}", u8::from(whole)),
+            Event::QrFinished {
+                count,
+                elapsed_ms,
+                status,
+            } => format!(
+                "event=QrFinished end=- count={count} elapsed_ms={elapsed_ms} status={status:?}"
+            ),
             Event::End(reason) => format!("event=End end={reason:?}"),
             Event::CopyFailed(reason) => format!("event=CopyFailed end=- reason={reason:?}"),
             other => format!("event={other:?} end=-"),

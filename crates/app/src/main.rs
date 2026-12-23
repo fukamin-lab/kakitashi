@@ -5,6 +5,7 @@ mod diagnostics;
 use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, ShowTrigger, Trace};
 mod edit;
 mod loupe;
+mod qr;
 mod resident;
 mod selection;
 mod session;
@@ -38,6 +39,7 @@ const MAX_SHOW_ATTEMPTS: u8 = 4;
 fn number_shortcut(key: u16) -> Option<Command> {
     use Command::Select;
     match key {
+        VK_0 => Some(Command::ReadQr),
         VK_1 => Some(Select(Tool::Pen)),
         VK_2 => Some(Select(Tool::Arrow)),
         VK_3 => Some(Select(Tool::Box)),
@@ -141,7 +143,7 @@ fn needs_return(paused: bool, state: WindowState) -> bool {
 fn active_capture(s: &mut Session, source: Event, state: WindowState) -> Action {
     if !matches!(source, Event::Hotkey) || needs_return(s.paused, state) {
         Action::RequestReturn
-    } else if s.edit.is_some() || s.pending() {
+    } else if s.edit.is_some() || s.pending() || s.qr.is_some() {
         Action::Wait
     } else {
         // The corner button's command also rejects missing crops and drags.
@@ -609,6 +611,7 @@ impl App {
                 || matches!(msg.message, WM_KEYDOWN | WM_CHAR | ACTIVATION))
     }
     fn cancel(&mut self, reason: End) {
+        self.drop_qr();
         self.stop_show_timer();
         if self.session.is_some() {
             self.record(Event::End(reason), None);
@@ -626,6 +629,7 @@ impl App {
             self.confirm_return();
             return;
         }
+        self.drop_qr();
         let Some(s) = self.session.as_mut() else {
             return;
         };
@@ -652,7 +656,7 @@ impl App {
             self.record(Event::Kept, None);
         }
     }
-    fn keep_after_failure(&mut self, reason: PauseReason, event: Event) {
+    fn keep_draft(&mut self, reason: PauseReason, event: Event) {
         unsafe {
             KillTimer(self.host.owner, RETRY);
             KillTimer(self.host.owner, CHECK_LOSS);
@@ -666,6 +670,7 @@ impl App {
             return;
         };
         match a {
+            Action::ReadQr => self.start_qr(false),
             Action::Cancel(reason) => self.cancel(reason),
             Action::RequestReturn => self.request_return(),
             Action::Wait => {}
@@ -680,7 +685,7 @@ impl App {
             }
             Action::Copied => self.cancel(End::Copied),
             Action::CopyFailed(reason) => {
-                self.keep_after_failure(PauseReason::CopyFailed, Event::CopyFailed(reason))
+                self.keep_draft(PauseReason::CopyFailed, Event::CopyFailed(reason))
             }
             Action::MaskFailed => {
                 self.host
@@ -817,6 +822,9 @@ impl App {
             self.activation(msg.wParam != 0);
             return true;
         }
+        if msg.hwnd == h && s.qr.is_some() {
+            return self.qr_input(msg);
+        }
         if msg.message == WM_KEYDOWN
             && key == VK_ESCAPE
             && (msg.hwnd == h || s.edit.as_ref().is_some_and(|e| e.hwnd == msg.hwnd))
@@ -927,10 +935,7 @@ impl App {
                             && !s.paused
                         {
                             s.suspend();
-                            self.keep_after_failure(
-                                PauseReason::MessageFailed,
-                                Event::MessageFailed,
-                            );
+                            self.keep_draft(PauseReason::MessageFailed, Event::MessageFailed);
                         }
                         std::thread::sleep(std::time::Duration::from_millis(50));
                         continue;
@@ -962,6 +967,14 @@ impl App {
                             continue;
                         }
                         WM_TIMER if msg.wParam == SHOW_RETRY => continue, // stale after KillTimer
+                        qr::READY => {
+                            self.poll_qr();
+                            continue;
+                        }
+                        WM_TIMER if msg.wParam == qr::TIMER => {
+                            self.poll_qr();
+                            continue;
+                        }
                         TRAY_EVENT => {
                             if !self.tray(msg.lParam as u32) {
                                 break;
@@ -1012,6 +1025,13 @@ impl App {
     }
 }
 fn main() {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == qr::worker::ARG)
+    {
+        qr::worker::main();
+        return;
+    }
     match resident::start() {
         Ok(Some(host)) => App {
             host,

@@ -121,6 +121,17 @@ fn write_open<T>(
     result
 }
 impl Clipboard {
+    pub fn text(text: &str) -> Option<Self> {
+        if text.is_empty() || text.contains('\0') {
+            return None;
+        }
+        let bytes: Vec<_> = wide(text).into_iter().flat_map(u16::to_le_bytes).collect();
+        let id = unsafe { RegisterClipboardFormatW(wide("CanUploadToCloudClipboard").as_ptr()) };
+        Some(Self(vec![
+            Block::new(id, &0u32.to_le_bytes())?,
+            Block::new(13, &bytes)?,
+        ])) // CF_UNICODETEXT
+    }
     pub fn prepare(surface: &Surface) -> Option<Self> {
         let (w, h) = surface.size();
         let data = surface.try_pixels()?;
