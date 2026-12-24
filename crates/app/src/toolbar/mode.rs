@@ -106,6 +106,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn mixed_dpi_desktop_keeps_the_bar_on_one_screen() {
+        let v = Surface::new(3840, 1080).unwrap();
+        for (x, dpi, top, height) in [(0, 120, 30, 60), (1920, 96, 24, 48)] {
+            let screen = Rect {
+                x,
+                y: 0,
+                w: 1920,
+                h: 1080,
+            };
+            let mut bar = ModeBar::new(&v, screen, dpi);
+            let main = bar.paint(&v);
+            assert_eq!((main.y, main.h), (top, height));
+            assert_eq!(main.x + (main.w + 1) / 2, x + 960);
+            bar.cycle(false);
+            let all = bar.paint(&v);
+            assert_eq!(bar.main.bounds, main);
+            assert!(all.x >= x && all.x + all.w <= x + screen.w);
+            assert!(all.y + all.h > bar.options.bounds.y + bar.options.bounds.h);
+            assert!(bar.panel_at(Point(2880 - x, top + 20)).is_none());
+        }
+    }
+
+    #[test]
     fn rows_fit_the_chosen_monitor_and_start_in_region_each_time() {
         let v = Surface::new(1800, 800).unwrap();
         for (x, w, dpi) in [(0, 800, 96), (800, 1000, 144), (800, 280, 120)] {
