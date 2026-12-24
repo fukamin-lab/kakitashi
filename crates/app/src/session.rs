@@ -15,7 +15,9 @@ use kakitashi_platform::{
     gfx::Surface,
 };
 use kakitashi_store::Brush;
+use std::time::Instant;
 use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_LEFT, VK_RIGHT, VK_TAB};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Command {
@@ -147,7 +149,22 @@ impl Session {
         }
     }
     fn selection(&self) -> Option<Rect> {
-        selection::initial(*self.drag.first()?, *self.drag.last()?, self.bounds)
+        let a = *self.drag.first()?;
+        let b = *self.drag.last()?;
+        let screen = self.drag_bounds();
+        let r = selection::initial(screen.local(a), screen.local(b), screen)?;
+        Some(Rect {
+            x: screen.x + r.x,
+            y: screen.y + r.y,
+            ..r
+        })
+    }
+
+    fn drag_bounds(&self) -> Rect {
+        self.modes
+            .as_ref()
+            .filter(|m| m.mode == Mode::Scroll)
+            .map_or_else(|| self.full(), |m| m.drag_screen)
     }
     fn preview(&self) -> Option<Mark> {
         let first = *self.drag.first()?;
@@ -245,7 +262,12 @@ impl Session {
     }
 
     pub fn action_bounds(&self) -> Option<Rect> {
-        self.action_damage.map(|r| Rect {
+        let area = if self.mode_bar().is_some() {
+            self.floating
+        } else {
+            self.action_damage
+        };
+        area.map(|r| Rect {
             x: self.bounds.x + r.x,
             y: self.bounds.y + r.y,
             ..r
@@ -303,9 +325,11 @@ impl Session {
             self.floating = Some(Rect { x, y, w, h });
         }
     }
-    pub fn begin_selection(&mut self, cursor: Point) {
+    pub fn begin_selection(&mut self, cursor: Point, guard: Option<Instant>) {
         let (screen, dpi) = monitor_at(self.bounds, cursor).unwrap_or((self.full(), 96));
-        self.modes = Some(ModeBar::new(&self.view, screen, dpi));
+        let mut bar = ModeBar::new(&self.view, screen, dpi);
+        bar.ignore_until = guard;
+        self.modes = Some(bar);
     }
 
     fn mode_bar(&self) -> Option<&ModeBar> {
@@ -314,11 +338,19 @@ impl Session {
             .filter(|_| !self.paused && !self.hide_bar && !self.dragging())
     }
 
-    pub fn cycle_mode(&mut self, backwards: bool) -> Action {
-        if self.mode_bar().is_none() {
+    pub fn mode_key(&mut self, key: u16, shift: bool) -> Action {
+        if self.hide_bar || self.dragging() || self.paused {
             return Action::Wait;
         }
-        self.modes.as_mut().unwrap().cycle(backwards);
+        let Some(bar) = &mut self.modes else {
+            return Action::Wait;
+        };
+        match key {
+            VK_TAB => bar.cycle(shift),
+            VK_LEFT if bar.mode == Mode::Scroll => bar.drive = Drive::Auto,
+            VK_RIGHT if bar.mode == Mode::Scroll => bar.drive = Drive::Manual,
+            _ => return Action::Wait,
+        }
         Action::Refresh
     }
 
@@ -340,7 +372,7 @@ impl Session {
         for &rect in &damage {
             v.copy(&self.dim, Point(rect.x, rect.y), rect);
         }
-        let cursor = self.sizing_cursor().map(|p| self.full().clamp(p));
+        let cursor = self.sizing_cursor().map(|p| self.drag_bounds().clamp(p));
         if let Some(r) = current {
             // Repaint the previous floating UI where it covered the otherwise
             // reusable interior, including marks and privacy masks beneath it.
@@ -427,7 +459,12 @@ impl Session {
             return Action::Wait;
         }
         let Some(r) = self.region else {
-            if let Some(panel) = self.mode_bar().and_then(|bar| bar.panel_at(p)) {
+            if let Some(bar) = self.mode_bar()
+                && let Some(panel) = bar.panel_at(p)
+            {
+                if bar.ignore_until.is_some_and(|until| Instant::now() < until) {
+                    return Action::Wait;
+                }
                 return match panel.hit(p) {
                     Some(Command::Cancel) => Action::Cancel(End::CancelButton),
                     Some(Command::Capture(mode)) => {
@@ -441,7 +478,18 @@ impl Session {
                     _ => Action::Wait,
                 };
             }
-            self.drag = vec![self.full().clamp(p)];
+            let full = self.full();
+            let start = full.clamp(p);
+            if let Some(bar) = &mut self.modes
+                && bar.mode == Mode::Scroll
+            {
+                // Anchor the bar once, but constrain each scroll drag to its own monitor.
+                bar.drag_screen = monitor_at(self.bounds, start)
+                    .and_then(|(screen, _)| intersection(screen, full))
+                    .filter(|screen| screen.contains(start))
+                    .unwrap_or(full);
+            }
+            self.drag = vec![start];
             return Action::Grab;
         };
         if let Some(panel) = self.panel_at(p) {
@@ -633,7 +681,8 @@ impl Session {
             // Keep the real stroke beyond the crop; expanding can reveal it again.
             self.full().clamp(p)
         } else {
-            Point(p.0.clamp(0, self.bounds.w), p.1.clamp(0, self.bounds.h))
+            let r = self.drag_bounds();
+            Point(p.0.clamp(r.x, r.x + r.w), p.1.clamp(r.y, r.y + r.h))
         };
         if prev == q {
             return;
@@ -719,6 +768,88 @@ mod tests {
     }
 
     #[test]
+    fn activation_replaces_hint_and_guards_only_panel_presses() {
+        let mut s = mode_fixture();
+        let h = std::ptr::null_mut();
+        s.modes = None;
+        s.paint();
+        s.draw_hint(s.full(), 96);
+        let hint = s.floating.unwrap();
+        assert!(s.action_bounds().is_none());
+        let mut bar = ModeBar::new(&s.view, s.full(), 96);
+        bar.ignore_until = Some(Instant::now() + std::time::Duration::from_secs(5));
+        s.modes = Some(bar);
+        let damage = s.paint();
+        assert!(damage.contains(&hint));
+        let bar = s.floating.unwrap();
+        assert_eq!(
+            s.action_bounds(),
+            Some(Rect {
+                x: bar.x - 800,
+                ..bar
+            })
+        );
+        assert_eq!(
+            pixel(&s.view, hint.x as usize, hint.y as usize),
+            pixel(&s.dim, hint.x as usize, hint.y as usize)
+        );
+        let scroll = s
+            .mode_bar()
+            .unwrap()
+            .panel_at(Point(400, 40))
+            .unwrap()
+            .center(Command::Capture(Mode::Scroll));
+        assert!(matches!(s.down(h, scroll, true), Action::Wait));
+        assert_eq!(s.mode_bar().unwrap().mode, Mode::Region);
+        assert!(matches!(s.down(h, Point(40, 40), false), Action::Grab));
+        s.interrupt_drag();
+        s.modes.as_mut().unwrap().ignore_until = Some(Instant::now());
+        assert!(matches!(s.down(h, scroll, false), Action::Refresh));
+        s.paint();
+        assert!(s.action_bounds().unwrap().h > bar.h);
+        assert!(matches!(s.pause(), Action::Cancel(End::NoDraft)));
+    }
+
+    #[test]
+    fn scroll_clamps_to_drag_monitor_and_exports_desktop_coordinates() {
+        let mut s = mode_fixture();
+        let h = std::ptr::null_mut();
+        let start = Point(450, 300);
+        let end = Point(0, 20);
+        s.mode_key(VK_TAB, false);
+        s.down(h, start, false);
+        // Simulate a second monitor offset from both virtual desktop edges.
+        s.modes.as_mut().unwrap().drag_screen = Rect {
+            x: 400,
+            y: 120,
+            w: 400,
+            h: 360,
+        };
+        s.motion(end);
+        let preview = s.selection().unwrap();
+        assert_eq!(
+            preview,
+            Rect {
+                x: 400,
+                y: 120,
+                w: 50,
+                h: 180
+            }
+        );
+        let Action::Scroll {
+            region,
+            drive: Drive::Auto,
+        } = s.up(end)
+        else {
+            panic!()
+        };
+        assert_eq!(region, Rect { x: -400, ..preview });
+        s.down(h, start, false);
+        s.up(end);
+        assert_eq!(s.region, Some(Rect::between(start, end)));
+    }
+
+    #[test]
     fn mode_inputs_do_not_start_a_drag_or_dismiss_the_session() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{IDC_ARROW, IDC_CROSS};
         let mut s = mode_fixture();
@@ -735,9 +866,13 @@ mod tests {
             s.down(h, cancel, false),
             Action::Cancel(End::CancelButton)
         ));
-        assert!(matches!(s.cycle_mode(true), Action::Refresh));
+        assert!(matches!(s.mode_key(VK_TAB, true), Action::Refresh));
         assert_eq!(s.mode_bar().unwrap().mode, Mode::Scroll);
-        s.cycle_mode(false);
+        assert!(matches!(s.mode_key(VK_RIGHT, false), Action::Refresh));
+        assert_eq!(s.mode_bar().unwrap().drive, Drive::Manual);
+        s.mode_key(VK_LEFT, false);
+        assert_eq!(s.mode_bar().unwrap().drive, Drive::Auto);
+        s.mode_key(VK_TAB, false);
         assert_eq!(s.mode_bar().unwrap().mode, Mode::Region);
         assert!(matches!(s.down(h, scroll, false), Action::Refresh));
         assert!(matches!(
@@ -759,7 +894,7 @@ mod tests {
         assert!(matches!(s.down(h, pad, false), Action::Grab));
         s.hide_bar = false;
         assert!(s.mode_bar().is_none());
-        assert!(matches!(s.cycle_mode(false), Action::Wait));
+        assert!(matches!(s.mode_key(VK_TAB, false), Action::Wait));
         assert!(matches!(
             s.up(pad.offset(80, 80)),
             Action::Scroll {

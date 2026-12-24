@@ -3,6 +3,7 @@
 use super::{Cancel, Capture, ScrollBy, Toolbar, px};
 use kakitashi_doc::{Point, Rect};
 use kakitashi_platform::{gfx::Surface, host::notice_image};
+use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -22,6 +23,8 @@ pub struct ModeBar {
     main: Toolbar,
     options: Toolbar,
     screen: Rect,
+    pub ignore_until: Option<Instant>,
+    pub drag_screen: Rect,
     pub mode: Mode,
     pub drive: Drive,
 }
@@ -63,6 +66,8 @@ impl ModeBar {
             main: row,
             options,
             screen,
+            ignore_until: None,
+            drag_screen: screen,
             mode: Mode::Region,
             drive: Drive::Auto,
         }

@@ -400,6 +400,7 @@ impl App {
         };
         s.paint();
         self.session = Some(s);
+        self.host.take_activation_click(); // discard any click from a previous draft resume
         let mut pending = PendingShow {
             previous: unsafe { GetForegroundWindow() },
             started,
@@ -414,7 +415,7 @@ impl App {
         };
         self.show_frame(pending, branch);
         match pending.poll(&self.host, false) {
-            ShowStep::Ready => self.finish_show(),
+            ShowStep::Ready => self.finish_show(false),
             _ if !hotkey => self.stop_attempts(ShowStop::Tray),
             ShowStep::Failed(reason) => self.stop_attempts(reason),
             _ => {
@@ -456,7 +457,7 @@ impl App {
         if let Some(end) = stopped_end(reason, state) {
             self.cancel(end);
         } else if state.ready() {
-            self.finish_show();
+            self.finish_show(false);
         } else {
             // Keep the existing timer for observation only. Never leave a
             // non-interactive fullscreen window without a timeout.
@@ -487,7 +488,7 @@ impl App {
             }
         }
     }
-    fn finish_show(&mut self) {
+    fn finish_show(&mut self, clicked: bool) {
         if matches!(self.pending_show, Some(Opening::Retrying(_))) {
             self.record(Event::ShowRecovered, None);
         }
@@ -498,9 +499,16 @@ impl App {
         unsafe {
             GetCursorPos(&mut p);
         }
-        s.begin_selection(Point(p.x - s.bounds.x, p.y - s.bounds.y));
+        let cursor = Point(p.x - s.bounds.x, p.y - s.bounds.y);
+        let guard = (self.host.take_activation_click() || clicked).then(|| {
+            Instant::now() + Duration::from_millis(unsafe { GetDoubleClickTime() }.into())
+        });
+        s.begin_selection(cursor, guard);
+        s.hide_bar = unsafe { GetKeyState(VK_SPACE as _) < 0 };
         s.paint();
+        self.host.avoid_notice_overlap(s.action_bounds());
         unsafe {
+            SetCursor(LoadCursorW(null_mut(), s.cursor(cursor)));
             InvalidateRect(self.host.overlay, null_mut(), 0);
         }
     }
@@ -541,7 +549,7 @@ impl App {
             ActivationStep::Activate(trigger) => {
                 self.host.focus_overlay();
                 self.record(Event::ShowActivated(trigger), None);
-                self.finish_show();
+                self.finish_show(trigger == ShowTrigger::Click);
                 down || (overlay && msg.message == ACTIVATION)
             }
             ActivationStep::Wait if tray => {
@@ -571,7 +579,7 @@ impl App {
             msg.hwnd == self.host.owner && msg.message == WM_TIMER && msg.wParam == SHOW_RETRY;
         let step = pending.poll(&self.host, tick);
         if step == ShowStep::Ready {
-            self.finish_show();
+            self.finish_show(false);
             return false;
         }
         let owner = msg.hwnd == self.host.owner;
@@ -606,7 +614,7 @@ impl App {
             let mut attempt = *pending;
             self.show_frame(attempt, ShowBranch::HotkeyRetry);
             match attempt.poll(&self.host, false) {
-                ShowStep::Ready => self.finish_show(),
+                ShowStep::Ready => self.finish_show(false),
                 ShowStep::Failed(reason) => self.stop_attempts(reason),
                 _ => {}
             }
@@ -679,9 +687,14 @@ impl App {
             Action::Scroll { region, drive } => {
                 // Entry point for the live capture controller (S2–S4). Never
                 // silently interpret a scroll request as a still-image crop.
-                let _ = (region, drive);
-                self.host
-                    .flash("この版ではスクロール撮影は使えません。範囲に戻りました。");
+                let method = match drive {
+                    toolbar::mode::Drive::Auto => "自動",
+                    toolbar::mode::Drive::Manual => "手動",
+                };
+                self.host.flash(&format!(
+                    "スクロール撮影（{method}、{} × {} px）はこの版では使えません。範囲に戻りました。",
+                    region.w, region.h
+                ));
                 self.action(Action::Refresh);
             }
             Action::ReadQr => self.start_qr(false),
@@ -729,6 +742,14 @@ impl App {
                 let damage = s.paint();
                 self.host.avoid_notice_overlap(s.action_bounds());
                 unsafe {
+                    if s.region.is_none() && !s.dragging() && !s.paused {
+                        // Space and Tab can change the target under a stationary cursor.
+                        let mut cursor = POINT::default();
+                        if GetCursorPos(&mut cursor) != 0 {
+                            let p = Point(cursor.x - s.bounds.x, cursor.y - s.bounds.y);
+                            SetCursor(LoadCursorW(null_mut(), s.cursor(p)));
+                        }
+                    }
                     if matches!(a, Action::Grab) {
                         if s.region.is_none() {
                             self.host.hide_notice();
@@ -908,7 +929,11 @@ impl App {
                 }
                 s.up(p)
             }
-            WM_KEYDOWN if key == VK_TAB && !ctrl && s.region.is_none() => s.cycle_mode(shift),
+            WM_KEYDOWN
+                if !ctrl && s.region.is_none() && matches!(key, VK_TAB | VK_LEFT | VK_RIGHT) =>
+            {
+                s.mode_key(key, shift)
+            }
             WM_KEYDOWN if key == VK_SPACE && s.edit.is_none() && !s.dragging() => {
                 s.hide_bar = true;
                 Action::Refresh
