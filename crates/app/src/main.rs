@@ -493,6 +493,13 @@ impl App {
         }
         self.stop_show_timer();
         self.has_shown = true;
+        let s = self.session.as_mut().unwrap();
+        let mut p = POINT::default();
+        unsafe {
+            GetCursorPos(&mut p);
+        }
+        s.begin_selection(Point(p.x - s.bounds.x, p.y - s.bounds.y));
+        s.paint();
         unsafe {
             InvalidateRect(self.host.overlay, null_mut(), 0);
         }
@@ -532,7 +539,6 @@ impl App {
                 hotkey
             }
             ActivationStep::Activate(trigger) => {
-                self.session.as_mut().unwrap().paint(); // remove the hint
                 self.host.focus_overlay();
                 self.record(Event::ShowActivated(trigger), None);
                 self.finish_show();

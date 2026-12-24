@@ -10,6 +10,9 @@ use kakitashi_platform::gfx::{Font, Surface};
 use kakitashi_render::Canvas;
 use kakitashi_store::Brush;
 
+pub mod mode;
+use mode::{Drive, Mode};
+
 const SURFACE: u32 = 0x30241b;
 const ACCENT: u32 = 0xd66f2f;
 const WHITE: u32 = 0xffffff;
@@ -32,6 +35,10 @@ const ORDER: [Command; 12] = [
 
 fn label(command: Command, pending: bool, width: &str) -> &str {
     match command {
+        Capture(Mode::Region) => "範囲",
+        Capture(Mode::Scroll) => "スクロール",
+        ScrollBy(Drive::Auto) => "自動",
+        ScrollBy(Drive::Manual) => "手動",
         Select(Tool::Pen) => "ペン",
         Select(Tool::Arrow) => "矢印",
         Select(Tool::Box) => "四角",
@@ -317,12 +324,18 @@ impl Toolbar {
     }
 
     pub fn paint(&self, v: &Surface, tool: Tool, brush: Brush, pending: bool) {
+        self.draw(v, pending, brush.width(), |c| {
+            c == Select(tool) || c == Swatch(brush.rgb())
+        });
+    }
+
+    fn draw(&self, v: &Surface, pending: bool, stroke: i32, selected: impl Fn(Command) -> bool) {
         if self.items.is_empty() {
             return;
         }
         let d = |n| px(n, self.dpi);
         let font = Font::new(d(14));
-        let width = format!("{} px", brush.width());
+        let width = format!("{stroke} px");
         v.fill(self.bounds, 0x907c6b);
         v.fill(expand(self.bounds, -d(1)), SURFACE);
         let mut last_right = self.bounds.x;
@@ -340,13 +353,13 @@ impl Toolbar {
                 );
             }
             last_right = r.x + r.w;
-            if command == Select(tool) || command == Swatch(brush.rgb()) {
+            if selected(command) {
                 v.fill(
                     r,
-                    if command == Select(tool) {
-                        ACCENT
-                    } else {
+                    if matches!(command, Swatch(_)) {
                         WHITE
+                    } else {
+                        ACCENT
                     },
                 );
                 v.fill(expand(r, -d(2)), 0x6e4427);
@@ -367,7 +380,7 @@ impl Toolbar {
             let text = label(command, pending, &width);
             let Point(w, h) = v.measure(&font, text);
             let x = r.x + (r.w - w - d(20) - d(4)) / 2;
-            glyph(v, command, Point(x, cy - d(10)), self.dpi, brush.width());
+            glyph(v, command, Point(x, cy - d(10)), self.dpi, stroke);
             v.label(Point(x + d(20) + d(4), cy - h / 2), &font, WHITE, text);
         }
     }
@@ -469,7 +482,17 @@ fn glyph(v: &Surface, command: Command, Point(x, y): Point, dpi: i32, width: i32
             line(&[(4, 13), (2, 13), (2, 2), (13, 2), (13, 4)]);
             line(&[(7, 7), (18, 7), (18, 18), (7, 18), (7, 7)]);
         }
-        Reselect => {
+        Capture(Mode::Scroll) => {
+            line(&[(10, 2), (10, 18)]);
+            line(&[(5, 7), (10, 2), (15, 7)]);
+            line(&[(5, 13), (10, 18), (15, 13)]);
+        }
+        ScrollBy(Drive::Auto) => line(&[(5, 3), (16, 10), (5, 17), (5, 3)]),
+        ScrollBy(Drive::Manual) => {
+            line(&[(7, 10), (7, 3), (13, 3), (13, 10)]);
+            line(&[(3, 10), (10, 17), (17, 10)]);
+        }
+        Capture(Mode::Region) | Reselect => {
             // Four corners of a new selection, distinct from a drawn box.
             line(&[(2, 7), (2, 2), (7, 2)]);
             line(&[(13, 2), (18, 2), (18, 7)]);

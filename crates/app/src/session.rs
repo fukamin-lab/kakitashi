@@ -6,6 +6,7 @@ use crate::{
     loupe::{Loupe, intersection, monitor_at},
     selection::{self, Handle, Resize},
     toolbar::Toolbar,
+    toolbar::mode::{Drive, Mode, ModeBar},
 };
 use kakitashi_capture::Frame;
 use kakitashi_doc::{AnnotDoc, Mark, Point, Rect, Shape, Style, Tool, path};
@@ -18,6 +19,8 @@ use windows_sys::Win32::Foundation::HWND;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Command {
+    Capture(Mode),
+    ScrollBy(Drive),
     ReadQr,
     Select(Tool),
     Swatch(u32),
@@ -49,6 +52,8 @@ pub struct Session {
     drag: Vec<Point>,
     pub edit: Option<Edit>,
     bar: Toolbar,
+    // Installed once, only after foreground confirmation. Never recreated by reselect.
+    modes: Option<ModeBar>,
     actions: Toolbar,
     action_damage: Option<Rect>,
     pub hide_bar: bool,
@@ -117,6 +122,7 @@ impl Session {
             drag: vec![],
             edit: None,
             bar: Toolbar::default(),
+            modes: None,
             actions: Toolbar::default(),
             action_damage: None,
             hide_bar: false,
@@ -293,6 +299,17 @@ impl Session {
             self.floating = Some(Rect { x, y, w, h });
         }
     }
+    pub fn begin_selection(&mut self, cursor: Point) {
+        let (screen, dpi) = monitor_at(self.bounds, cursor).unwrap_or((self.full(), 96));
+        self.modes = Some(ModeBar::new(&self.view, screen, dpi));
+    }
+
+    fn mode_bar(&self) -> Option<&ModeBar> {
+        self.modes
+            .as_ref()
+            .filter(|_| !self.paused && !self.hide_bar && !self.dragging())
+    }
+
     pub fn paint(&mut self) -> Vec<Rect> {
         let v = self.view.as_ref();
         let current = self.region.or_else(|| self.selection());
@@ -360,6 +377,8 @@ impl Session {
                 .loupe
                 .as_ref()
                 .and_then(|lens| lens.paint(v, &self.source, p, current));
+        } else if let Some(modes) = self.mode_bar() {
+            self.floating = Some(modes.paint(v));
         } else if self.region.is_some() && self.edit.is_none() && !self.hide_bar {
             self.bar.paint(v, self.tool, self.brush, self.pending());
             self.floating = Some(self.bar.bounds);
@@ -459,6 +478,7 @@ impl Session {
             return Action::Wait;
         }
         match command {
+            Command::Capture(_) | Command::ScrollBy(_) => return Action::Wait,
             Command::ReadQr if self.edit.is_some() || self.pending() || self.paused => {
                 return Action::Wait;
             }
@@ -554,6 +574,7 @@ impl Session {
         self.hold();
     }
     fn hold(&mut self) {
+        self.modes = None;
         self.qr = None;
         self.retry = None;
         self.paused = true;
@@ -611,6 +632,7 @@ impl Session {
                 self.doc.put(None, mark);
             }
         } else if let Some(r) = self.selection() {
+            self.modes = None;
             self.region = Some(r);
             self.layout_controls(r);
         }
