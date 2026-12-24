@@ -207,8 +207,26 @@ impl Fx {
         }
     }
 }
-fn pairs(p: &str, page: &[u8]) {
-    let mut rng = Rng(88172645463325252);
+/// A stitcher at a held position. `guard: false` measures the matcher without
+/// the interim 60 px first-join rule.
+fn held_at(first: Vec<u8>, check: Vec<u8>, guard: bool) -> Stitcher<u8> {
+    let s = Stitcher::new(PW, H, Still::assume(first, check)).unwrap();
+    if guard {
+        s
+    } else {
+        s.without_first_join_guard()
+    }
+}
+
+fn guard_tag(guard: bool) -> &'static str {
+    if guard { "" } else { " (no first-join guard)" }
+}
+
+const PAIR_SEED: u64 = 88172645463325252;
+
+/// Returns `[ok, undecided, still, wrong]` and the joins without overlap.
+fn pairs(p: &str, page: &[u8], seed: u64, guard: bool) -> ([usize; 4], usize) {
+    let mut rng = Rng(seed);
     let mut results = [0; 4];
     let mut elapsed = std::time::Duration::ZERO;
     let mut run = |o, dy, fx, rng: &mut Rng| {
@@ -217,8 +235,8 @@ fn pairs(p: &str, page: &[u8]) {
         let a2 = frame(page, o, fx, 0, rng);
         let b2 = frame(page, o + dy, fx, 1, rng);
         let t = Instant::now();
-        let mut stitch = Stitcher::new(PW, H, a).unwrap();
-        let step = stitch.push(&a2, b, &b2);
+        let mut stitch = held_at(a, a2, guard);
+        let step = stitch.push(Still::assume(b, b2));
         if matches!(step, Step::Appended(_)) {
             let trim = stitch.finish().trim;
             assert_eq!(trim, fx.trim(), "pair {p} {o} dy={dy}");
@@ -260,13 +278,12 @@ fn pairs(p: &str, page: &[u8]) {
         }
     }
     eprintln!(
-        "PAIRS {p}: [ok, undecided, still, wrong] {results:?}; no overlap {false_joins}/50 joined; {:.2} ms/pair",
+        "PAIRS {p}{} seed {seed}: [ok, undecided, still, wrong] {results:?}; no overlap {false_joins}/50 joined; {:.2} ms/pair",
+        guard_tag(guard),
         elapsed.as_secs_f64() * 1000. / 300.
     );
     assert_eq!(results[3] + false_joins, 0);
-    if p != "samerows" {
-        assert!(results[0] >= 200);
-    }
+    (results, false_joins)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -276,13 +293,13 @@ enum Outcome {
     Wrong,
 }
 
-fn consecutive(page: &[u8], fx: Fx, seed: u64) -> Outcome {
+fn consecutive(page: &[u8], fx: Fx, seed: u64, guard: bool) -> Outcome {
     let mut rng = Rng(seed);
     let start = rng.r(0, 200);
     let mut off = start;
     let mut k = 0;
     let first = frame(page, off, fx, k, &mut rng);
-    let mut stitch = Stitcher::new(PW, H, first).unwrap();
+    let mut stitch = held_at(first.clone(), first, guard);
     let mut complete = true;
     let mut distance = 0;
     let loaded = |i| Fx {
@@ -296,7 +313,9 @@ fn consecutive(page: &[u8], fx: Fx, seed: u64) -> Outcome {
             let b = frame(page, off + part, loaded(k + 1), k + 1, &mut rng);
             let a2 = frame(page, off, loaded(k), k, &mut rng);
             let b2 = frame(page, off + part, loaded(k + 1), k + 1, &mut rng);
-            if let Step::Appended(d) = stitch.push(&a2, b, &b2) {
+            // The last frame before this movement confirms the current position.
+            stitch.confirm(a2);
+            if let Step::Appended(d) = stitch.push(Still::assume(b, b2)) {
                 if d.abs_diff(part) > usize::from(fx.sub) {
                     eprintln!("wrong shift {d} actual {part}");
                     return Outcome::Wrong;
@@ -366,53 +385,84 @@ fn consecutive(page: &[u8], fx: Fx, seed: u64) -> Outcome {
 
 // Snapshot the old RNG before each run. A different retry count in one test
 // must not alter the next 209 starting positions.
+//
+// The S1 floors (docs/scroll-design.md 9.1) apply to the matcher itself. The
+// product adds the interim first-join rule (5.3), which blocks first joins
+// under 60 px: it must stay at zero wrong, and its completion is reported.
 fn matrix(p: &str) {
     let data = page(p);
-    let mut seeds = include_str!("starts.txt")
-        .lines()
-        .filter(|line| line.split_whitespace().next() == Some(p));
-    let mut results = [0; 3];
-    for (name, fx) in effects() {
-        for _ in 0..3 {
-            let mut fields = seeds.next().unwrap().split_whitespace();
-            assert_eq!(fields.nth(1), Some(name));
-            let seed = fields.next().unwrap().parse().unwrap();
-            let outcome = consecutive(&data, fx, seed);
-            if outcome == Outcome::Wrong {
-                eprintln!("{outcome:?} {p} {name} {seed}");
+    for guard in [false, true] {
+        let mut seeds = include_str!("starts.txt")
+            .lines()
+            .filter(|line| line.split_whitespace().next() == Some(p));
+        let mut results = [0; 3];
+        for (name, fx) in effects() {
+            for _ in 0..3 {
+                let mut fields = seeds.next().unwrap().split_whitespace();
+                assert_eq!(fields.nth(1), Some(name));
+                let seed = fields.next().unwrap().parse().unwrap();
+                let outcome = consecutive(&data, fx, seed, guard);
+                if outcome == Outcome::Wrong {
+                    eprintln!("{outcome:?} {p} {name} {seed}");
+                }
+                if name == "plain" && matches!(p, "article" | "code" | "table" | "chat") {
+                    assert_eq!(outcome, Outcome::Complete);
+                }
+                if p == "samerows" {
+                    assert_eq!(outcome, Outcome::Stopped);
+                }
+                results[outcome as usize] += 1;
             }
-            if name == "plain" && matches!(p, "article" | "code" | "table" | "chat") {
-                assert_eq!(outcome, Outcome::Complete);
-            }
-            if p == "samerows" {
-                assert_eq!(outcome, Outcome::Stopped);
-            }
-            results[outcome as usize] += 1;
+        }
+        assert!(seeds.next().is_none());
+        let tag = guard_tag(guard);
+        eprintln!("RUNS {p}{tag}: [complete, stopped, wrong] {results:?}");
+        if matches!(p, "article" | "code" | "chat" | "table") {
+            let clean = (1..=20)
+                .filter(|i| {
+                    let r = consecutive(&data, Fx::default(), i * 1234567, guard);
+                    assert_ne!(r, Outcome::Wrong);
+                    r == Outcome::Complete
+                })
+                .count();
+            eprintln!("PLAIN {p}{tag}: {clean}/20");
+            assert!(clean >= 19);
+        }
+        let (pairs, _) = pairs(p, &data, PAIR_SEED, guard);
+        assert_eq!(results[2], 0);
+        if !guard {
+            let floor = match p {
+                "samerows" => 0,
+                "sparse" => 15,
+                "photo" => 21,
+                "table" => 24,
+                _ => 27,
+            };
+            assert!(results[0] >= floor);
+            assert!(p == "samerows" || pairs[0] >= 200);
         }
     }
-    assert!(seeds.next().is_none());
-    eprintln!("RUNS {p}: [complete, stopped, wrong] {results:?}");
-    if matches!(p, "article" | "code" | "chat" | "table") {
-        let clean = (1..=20)
-            .filter(|i| {
-                let r = consecutive(&data, Fx::default(), i * 1234567);
-                assert_ne!(r, Outcome::Wrong);
-                r == Outcome::Complete
-            })
-            .count();
-        eprintln!("PLAIN {p}: {clean}/20");
-        assert!(clean >= 19);
-    }
-    pairs(p, &data);
-    assert_eq!(results[2], 0);
-    let floor = match p {
-        "samerows" => 0,
-        "sparse" => 15,
-        "photo" => 21,
-        "table" => 24,
-        _ => 27,
-    };
-    assert!(results[0] >= floor);
+}
+
+/// S1b (docs/scroll-design.md 9.2): 2,100 more pairs on a seed never used to
+/// tune the matcher.
+#[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "full 1000x800 matrix: run cargo test --release -p kakitashi-features scroll"
+)]
+fn pairs_on_a_new_seed() {
+    std::thread::scope(|s| {
+        for p in [
+            "article", "code", "chat", "table", "sparse", "photo", "samerows",
+        ] {
+            s.spawn(move || {
+                let data = page(p);
+                pairs(p, &data, 0x2545_f491_4f6c_dd1d, true);
+                pairs(p, &data, 0x2545_f491_4f6c_dd1d, false);
+            });
+        }
+    });
 }
 
 macro_rules! corpus {

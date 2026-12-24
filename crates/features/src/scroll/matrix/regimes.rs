@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Extra S1 regimes from docs/scroll-research.md 7.4 items 2 and 3, on the same
-//! synthetic pages and effects as the S1 matrix. Product code is unchanged.
+//! Extra S1 regimes from docs/scroll-research.md 7.4 items 2 and 3, and the
+//! S1b checks of docs/scroll-design.md 9.2, on the same synthetic pages and
+//! effects as the S1 matrix.
 //!
 //! (A) many consecutive 1-119 px steps, with a confirmation sample per position
-//! (B) mid-motion frames fed against a settled reference
+//! (B) mid-motion frames fed straight to the matcher against a held reference
 //! (C) no confirmation sample: each frame doubles as its own check
-//! (D) a test-side prototype that searches only a predicted offset window. It
-//!     copies `push` and `offset`; the copy is proven step-for-step equal to the
-//!     product matcher with the window disabled.
+//! (D) a test-side offset search that scores only a predicted window, run
+//!     through the product's validation (`push_by`); with the window disabled
+//!     it is asserted step-for-step equal to the product
+//! (E) S1b: continuous 17 ms frame sequences through the still gate
+//! (F) S1b: late images, with and without the frame before the next movement
+//! (G) S1b: position-only matching from one frame
+//! (H) S1b: time per pair and per gate frame, BGRA
 //!
-//! Only (A) and the copy equivalence in (D) are asserted. On 2026-12-23 the
-//! zero-wrong property did not hold for (B) moving check samples and torn frames,
-//! (C) on the uniform table with an animated region, or (D) whenever the
-//! window contains a period alias, so those tests only print their tallies.
+//! B, C and D measure the matcher outside its contract and only print their
+//! tallies: on 2026-12-23 the zero-wrong property did not hold for (B) moving
+//! check samples and torn frames, (C) on the uniform table with an animated
+//! region, or (D) whenever the window contains a period alias. In the product
+//! such frames are kept from the matcher by the still gate, which (E) asserts.
+//! B and D also run without the interim first-join guard, so the crop fixes
+//! are measured on their own.
 //! Run: cargo test --release -p kakitashi-features regimes -- --nocapture
 //!
 //! Outcomes: ok = joined at the true offset (half-pixel effect: +-1) with the
@@ -145,7 +153,14 @@ fn mean(frames: &[Vec<u8>], weights: &[f64]) -> Vec<u8> {
 
 /// Content moves 1-119 px between consecutive captured frames. After an
 /// abstention the reference stays and the gap grows, as in continuous capture.
-fn small_steps(p: &str, page: &[u8], fx: Fx, seed: u64, confirm: bool) -> (Tally, bool) {
+fn small_steps(
+    p: &str,
+    page: &[u8],
+    fx: Fx,
+    seed: u64,
+    confirm: bool,
+    late: bool,
+) -> (Tally, bool) {
     let mut rng = Rng(seed);
     let mut cur = rng.r(0, 200);
     let loaded = |k: usize| Fx {
@@ -153,12 +168,18 @@ fn small_steps(p: &str, page: &[u8], fx: Fx, seed: u64, confirm: bool) -> (Tally
         ..fx
     };
     let first = frame(page, cur, loaded(0), 0, &mut rng);
-    let mut reference_check = if confirm {
+    let check = if confirm {
         frame(page, cur, loaded(0), 0, &mut rng)
     } else {
         first.clone()
     };
-    let mut stitch = Stitcher::new(PW, H, first).unwrap();
+    let mut stitch = Stitcher::new(PW, H, Still::assume(first, check)).unwrap();
+    if late {
+        // The image arrives after the position was held; the frame just before
+        // the next movement shows it and becomes the confirmation sample.
+        let shown = Fx { lazy: false, ..fx };
+        assert!(stitch.confirm(frame(page, cur, shown, 0, &mut rng)));
+    }
     let mut ref_pos = cur;
     let mut tally = Tally::default();
     for k in 1..=STEPS {
@@ -174,7 +195,7 @@ fn small_steps(p: &str, page: &[u8], fx: Fx, seed: u64, confirm: bool) -> (Tally
             next.clone()
         };
         let truth = cur - ref_pos;
-        let step = stitch.push(&reference_check, next, &check);
+        let step = stitch.push(Still::assume(next, check));
         tally.add(judge(
             &format!("{} {p} step {k}", if confirm { "A" } else { "C-small" }),
             step,
@@ -183,7 +204,6 @@ fn small_steps(p: &str, page: &[u8], fx: Fx, seed: u64, confirm: bool) -> (Tally
             fx,
         ));
         if matches!(step, Step::Appended(_)) {
-            reference_check = check;
             ref_pos = cur;
         } else if truth > 440 {
             // Beyond 75% of the smallest trimmed height: overlap is lost for good.
@@ -200,7 +220,7 @@ fn run_small(p: &str, confirm: bool) -> Tally {
     for (e, (name, fx)) in effects().into_iter().enumerate() {
         let mut t = Tally::default();
         for run in 0..RUNS {
-            let (r, finished) = small_steps(p, &data, fx, seed(p, e, run, 0xa), confirm);
+            let (r, finished) = small_steps(p, &data, fx, seed(p, e, run, 0xa), confirm, false);
             t.add(r);
             lost += usize::from(!finished);
         }
@@ -235,8 +255,8 @@ fn pairs_no_confirm(p: &str) -> (Tally, usize) {
             let o = rng.r(0, PH - 2 * H - 600);
             let a = frame(&data, o, fx, 0, &mut rng);
             let b = frame(&data, o + dy, fx, 1, &mut rng);
-            let mut s = Stitcher::new(PW, H, a.clone()).unwrap();
-            let step = s.push(&a, b.clone(), &b);
+            let mut s = held_at(a.clone(), a, true);
+            let step = s.push(Still::assume(b.clone(), b));
             all.add(judge(&format!("C-pairs {p}"), step, dy, &s, fx));
         }
     }
@@ -247,8 +267,9 @@ fn pairs_no_confirm(p: &str) -> (Tally, usize) {
         let dy = rng.r(H, H + 400);
         let a = frame(&data, o, fx, 0, &mut rng);
         let b = frame(&data, o + dy, fx, 1, &mut rng);
-        let mut s = Stitcher::new(PW, H, a.clone()).unwrap();
-        false_joins += usize::from(matches!(s.push(&a, b.clone(), &b), Step::Appended(_)));
+        let mut s = held_at(a.clone(), a, true);
+        let step = s.push(Still::assume(b.clone(), b));
+        false_joins += usize::from(matches!(step, Step::Appended(_)));
     }
     eprintln!("REGIME C pairs no-confirm {p}: {all}; no overlap {false_joins}/50 joined");
     (all, false_joins)
@@ -261,9 +282,9 @@ fn pairs_no_confirm(p: &str) -> (Tally, usize) {
 /// 1 fractional: next and check rest at o+dy+{0.25,0.5,0.75}
 /// 2 blur: next is the mean of positions o+dy..=o+dy+v (v 2-24), check identical
 /// 3 tear: next is half new, half old (both directions), check identical
-fn mid_motion(p: &str) -> [Tally; 4] {
+fn mid_motion(p: &str, guard: bool, salt: u64) -> [Tally; 4] {
     let data = page(p);
-    let mut rng = Rng(seed(p, 0, 0, 0xb));
+    let mut rng = Rng(seed(p, 0, 0, salt));
     let mut out = [Tally::default(); 4];
     for (_, fx) in effects() {
         for k in 0..30 {
@@ -316,8 +337,8 @@ fn mid_motion(p: &str) -> [Tally; 4] {
                         (b.clone(), b)
                     }
                 };
-                let mut s = Stitcher::new(PW, H, a).unwrap();
-                let step = s.push(&a2, b, &b2);
+                let mut s = held_at(a, a2, guard);
+                let step = s.push(Still::assume(b, b2));
                 match step {
                     Step::Appended(d) => {
                         if continues(&data, o, &s, d, fx, variant == 1) {
@@ -347,119 +368,15 @@ fn mid_motion(p: &str) -> [Tally; 4] {
         .iter()
         .zip(&out)
     {
-        eprintln!("REGIME B {name} {p}: {t}");
+        eprintln!(
+            "REGIME B {name} {p}{} salt {salt:#x}: {t}",
+            guard_tag(guard)
+        );
     }
     out
 }
 
 // ---------------------------------------------------------------------- (D)
-
-/// Test-side copy of `Stitcher::push`; only the offset search differs.
-fn push_in(
-    s: &mut Stitcher<u8>,
-    previous_check: &[u8],
-    next: Vec<u8>,
-    next_check: &[u8],
-    window: Option<(usize, usize)>,
-) -> Step {
-    let (w, h) = (s.width, s.height);
-    if [previous_check.len(), next.len(), next_check.len()]
-        .iter()
-        .any(|&n| n != w * h)
-    {
-        return Step::Undecided;
-    }
-    let a = s.last.clone();
-    let b = next.clone();
-    if a.iter().zip(&b).all(|(&x, &y)| x.abs_diff(y) <= 4) {
-        return Step::Still;
-    }
-    let trim = edges(&a, &b, w, h);
-    let width = w.saturating_sub(trim.left + trim.right);
-    let height = h.saturating_sub(trim.top + trim.bottom);
-    if width < 2 * BAND || height < 64 || s.result.as_ref().is_some_and(|r| r.trim != trim) {
-        return Step::Undecided;
-    }
-    fn bands<'a>(
-        data: &'a [u8],
-        check: &[u8],
-        trim: Trim,
-        w: usize,
-        h: usize,
-    ) -> Vec<Vec<Row<'a>>> {
-        (trim.left..w - trim.right)
-            .step_by(BAND)
-            .map(|x| {
-                let end = (x + BAND).min(w - trim.right);
-                (trim.top..h - trim.bottom)
-                    .map(|y| {
-                        let range = y * w + x..y * w + end;
-                        Row::new(&data[range.clone()], &check[range])
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect::<Vec<_>>()
-    }
-    let left = bands(&a, previous_check, trim, w, h);
-    let right = bands(&b, next_check, trim, w, h);
-    let Some(dy) = offset_in(&left, &right, height, window) else {
-        return Step::Undecided;
-    };
-    let follows = |x: usize| {
-        (trim.top..h - trim.bottom - dy).all(|y| a[(y + dy) * w + x].abs_diff(b[y * w + x]) <= 4)
-    };
-    if (trim.left > 0 && follows(trim.left - 1)) || (trim.right > 0 && follows(w - trim.right)) {
-        return Step::Undecided;
-    }
-    let fixed_row = |y: usize, top: bool| {
-        (trim.left..w - trim.right)
-            .filter(|&x| {
-                let i = y * w + x;
-                let j = if top { i } else { i + dy * w };
-                a[j].abs_diff(b[j]) <= 4 && a[i + dy * w].abs_diff(b[i]) > 8
-            })
-            .take(16)
-            .count()
-            >= 16
-    };
-    if (trim.top > 0 && !fixed_row(trim.top - 1, true))
-        || (trim.bottom > 0 && !fixed_row(h - trim.bottom - dy, false))
-    {
-        return Step::Undecided;
-    }
-    let prior = s.result.as_ref().map_or(height, |r| r.pixels.len() / width);
-    if prior + dy > MAX_ROWS || (prior + dy) * width > MAX_PIXELS {
-        return Step::Limit;
-    }
-    let append = |out: &mut Vec<u8>, frame: &[u8], rows: usize| {
-        for y in h - trim.bottom - rows..h - trim.bottom {
-            out.extend_from_slice(&frame[y * w + trim.left..(y + 1) * w - trim.right]);
-        }
-    };
-    let mut pixels = Vec::new();
-    let last = s.last.clone();
-    let dest = if let Some(r) = &mut s.result {
-        &mut r.pixels
-    } else {
-        &mut pixels
-    };
-    if dest.try_reserve((prior + dy) * width - dest.len()).is_err() {
-        return Step::Limit;
-    }
-    if dest.is_empty() {
-        append(dest, &last, height);
-    }
-    append(dest, &next, dy);
-    if s.result.is_none() {
-        s.result = Some(ResultImage {
-            width,
-            pixels,
-            trim,
-        });
-    }
-    s.last = next;
-    Step::Appended(dy)
-}
 
 /// Test-side copy of `offset`: candidates outside `window` are never scored,
 /// so they can neither win nor make the search ambiguous.
@@ -551,7 +468,7 @@ fn window(model: usize, dy: usize, k: usize) -> Option<(usize, usize)> {
     }
 }
 
-fn prediction(p: &str) -> [Tally; 5] {
+fn prediction(p: &str, guard: bool) -> [Tally; 5] {
     let data = page(p);
     let mut rng = Rng(seed(p, 0, 0, 0xd));
     let mut out = [Tally::default(); 5];
@@ -568,15 +485,18 @@ fn prediction(p: &str) -> [Tally; 5] {
             let b = frame(&data, o + dy, fx, 1, &mut rng);
             let a2 = frame(&data, o, fx, 0, &mut rng);
             let b2 = frame(&data, o + dy, fx, 1, &mut rng);
-            let mut product = Stitcher::new(PW, H, a.clone()).unwrap();
-            let reference = product.push(&a2, b.clone(), &b2);
+            let mut product = held_at(a.clone(), a2.clone(), guard);
+            let reference = product.push(Still::assume(b.clone(), b2.clone()));
             for (model, t) in out.iter_mut().enumerate() {
-                let mut s = Stitcher::new(PW, H, a.clone()).unwrap();
-                let step = push_in(&mut s, &a2, b.clone(), &b2, window(model, dy, k));
+                let mut s = held_at(a.clone(), a2.clone(), guard);
+                let w = window(model, dy, k);
+                let step = s.push_by(Still::assume(b.clone(), b2.clone()), |l, r, h| {
+                    offset_in(l, r, h, w)
+                });
                 if model == 0 {
                     assert_eq!(
                         step, reference,
-                        "copied push differs from product: {p} {fx:?} o={o} dy={dy}"
+                        "copied offset differs from product: {p} {fx:?} o={o} dy={dy}"
                     );
                     if let (Some(x), Some(y)) = (&s.result, &product.result) {
                         assert!(x.pixels == y.pixels && x.trim == y.trim);
@@ -605,11 +525,12 @@ fn prediction(p: &str) -> [Tally; 5] {
         let a2 = frame(&data, o, fx, 0, &mut rng);
         let b2 = frame(&data, o + dy, fx, 1, &mut rng);
         for (model, j) in jumps.iter_mut().enumerate() {
-            let mut s = Stitcher::new(PW, H, a.clone()).unwrap();
-            if matches!(
-                push_in(&mut s, &a2, b.clone(), &b2, window(model, claimed, k)),
-                Step::Appended(_)
-            ) {
+            let mut s = held_at(a.clone(), a2.clone(), guard);
+            let w = window(model, claimed, k);
+            let step = s.push_by(Still::assume(b.clone(), b2.clone()), |l, r, h| {
+                offset_in(l, r, h, w)
+            });
+            if matches!(step, Step::Appended(_)) {
                 *j += 1;
             }
         }
@@ -617,8 +538,10 @@ fn prediction(p: &str) -> [Tally; 5] {
     for (model, t) in out.iter_mut().enumerate() {
         t.wrong += jumps[model];
         eprintln!(
-            "REGIME D {} {p}: {t}; no-overlap joins {}/50",
-            MODELS[model], jumps[model]
+            "REGIME D {} {p}{}: {t}; no-overlap joins {}/50",
+            MODELS[model],
+            guard_tag(guard),
+            jumps[model]
         );
     }
     eprintln!("  copy equal to product on {equal}/300 pairs");
@@ -650,8 +573,371 @@ fn each(f: impl Fn(&str) + Sync) {
 
 regime! {
     a_small_steps_with_confirmation: each(|p| { run_small(p, true); });
-    b_mid_motion: each(|p| { mid_motion(p); });
+    b_mid_motion: each(|p| { mid_motion(p, true, 0xb); });
+    b_mid_motion_no_guard: each(|p| { mid_motion(p, false, 0xb); });
+    b_mid_motion_new_seed: each(|p| { mid_motion(p, true, 0x5b1b); mid_motion(p, false, 0x5b1b); });
     c_small_steps_without_confirmation: each(|p| { run_small(p, false); });
     c_pairs_without_confirmation: each(|p| { pairs_no_confirm(p); });
-    d_motion_prediction: each(|p| { prediction(p); });
+    d_motion_prediction: each(|p| { prediction(p, true); });
+    d_motion_prediction_no_guard: each(|p| { prediction(p, false); });
+}
+
+// ----------------------------------------------------------- S1b (E)-(H)
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Label {
+    Rest(usize),
+    Moving,
+}
+
+const SEQUENCE: [&str; 4] = ["moving", "blur", "tear", "fractional-rest"];
+
+#[derive(Default, Clone, Copy, Debug)]
+struct Gated {
+    sequences: usize,
+    held_pairs: usize,
+    moving_pairs: usize,
+    alike: usize,
+    settled: usize,
+    join: Tally,
+}
+
+/// (E) Continuous capture through the still gate, one frame every 17 ms:
+/// six frames held at `o`, the motion of the variant, eight frames (119 ms)
+/// held at the new position. Every pair the gate releases is checked against the frame
+/// labels: a pair whose span includes a moving frame, or frames of two
+/// positions, counts as a moving pair. The first pair of each position goes to
+/// the stitcher (the last frame before the input confirms the first), so the
+/// join is judged too.
+/// 0 moving: 1-6 sharp frames easing to the target, sometimes 1 px short
+/// 1 blur: 1-3 frames each the mean of 2-24 positions
+/// 2 tear: one or two frames half new, half old
+/// 3 fractional-rest: sharp motion, then rest at a quarter-pixel phase
+fn gate_sequences(p: &str) -> [Gated; 4] {
+    let data = page(p);
+    let mut rng = Rng(seed(p, 0, 0, 0xe));
+    let mut out = [Gated::default(); 4];
+    for (_, fx) in effects() {
+        for k in 0..30 {
+            let dy = match k % 3 {
+                0 => rng.r(1, 60),
+                1 => rng.r(60, 300),
+                _ => rng.r(300, 480),
+            };
+            let o = rng.r(0, PH - 2 * H - 600);
+            for (variant, g) in out.iter_mut().enumerate() {
+                let sharp = |pos: usize, rng: &mut Rng| {
+                    let label = if pos == o {
+                        Label::Rest(0)
+                    } else if pos == o + dy && variant != 3 {
+                        Label::Rest(1)
+                    } else {
+                        Label::Moving
+                    };
+                    (frame(&data, pos, fx, usize::from(pos != o), rng), label)
+                };
+                let mut frames = Vec::new();
+                for _ in 0..6 {
+                    frames.push(sharp(o, &mut rng));
+                }
+                let start = frames.len();
+                let ease = |i: usize, m: usize| {
+                    let t = i as f64 / (m + 1) as f64;
+                    o + (dy as f64 * (1. - (1. - t) * (1. - t))).round() as usize
+                };
+                match variant {
+                    1 => {
+                        for i in 1..=rng.r(1, 4) {
+                            let at = ease(i, 3);
+                            let span = rng.r(2, 25);
+                            let parts: Vec<_> = (0..=span)
+                                .map(|j| frame(&data, at + j, fx, 1, &mut rng))
+                                .collect();
+                            frames.push((mean(&parts, &vec![1.; parts.len()]), Label::Moving));
+                        }
+                    }
+                    2 => {
+                        for t in 0..1 + usize::from(k % 3 == 0) {
+                            let split = rng.r(150, 650);
+                            let new = frame(&data, o + dy, fx, 1, &mut rng);
+                            let old =
+                                frame(&data, if t == 0 { o } else { ease(1, 2) }, fx, 1, &mut rng);
+                            let (top, bottom) = if k % 2 == 0 {
+                                (&new, &old)
+                            } else {
+                                (&old, &new)
+                            };
+                            let mut b = bottom.clone();
+                            b[..split * PW].copy_from_slice(&top[..split * PW]);
+                            frames.push((b, Label::Moving));
+                        }
+                    }
+                    _ => {
+                        let m = rng.r(1, 7);
+                        for i in 1..=m {
+                            frames.push(sharp(ease(i, m), &mut rng));
+                        }
+                        if variant == 0 && dy > 1 && k % 2 == 0 {
+                            frames.push(sharp(o + dy - 1, &mut rng));
+                        }
+                    }
+                }
+                let f = [0.25, 0.5, 0.75][k % 3];
+                for _ in 0..8 {
+                    if variant == 3 {
+                        let lo = frame(&data, o + dy, fx, 1, &mut rng);
+                        let hi = frame(&data, o + dy + 1, fx, 1, &mut rng);
+                        frames.push((mean(&[lo, hi], &[1. - f, f]), Label::Rest(1)));
+                    } else {
+                        frames.push(sharp(o + dy, &mut rng));
+                    }
+                }
+                g.sequences += 1;
+                let mut gate = StillGate::new(PW, H);
+                let mut stitch = None;
+                let mut joined = false;
+                for (i, (f, label)) in frames.iter().enumerate() {
+                    if i == start {
+                        // The input is sent: the last frame before it confirms.
+                        if let Some(s) = stitch.as_mut() {
+                            Stitcher::confirm(s, frames[i - 1].0.clone());
+                        }
+                        gate.reset();
+                    }
+                    if gate.push(17 * i as u64, f.clone()) != Gate::Still {
+                        continue;
+                    }
+                    let pair = gate.still().unwrap();
+                    g.held_pairs += 1;
+                    let from = (0..=i).rev().find(|&j| frames[j].0 == pair.frame).unwrap();
+                    let clean = matches!(label, Label::Rest(_))
+                        && pair.check == *f
+                        && frames[from..=i].iter().all(|(_, l)| l == label);
+                    // A frame labelled moving may still show the same screen as
+                    // the rest frame: every pixel within 8 levels outside the
+                    // animated box (sub-threshold motion of a smooth photo).
+                    let differs = |m: &[u8]| {
+                        m.iter().zip(&pair.check).enumerate().any(|(j, (&u, &v))| {
+                            let (x, y) = (j % PW, j / PW);
+                            u.abs_diff(v) > 8
+                                && !(fx.anim && (500..800).contains(&x) && (250..450).contains(&y))
+                        })
+                    };
+                    if !clean {
+                        let alike = frames[from..=i]
+                            .iter()
+                            .all(|(m, l)| *l != Label::Moving || !differs(m));
+                        eprintln!(
+                            "  {} {} {p} {fx:?} o={o} dy={dy}: frames {from}..={i} {:?}",
+                            if alike { "ALIKE PAIR" } else { "MOVING PAIR" },
+                            SEQUENCE[variant],
+                            frames[from..=i].iter().map(|(_, l)| *l).collect::<Vec<_>>()
+                        );
+                        if alike {
+                            g.alike += 1;
+                        } else {
+                            g.moving_pairs += 1;
+                        }
+                    }
+                    match (label, stitch.as_mut()) {
+                        (Label::Rest(0), None) => {
+                            stitch = Some(Stitcher::new(PW, H, pair).unwrap());
+                        }
+                        (Label::Rest(1), Some(s)) if !joined => {
+                            joined = true;
+                            g.settled += 1;
+                            let step = s.push(pair);
+                            g.join.add(match step {
+                                Step::Appended(d)
+                                    if continues(&data, o, s, d, fx, variant == 3) =>
+                                {
+                                    Tally {
+                                        ok: 1,
+                                        ..Tally::default()
+                                    }
+                                }
+                                Step::Appended(d) => {
+                                    eprintln!(
+                                        "  WRONG E {} {p} {fx:?} o={o} dy={dy} got {d} trim {:?}",
+                                        SEQUENCE[variant],
+                                        s.result.as_ref().unwrap().trim
+                                    );
+                                    Tally {
+                                        wrong: 1,
+                                        ..Tally::default()
+                                    }
+                                }
+                                Step::Still => Tally {
+                                    still: 1,
+                                    ..Tally::default()
+                                },
+                                Step::Undecided => Tally {
+                                    undecided: 1,
+                                    ..Tally::default()
+                                },
+                                Step::Limit => panic!(),
+                            });
+                        }
+                        _ => {}
+                    }
+                }
+                if !joined {
+                    eprintln!(
+                        "  UNSETTLED {} {p} {fx:?} o={o} dy={dy} start {}",
+                        SEQUENCE[variant],
+                        stitch.is_some()
+                    );
+                }
+            }
+        }
+    }
+    for (name, g) in SEQUENCE.iter().zip(&out) {
+        eprintln!(
+            "REGIME E gate {name} {p}: sequences {} held pairs {} moving pairs {} (same screen within 8 levels {}) settled {} ({:.1}%); join {}",
+            g.sequences,
+            g.held_pairs,
+            g.moving_pairs,
+            g.alike,
+            g.settled,
+            100. * g.settled as f64 / g.sequences as f64,
+            g.join
+        );
+    }
+    out
+}
+
+/// (F) Late images: A's small steps on the lazy page, with the position's
+/// check sample taken before the image arrived (as in A) or replaced by the
+/// frame just before the next movement.
+fn late_images(p: &str) -> [(Tally, usize); 2] {
+    let data = page(p);
+    let fx = effects()[7].1;
+    assert!(fx.lazy);
+    let mut out = [(Tally::default(), 0); 2];
+    for (late, (t, joined)) in out.iter_mut().enumerate() {
+        for run in 0..RUNS {
+            let (r, _) = small_steps(p, &data, fx, seed(p, 7, run, 0xa), true, late == 1);
+            *joined += usize::from(r.ok + r.wrong > 0);
+            t.add(r);
+        }
+        eprintln!(
+            "REGIME F late image {p} {}: {t}; runs with a join {joined}/{RUNS}",
+            [
+                "check before the image",
+                "confirmed before the next movement"
+            ][late]
+        );
+    }
+    out
+}
+
+/// (G) Position only, from one frame: down, up and without overlap.
+fn locating(p: &str) -> [Tally; 3] {
+    let data = page(p);
+    let mut rng = Rng(seed(p, 0, 0, 0x6));
+    let mut out = [Tally::default(); 3];
+    for (_, fx) in effects() {
+        for k in 0..30 {
+            let o = rng.r(H + 500, PH - 2 * H - 600);
+            let a = frame(&data, o, fx, 0, &mut rng);
+            let a2 = frame(&data, o, fx, 0, &mut rng);
+            let s = Stitcher::new(PW, H, Still::assume(a, a2)).unwrap();
+            for (case, t) in out.iter_mut().enumerate() {
+                let d = match (case, k % 3) {
+                    (2, _) => rng.r(H, H + 400),
+                    (_, 0) => rng.r(1, 60),
+                    (_, 1) => rng.r(60, 300),
+                    _ => rng.r(300, 480),
+                };
+                let at = if case == 1 { o - d } else { o + d };
+                let there = frame(&data, at, fx, 1, &mut rng);
+                let slack = usize::from(fx.sub);
+                let r = s.locate(&there);
+                let right = match (case, r) {
+                    (_, Located::Unknown) => None,
+                    (0 | 2, Located::Below(x)) => Some(case == 0 && x.abs_diff(d) <= slack),
+                    // Half-pixel frames sit 0.5 px lower than the reference.
+                    (1, Located::Above(x)) => Some(x.abs_diff(d) <= slack),
+                    _ => Some(false),
+                };
+                match right {
+                    None => t.undecided += 1,
+                    Some(true) => t.ok += 1,
+                    Some(false) => {
+                        eprintln!("  WRONG G {p} case {case} {fx:?} o={o} d={d} got {r:?}");
+                        t.wrong += 1;
+                    }
+                }
+            }
+        }
+    }
+    for (name, t) in ["down", "up", "no overlap"].iter().zip(&out) {
+        eprintln!("REGIME G locate {name} {p}: {t}");
+    }
+    out
+}
+
+/// (H) Time per pair for BGRA frames: stitcher creation plus one join, on
+/// the S1 pair distribution. One thread, nothing else running.
+fn timing(width: usize, height: usize) -> (f64, f64) {
+    let pages = [page("article"), page("photo")];
+    let mut rng = Rng(0x7177);
+    // Article on the left, photo on the right of 1,000 px.
+    let color = |o: usize| -> Vec<[u8; 4]> {
+        (0..height)
+            .flat_map(|y| (0..width).map(move |x| (y, x)))
+            .map(|(y, x)| {
+                let v = pages[x / PW % 2][(o + y) * PW + x % PW];
+                [v, v.saturating_sub((x % 40) as u8), v / 2 + 100, 255]
+            })
+            .collect()
+    };
+    let (mut join, mut gate) = (std::time::Duration::ZERO, std::time::Duration::ZERO);
+    let n = 30;
+    for k in 0..n {
+        let dy = [rng.r(1, 60), rng.r(60, 300), rng.r(300, 480)][k % 3];
+        let o = rng.r(0, PH - 2 * H - 600);
+        let (a, b) = (color(o), color(o + dy));
+        let mut g = StillGate::new(width, height);
+        let t = std::time::Instant::now();
+        g.push(0, a.clone());
+        g.push(60, a.clone());
+        gate += t.elapsed() / 2;
+        let t = std::time::Instant::now();
+        let mut s = Stitcher::new(width, height, g.still().unwrap()).unwrap();
+        std::hint::black_box(s.push(Still::assume(b.clone(), b)));
+        join += t.elapsed();
+    }
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1000. / n as f64;
+    eprintln!(
+        "TIMING {width}x{height} BGRA: {:.1} ms per pair (creation + join), {:.1} ms per gate frame",
+        ms(join),
+        ms(gate)
+    );
+    (ms(join), ms(gate))
+}
+
+regime! {
+    e_still_gate_sequences: each(|p| {
+        for g in gate_sequences(p) {
+            assert_eq!(g.moving_pairs, 0, "a moving pair passed the gate on {p}");
+            assert_eq!(g.join.wrong, 0, "a gated pair joined wrongly on {p}");
+        }
+    });
+    f_late_images: each(|p| {
+        let [_, (t, _)] = late_images(p);
+        assert_eq!(t.wrong, 0);
+    });
+    g_position_only: each(|p| {
+        for t in locating(p) {
+            assert_eq!(t.wrong, 0, "wrong position on {p}");
+        }
+    });
+    h_timing: {
+        let (small, _) = timing(1000, 800);
+        timing(1900, 1000);
+        // Recorded in isolation; this bound only catches gross regressions
+        // when other tests share the machine.
+        assert!(small <= 180.);
+    };
 }
