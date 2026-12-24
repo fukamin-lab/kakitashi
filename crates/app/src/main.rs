@@ -676,6 +676,14 @@ impl App {
             return;
         };
         match a {
+            Action::Scroll { region, drive } => {
+                // Entry point for the live capture controller (S2–S4). Never
+                // silently interpret a scroll request as a still-image crop.
+                let _ = (region, drive);
+                self.host
+                    .flash("この版ではスクロール撮影は使えません。範囲に戻りました。");
+                self.action(Action::Refresh);
+            }
             Action::ReadQr => self.start_qr(false),
             Action::Cancel(reason) => self.cancel(reason),
             Action::RequestReturn => self.request_return(),
@@ -900,16 +908,17 @@ impl App {
                 }
                 s.up(p)
             }
+            WM_KEYDOWN if key == VK_TAB && !ctrl && s.region.is_none() => s.cycle_mode(shift),
+            WM_KEYDOWN if key == VK_SPACE && s.edit.is_none() && !s.dragging() => {
+                s.hide_bar = true;
+                Action::Refresh
+            }
             WM_KEYDOWN if s.region.is_some() && !s.dragging() && s.edit.is_none() => match key {
                 VK_RETURN if msg.lParam & (1 << 30) != 0 => Action::Wait,
                 VK_RETURN => Action::Copy,
                 VK_C if ctrl => Action::Copy,
                 VK_Z if ctrl && !shift => s.command(Command::Undo),
                 VK_Y | VK_Z if ctrl => s.command(Command::Redo),
-                VK_SPACE => {
-                    s.hide_bar = true;
-                    Action::Refresh
-                }
                 _ if !ctrl => match number_shortcut(key) {
                     Some(command) => s.command(command),
                     None => return false,

@@ -72,6 +72,7 @@ pub enum CopyFailure {
 }
 
 pub enum Action {
+    Scroll { region: Rect, drive: Drive },
     ReadQr,
     Refresh,
     RequestReturn,
@@ -258,6 +259,9 @@ impl Session {
         Handle::hit(self.region?, p)
     }
     pub fn cursor(&self, p: Point) -> *const u16 {
+        if self.mode_bar().and_then(|bar| bar.panel_at(p)).is_some() {
+            return windows_sys::Win32::UI::WindowsAndMessaging::IDC_ARROW;
+        }
         self.resize
             .map(|(d, _)| d.handle)
             .or_else(|| self.handle(p))
@@ -308,6 +312,14 @@ impl Session {
         self.modes
             .as_ref()
             .filter(|_| !self.paused && !self.hide_bar && !self.dragging())
+    }
+
+    pub fn cycle_mode(&mut self, backwards: bool) -> Action {
+        if self.mode_bar().is_none() {
+            return Action::Wait;
+        }
+        self.modes.as_mut().unwrap().cycle(backwards);
+        Action::Refresh
     }
 
     pub fn paint(&mut self) -> Vec<Rect> {
@@ -415,6 +427,20 @@ impl Session {
             return Action::Wait;
         }
         let Some(r) = self.region else {
+            if let Some(panel) = self.mode_bar().and_then(|bar| bar.panel_at(p)) {
+                return match panel.hit(p) {
+                    Some(Command::Cancel) => Action::Cancel(End::CancelButton),
+                    Some(Command::Capture(mode)) => {
+                        self.modes.as_mut().unwrap().mode = mode;
+                        Action::Refresh
+                    }
+                    Some(Command::ScrollBy(drive)) => {
+                        self.modes.as_mut().unwrap().drive = drive;
+                        Action::Refresh
+                    }
+                    _ => Action::Wait,
+                };
+            }
             self.drag = vec![self.full().clamp(p)];
             return Action::Grab;
         };
@@ -632,6 +658,20 @@ impl Session {
                 self.doc.put(None, mark);
             }
         } else if let Some(r) = self.selection() {
+            if let Some(bar) = &mut self.modes
+                && bar.mode == Mode::Scroll
+            {
+                self.drag.clear();
+                bar.mode = Mode::Region;
+                return Action::Scroll {
+                    region: Rect {
+                        x: r.x + self.bounds.x,
+                        y: r.y + self.bounds.y,
+                        ..r
+                    },
+                    drive: bar.drive,
+                };
+            }
             self.modes = None;
             self.region = Some(r);
             self.layout_controls(r);
@@ -676,6 +716,110 @@ mod tests {
     fn pixel(s: &Surface, x: usize, y: usize) -> [u8; 4] {
         let pos = 4 * (y * s.size().0 as usize + x);
         s.pixels()[pos..pos + 4].try_into().unwrap()
+    }
+
+    #[test]
+    fn mode_inputs_do_not_start_a_drag_or_dismiss_the_session() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{IDC_ARROW, IDC_CROSS};
+        let mut s = mode_fixture();
+        let h = std::ptr::null_mut();
+        let r = s.floating.unwrap();
+        let pad = Point(r.x + 1, r.y + 1);
+        assert_eq!(s.cursor(pad), IDC_ARROW);
+        assert!(matches!(s.down(h, pad, false), Action::Wait));
+        assert!(!s.dragging());
+        let main = s.mode_bar().unwrap().panel_at(pad).unwrap();
+        let cancel = main.center(Command::Cancel);
+        let scroll = main.center(Command::Capture(Mode::Scroll));
+        assert!(matches!(
+            s.down(h, cancel, false),
+            Action::Cancel(End::CancelButton)
+        ));
+        assert!(matches!(s.cycle_mode(true), Action::Refresh));
+        assert_eq!(s.mode_bar().unwrap().mode, Mode::Scroll);
+        s.cycle_mode(false);
+        assert_eq!(s.mode_bar().unwrap().mode, Mode::Region);
+        assert!(matches!(s.down(h, scroll, false), Action::Refresh));
+        assert!(matches!(
+            s.escape(false, false),
+            Action::Cancel(End::Escape)
+        ));
+        s.paint();
+        let opts = s
+            .mode_bar()
+            .unwrap()
+            .panel_at(Point(400, r.y + r.h + 12))
+            .unwrap();
+        let manual = opts.center(Command::ScrollBy(Drive::Manual));
+        assert!(matches!(s.down(h, manual, false), Action::Refresh));
+        s.hide_bar = true;
+        s.paint();
+        assert!(s.floating.is_none());
+        assert_eq!(s.cursor(pad), IDC_CROSS);
+        assert!(matches!(s.down(h, pad, false), Action::Grab));
+        s.hide_bar = false;
+        assert!(s.mode_bar().is_none());
+        assert!(matches!(s.cycle_mode(false), Action::Wait));
+        assert!(matches!(
+            s.up(pad.offset(80, 80)),
+            Action::Scroll {
+                drive: Drive::Manual,
+                ..
+            }
+        ));
+        assert!(s.region.is_none() && !s.dragging());
+        assert_eq!(s.mode_bar().unwrap().mode, Mode::Region);
+    }
+
+    fn mode_fixture() -> Session {
+        let bounds = Rect {
+            x: -800,
+            y: 0,
+            w: 800,
+            h: 480,
+        };
+        let frame = Frame {
+            bounds,
+            pixels: vec![180; 800 * 480 * 4],
+        };
+        let mut s = Session::new(frame, Brush::default()).unwrap();
+        assert!(s.mode_bar().is_none());
+        s.modes = Some(ModeBar::new(&s.view, s.full(), 96));
+        s.paint();
+        s
+    }
+
+    #[test]
+    fn untouched_region_drag_hides_then_retires_modes_and_copies_only_source() {
+        let mut s = mode_fixture();
+        let h = std::ptr::null_mut();
+        let p = Point(60, 10);
+        let start = s.floating.unwrap();
+        for interrupted in [true, false] {
+            assert!(matches!(s.down(h, p, false), Action::Grab));
+            assert!(s.mode_bar().is_none());
+            if interrupted {
+                s.interrupt_drag();
+            } else {
+                s.up(p);
+            }
+            s.paint();
+            assert_eq!(s.floating, Some(start));
+        }
+        assert!(matches!(s.down(h, p, false), Action::Grab));
+        s.paint();
+        assert!(matches!(s.up(Point(720, 350)), Action::Refresh));
+        s.paint();
+        assert!(s.mode_bar().is_none());
+        assert!(matches!(launch(&mut s), Action::Copy));
+        let out = s.render(s.region.unwrap(), None).unwrap();
+        assert_eq!(&pixel(&out, 340, 30)[..3], &[180; 3]);
+        assert!(matches!(s.command(Command::Reselect), Action::Reselect));
+        s.paint();
+        assert!(s.mode_bar().is_none() && s.floating.is_none());
+        s.suspend();
+        s.resume();
+        assert!(s.mode_bar().is_none());
     }
 
     #[test]

@@ -27,6 +27,22 @@ pub struct ModeBar {
 }
 
 impl ModeBar {
+    pub fn panel_at(&self, p: Point) -> Option<&Toolbar> {
+        if self.main.bounds.contains(p) {
+            Some(&self.main)
+        } else if self.mode == Mode::Scroll && self.options.bounds.contains(p) {
+            Some(&self.options)
+        } else {
+            None
+        }
+    }
+
+    pub fn cycle(&mut self, backwards: bool) {
+        let index = MODES.iter().position(|&m| m == self.mode).unwrap();
+        let step = if backwards { MODES.len() - 1 } else { 1 };
+        self.mode = MODES[(index + step) % MODES.len()];
+    }
+
     pub fn new(view: &Surface, screen: Rect, dpi: i32) -> Self {
         let mut order = MODES.map(Capture).to_vec();
         order.push(Cancel);
