@@ -42,6 +42,7 @@ fn number_shortcut(key: u16) -> Option<Command> {
     use Command::Select;
     match key {
         VK_0 => Some(Command::ReadQr),
+        VK_6 => Some(Command::ReadOcr),
         VK_1 => Some(Select(Tool::Pen)),
         VK_2 => Some(Select(Tool::Arrow)),
         VK_3 => Some(Select(Tool::Box)),
@@ -702,7 +703,8 @@ impl App {
                 ));
                 self.action(Action::Refresh);
             }
-            Action::ReadQr => self.start_reader(false),
+            Action::ReadQr => self.start_reader(reader::Kind::Qr, false),
+            Action::ReadOcr => self.start_reader(reader::Kind::Ocr, false),
             Action::Cancel(reason) => self.cancel(reason),
             Action::RequestReturn => self.request_return(),
             Action::Wait => {}
@@ -1301,9 +1303,9 @@ mod tests {
     }
 
     #[test]
-    fn six_is_unbound_and_neighboring_shortcuts_keep_their_keys() {
+    fn six_recognizes_text_and_neighboring_shortcuts_keep_their_keys() {
         use Command::Select;
-        assert!(number_shortcut(VK_6).is_none());
+        assert!(matches!(number_shortcut(VK_6), Some(Command::ReadOcr)));
         let expected = [
             Select(Tool::Pen),
             Select(Tool::Arrow),

@@ -24,6 +24,8 @@ pub enum End {
     Escape,
     EscapeBackground,
     Copied,
+    OcrCopied,
+    OcrOpened,
     QrCopied,
     QrOpened,
     Recording,
@@ -76,9 +78,22 @@ pub enum Event {
         elapsed_ms: u128,
         status: crate::reader::Status,
     },
+    OcrStart {
+        whole: bool,
+        tiles: usize,
+    },
+    OcrFinished {
+        elapsed_ms: u128,
+        status: crate::reader::Status,
+    },
+    OcrClosed,
+    OcrCopyFailed,
+    OcrOpenFailed,
     QrClosed,
     QrCopyFailed,
     QrOpenFailed,
+    OcrCopied,
+    OcrOpened,
     QrCopied,
     QrOpened,
     Start,
@@ -181,6 +196,13 @@ impl Trace {
             Event::ShowStopped(reason) => format!("event=ShowStopped end=- reason={reason:?}"),
             Event::ShowActivated(trigger) => {
                 format!("event=ShowActivated end=- trigger={trigger:?}")
+            }
+            Event::OcrStart { whole, tiles } => format!(
+                "event=OcrStart end=- whole={} tiles={tiles}",
+                u8::from(whole)
+            ),
+            Event::OcrFinished { elapsed_ms, status } => {
+                format!("event=OcrFinished end=- elapsed_ms={elapsed_ms} status={status:?}")
             }
             Event::QrStart { whole } => format!("event=QrStart end=- whole={}", u8::from(whole)),
             Event::QrFinished {

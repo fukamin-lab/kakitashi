@@ -14,6 +14,9 @@ pub enum Error {
     Timeout,
     Failed,
 }
+pub fn tiles(height: usize) -> usize {
+    prep::tiles(height).count()
+}
 pub fn limit(height: usize) -> Duration {
     Duration::from_secs((5 + 5 * prep::tiles(height).take(11).count() as u64).min(60))
 }

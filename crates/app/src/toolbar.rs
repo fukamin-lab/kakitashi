@@ -18,7 +18,7 @@ const ACCENT: u32 = 0xd66f2f;
 const WHITE: u32 = 0xffffff;
 
 // The first swatch anchors the four adjacent buttons as a single layout group.
-const ORDER: [Command; 12] = [
+const ORDER: [Command; 13] = [
     Select(Tool::Pen),
     Select(Tool::Arrow),
     Select(Tool::Box),
@@ -27,6 +27,7 @@ const ORDER: [Command; 12] = [
     Select(Tool::Stamp),
     Select(Tool::Erase),
     ReadQr,
+    ReadOcr,
     Swatch(Brush::PALETTE[0]),
     Width,
     Undo,
@@ -48,6 +49,7 @@ fn label(command: Command, pending: bool, width: &str) -> &str {
         Select(Tool::Stamp) => "番号",
         Select(Tool::Erase) => "消す",
         ReadQr => "QR",
+        ReadOcr => "OCR",
         Width => width,
         Undo => "戻す",
         Redo => "やり直す",
@@ -464,6 +466,15 @@ fn glyph(v: &Surface, command: Command, Point(x, y): Point, dpi: i32, width: i32
             },
             WHITE,
         ),
+        ReadOcr => {
+            for (x, dx) in [(2, 4), (18, -4)] {
+                for (y, dy) in [(2, 4), (18, -4)] {
+                    line(&[(x + dx, y), (x, y), (x, y + dy)]);
+                }
+            }
+            line(&[(6, 7), (14, 7)]);
+            line(&[(10, 7), (10, 14)]);
+        }
         ReadQr => {
             for (x, y) in [(2, 2), (12, 2), (2, 12)] {
                 line(&[(x, y), (x + 6, y), (x + 6, y + 6), (x, y + 6), (x, y)]);
@@ -657,7 +668,7 @@ mod tests {
             ] {
                 panel.anchor_on(&v, screen, region, dpi);
                 let bar = Toolbar::avoiding(&v, screen, region, dpi, panel.bounds);
-                assert_eq!(bar.items.len(), 15, "{screen:?} {region:?}");
+                assert_eq!(bar.items.len(), 16, "{screen:?} {region:?}");
                 assert_eq!(intersection(bar.bounds, panel.bounds), None);
                 assert_eq!(intersection(bar.bounds, screen), Some(bar.bounds));
                 assert_eq!(intersection(panel.bounds, screen), Some(panel.bounds));
@@ -681,7 +692,7 @@ mod tests {
             let screen = Rect { x: 0, y: 0, w, h };
             let bar = Toolbar::layout(&v, screen, screen, dpi);
             assert_eq!(intersection(screen, bar.bounds), Some(bar.bounds));
-            assert_eq!(bar.items.len(), 15);
+            assert_eq!(bar.items.len(), 16);
             assert!(bar.hit(Point(bar.bounds.x, bar.bounds.y)).is_none());
             for &(c, b) in &bar.items {
                 assert_eq!(intersection(b, bar.bounds), Some(b));

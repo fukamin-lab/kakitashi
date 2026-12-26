@@ -3,8 +3,8 @@ use super::*;
 use decode::Code;
 
 fn panel(items: &[&str]) -> Panel {
-    let mut panel = Panel::new(false);
-    panel.finish(Ok(Results {
+    let mut panel = Panel::new(Kind::Qr, false);
+    panel.finish(Ok(Output::Qr(Results {
         codes: items
             .iter()
             .enumerate()
@@ -14,7 +14,7 @@ fn panel(items: &[&str]) -> Panel {
             })
             .collect(),
         unreadable: false,
-    }));
+    })));
     panel
 }
 fn session() -> Session {
@@ -116,7 +116,7 @@ fn panel_actions_depend_on_payload_and_scope() {
 #[test]
 fn timeout_and_closed_receivers_discard_late_results() {
     let (tx, rx) = mpsc::sync_channel(1);
-    let mut p = Panel::new(false);
+    let mut p = Panel::new(Kind::Qr, false);
     p.job = Some(Job {
         rx,
         slot: Arc::default(),
@@ -129,7 +129,7 @@ fn timeout_and_closed_receivers_discard_late_results() {
             ..
         })
     ));
-    assert!(tx.send(panel(&["late"]).results).is_err());
+    assert!(tx.send(Ok(Output::Text("late".into()))).is_err());
     assert!(p.results.is_none());
 }
 #[test]
@@ -185,4 +185,162 @@ fn frozen_crop_excludes_annotations_and_clips_margin() {
         }
     );
     assert!(crops[0].pixels.iter().all(|&p| p == 200));
+}
+
+#[test]
+fn ocr_is_modal_and_actions_require_explicit_clicks() {
+    let mut s = session();
+    assert!(matches!(s.command(Command::ReadOcr), Action::ReadOcr));
+    for (value, whole, expected) in [
+        ("", false, vec![Button::Whole, Button::Close]),
+        ("", true, vec![Button::Close]),
+        (
+            "file:///c:/example",
+            false,
+            vec![Button::Copy(0), Button::Close],
+        ),
+        (
+            "a\r\nhttps://example.org",
+            false,
+            vec![Button::Copy(0), Button::Close],
+        ),
+        (
+            "https://example.org",
+            false,
+            vec![Button::Copy(0), Button::Open(0), Button::Close],
+        ),
+    ] {
+        let mut p = Panel::new(Kind::Ocr, whole);
+        p.finish(Ok(Output::Text(value.into())));
+        p.paint(&s.view, s.bounds, s.region.unwrap());
+        assert!(p.buttons.iter().map(|(_, b)| *b).eq(expected));
+        for key in [VK_C, VK_RETURN, VK_6, VK_ESCAPE] {
+            let msg = MSG {
+                message: WM_KEYDOWN,
+                wParam: key as usize,
+                ..Default::default()
+            };
+            assert!(p.input(&msg, Point(0, 0)) == (key == VK_ESCAPE).then_some(Button::Close));
+        }
+    }
+    s.command(Command::Select(Tool::Stamp));
+    s.down(null_mut(), Point(180, 160), false);
+    let mut p = Panel::new(Kind::Ocr, false);
+    p.finish(Ok(Output::Text("secret".into())));
+    s.reader = Some(p);
+    assert!(matches!(
+        s.copy_step(false, |_| panic!(), || panic!()),
+        Action::Wait
+    ));
+    assert!(matches!(s.pause(), Action::Refresh));
+    assert!(s.reader.is_none() && s.has_history());
+}
+#[test]
+fn ocr_uses_exact_crop_and_ignores_undone_masks() {
+    let mut s = session();
+    let before = text::plane(&s, false).unwrap();
+    assert_eq!(Some(before.bounds), s.region);
+    s.command(Command::Select(Tool::Mosaic));
+    s.down(null_mut(), Point(180, 160), false);
+    s.motion(Point(300, 240));
+    s.up(Point(300, 240));
+    assert_eq!(s.masks().count(), 1);
+    s.command(Command::Undo);
+    assert_eq!(s.masks().count(), 0);
+    assert_eq!(text::plane(&s, false).unwrap().pixels, before.pixels);
+}
+#[test]
+fn ocr_failure_never_publishes_partial_text() {
+    for reason in [
+        Status::Language,
+        Status::Timeout,
+        Status::Error,
+        Status::Busy,
+    ] {
+        let mut p = Panel::new(Kind::Ocr, false);
+        assert!(matches!(p.finish(Err(reason)),Event::OcrFinished{status,..} if status==reason));
+        assert!(!p.message.is_empty() && p.text(0).is_none() && p.copy.is_none());
+    }
+    let mut p = Panel::new(Kind::Ocr, false);
+    let (tx, rx) = mpsc::sync_channel(1);
+    p.job = Some(Job {
+        rx,
+        slot: Arc::default(),
+    });
+    drop(tx);
+    assert!(matches!(
+        p.poll(),
+        Some(Event::OcrFinished {
+            status: Status::Error,
+            ..
+        })
+    ));
+}
+
+// Requires a release build in the same target directory. No desktop pixels,
+// clipboard writes, account settings, shell navigation or resident launches.
+#[test]
+#[ignore = "Windows OCR language installed and cargo build --release -p kakitashi"]
+fn release_ocr_roundtrip_on_synthetic_surfaces() {
+    use kakitashi_platform::gfx::Font;
+    let mut s = session();
+    let r = s.region.unwrap();
+    let mut worst = Duration::ZERO;
+    let mut samples = 0;
+    for i in 0..10 {
+        let (bg, fg) = if i % 2 == 0 {
+            (0xffffff, 0)
+        } else {
+            (0, 0xffffff)
+        };
+        s.source.fill(r, bg);
+        s.source.label(
+            Point(60, 80),
+            &Font::new(if i % 2 == 0 { 32 } else { 40 }),
+            fg,
+            "ABC 12345",
+        );
+        s.command(Command::Select(Tool::Mosaic));
+        s.down(null_mut(), Point(40, 60), false);
+        s.motion(Point(460, 145));
+        s.up(Point(460, 145));
+        assert_eq!(s.masks().count(), 1);
+        if i % 4 < 2 {
+            s.command(Command::Undo);
+        }
+        let masked = s.masks().count() > 0;
+        let mut p = Panel::new(Kind::Ocr, false);
+        let start = Instant::now();
+        p.job = Some(Job::launch(&s, &mut p, null_mut()).unwrap());
+        s.reader = Some(p);
+        s.paint();
+        worst = worst.max(start.elapsed());
+        loop {
+            let start = Instant::now();
+            let event = s.reader.as_mut().unwrap().poll();
+            s.paint();
+            worst = worst.max(start.elapsed());
+            samples += 1;
+            if let Some(event) = event {
+                let expected = if masked { Status::Empty } else { Status::Found };
+                assert!(
+                    matches!(event,Event::OcrFinished{status,..} if status==expected),
+                    "{event:?}"
+                );
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        s.reader = None;
+        if masked {
+            s.command(Command::Undo);
+        }
+        s.command(Command::Select(Tool::Stamp));
+        s.down(null_mut(), Point(180, 160), false);
+        s.paint();
+        s.command(Command::Undo);
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    println!("10 sessions, {samples} UI samples, worst {worst:?}");
+    assert!(worst <= Duration::from_millis(50));
 }

@@ -23,7 +23,16 @@ impl Slot {
         send: impl FnOnce(&mut ChildStdin) -> io::Result<()>,
         read: impl FnOnce(&mut io::BufReader<ChildStdout>) -> io::Result<T>,
     ) -> io::Result<T> {
-        let mut child = Command::new(std::env::current_exe()?)
+        let exe = std::env::current_exe()?;
+        // The release test harness lives in release/deps, beside the real binary.
+        #[cfg(test)]
+        let exe = exe
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("kakitashi.exe");
+        let mut child = Command::new(exe)
             .arg(arg)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

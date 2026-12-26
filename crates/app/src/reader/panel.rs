@@ -91,9 +91,57 @@ impl Layout {
         }
         self.height += d(32);
     }
+    fn actions(
+        &mut self,
+        panel: &Panel,
+        i: usize,
+        s: &str,
+        width: i32,
+        measure: &impl Fn(&str) -> i32,
+    ) {
+        let mut actions = vec![(Button::Copy(i), "文字をコピー")];
+        if let Some(host) = web_host(s) {
+            self.lines(wrap(&format!("開く先：{host}"), width, usize::MAX, measure));
+            actions.push((Button::Open(i), "ブラウザーで開く"));
+        }
+        if panel.copy.is_none() {
+            self.row(&actions, measure);
+        }
+    }
     fn build(panel: &Panel, dpi: i32, measure: impl Fn(&str) -> i32, single: bool) -> Self {
         let mut layout = Self::new(dpi);
         let width = layout.width - 2 * px(16, dpi);
+        if panel.kind == super::Kind::Ocr {
+            let title = if panel.job.is_some() {
+                "文字の読み取り　読み取り中…".into()
+            } else if let Some(text) = panel.text(0) {
+                format!("文字の読み取り　{} 行", text.lines().count())
+            } else {
+                "文字の読み取り".into()
+            };
+            layout.lines(vec![title]);
+            layout.lines(wrap(panel.message, width, usize::MAX, &measure));
+            let mut footer = vec![];
+            if let Some(text) = panel.text(0) {
+                layout.lines(wrap(&text.replace("\r\n", "\n"), width, 12, &measure));
+                layout.lines(wrap(
+                    "読み違いがあります。使う前に確かめてください。",
+                    width,
+                    usize::MAX,
+                    &measure,
+                ));
+                layout.actions(panel, 0, text, width, &measure);
+                if panel.copy.is_some() {
+                    layout.lines(vec!["コピー待機中…".into()]);
+                }
+            } else if !panel.whole && panel.recognized.as_deref() == Some("") {
+                footer.push((Button::Whole, "この画面全体から読む"));
+            }
+            footer.push((Button::Close, "閉じる"));
+            layout.row(&footer, &measure);
+            layout.height += px(16, dpi);
+            return layout;
+        }
         let codes = panel
             .results
             .as_ref()
@@ -136,19 +184,7 @@ impl Layout {
             };
             layout.lines(wrap(&value, width, 6, &measure));
             if let Payload::Text(s) = &code.data {
-                let mut actions = vec![(Button::Copy(i), "文字をコピー")];
-                if let Some(host) = web_host(s) {
-                    layout.lines(wrap(
-                        &format!("開く先：{host}"),
-                        width,
-                        usize::MAX,
-                        &measure,
-                    ));
-                    actions.push((Button::Open(i), "ブラウザーで開く"));
-                }
-                if panel.copy.is_none() {
-                    layout.row(&actions, &measure);
-                }
+                layout.actions(panel, i, s, width, &measure);
             }
         }
         if panel.copy.is_some() {
@@ -281,5 +317,24 @@ mod tests {
         assert_eq!(preview.len(), 7);
         assert_eq!(preview[5], "ああ�");
         assert_eq!(preview[6], "ほか 2 文字");
+    }
+
+    #[test]
+    fn ocr_preview_does_not_truncate_copy_or_hide_the_destination() {
+        let mut panel = Panel::new(super::super::Kind::Ocr, false);
+        let body = ["例"; 15].join("\r\n");
+        panel.recognized = Some(body.clone());
+        let layout = Layout::build(&panel, 96, |s| s.chars().count() as i32 * 14, false);
+        assert_eq!(layout.labels.iter().filter(|(_, s)| s == "例").count(), 12);
+        assert!(layout.labels.iter().any(|(_, s)| s.starts_with("ほか ")));
+        assert_eq!(panel.text(0), Some(body.as_str()));
+        panel.recognized = Some("https://example.org/".into());
+        let layout = Layout::build(&panel, 96, |s| s.chars().count() as i32 * 14, false);
+        assert!(
+            layout
+                .labels
+                .iter()
+                .any(|(_, s)| s == "開く先：example.org")
+        );
     }
 }

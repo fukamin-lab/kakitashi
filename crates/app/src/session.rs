@@ -24,6 +24,7 @@ pub enum Command {
     Capture(Mode),
     ScrollBy(Drive),
     ReadQr,
+    ReadOcr,
     Select(Tool),
     Swatch(u32),
     Width,
@@ -77,6 +78,7 @@ pub enum Action {
     Record(Rect),
     Scroll { region: Rect, drive: Drive },
     ReadQr,
+    ReadOcr,
     Refresh,
     RequestReturn,
     EscapeTextCancel,
@@ -554,10 +556,13 @@ impl Session {
         }
         match command {
             Command::Capture(_) | Command::ScrollBy(_) => return Action::Wait,
-            Command::ReadQr if self.edit.is_some() || self.pending() || self.paused => {
+            Command::ReadQr | Command::ReadOcr
+                if self.edit.is_some() || self.pending() || self.paused =>
+            {
                 return Action::Wait;
             }
             Command::ReadQr => return Action::ReadQr,
+            Command::ReadOcr => return Action::ReadOcr,
             Select(tool) => {
                 if tool == Tool::Mosaic && self.mosaic.is_none() {
                     self.mosaic = self.source.mosaic_source();
@@ -623,6 +628,12 @@ impl Session {
                 );
             }
         }
+    }
+    pub(crate) fn masks(&self) -> impl Iterator<Item = Rect> + '_ {
+        self.doc.marks().iter().filter_map(|m| match &m.shape {
+            Shape::Mosaic(r) => Some(*r),
+            _ => None,
+        })
     }
     pub fn has_history(&self) -> bool {
         self.doc.has_history()

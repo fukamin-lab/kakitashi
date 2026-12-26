@@ -2,6 +2,17 @@
 //! One channel per panel. An old notification can only poll the current
 //! receiver, never deliver data to a newer capture or a second search.
 mod panel;
+mod text;
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    Qr,
+    Ocr,
+}
+enum Output {
+    Qr(Results),
+    Text(String),
+}
+
 mod slot;
 #[cfg(test)]
 mod tests;
@@ -27,6 +38,7 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 pub enum Status {
     Found,
     Empty,
+    Language,
     Unreadable,
     Timeout,
     Error,
@@ -51,7 +63,7 @@ impl Drop for Worker {
     }
 }
 struct Job {
-    rx: Receiver<Option<Results>>,
+    rx: Receiver<Result<Output, Status>>,
     slot: Arc<slot::Slot>,
 }
 impl Drop for Job {
@@ -123,21 +135,36 @@ fn planes(s: &Session, region: Option<Rect>) -> Option<Vec<Plane>> {
         .collect()
 }
 impl Job {
-    fn launch(s: &Session, whole: bool, owner: HWND) -> Result<Self, Status> {
+    fn launch(s: &Session, panel: &mut Panel, owner: HWND) -> Result<Self, Status> {
         if BUSY.swap(true, Ordering::AcqRel) {
             return Err(Status::Busy);
         }
         let worker = Worker;
-        let region = if whole { None } else { s.region };
-        let planes = planes(s, region).ok_or(Status::Error)?;
+        let region = if panel.whole { None } else { s.region };
+        let kind = panel.kind;
+        let planes = match kind {
+            Kind::Qr => planes(s, region).ok_or(Status::Error)?,
+            Kind::Ocr => {
+                let p = text::plane(s, panel.whole).ok_or(Status::Error)?;
+                panel.tiles = ocr::tiles(p.bounds.h as usize);
+                panel.limit = ocr::limit(p.bounds.h as usize);
+                vec![p]
+            }
+        };
         let (tx, rx) = mpsc::sync_channel(1);
         let slot = Arc::new(slot::Slot::default());
         let process = slot.clone();
         let window = owner as usize;
         std::thread::Builder::new()
-            .name("qr".into())
+            .name("reader".into())
             .spawn(move || {
-                let result = process.run(&planes, region).ok();
+                let result = match kind {
+                    Kind::Qr => process
+                        .run(&planes, region)
+                        .map(Output::Qr)
+                        .map_err(|_| Status::Error),
+                    Kind::Ocr => process.recognize(&planes[0]).map(Output::Text),
+                };
                 process.cancel();
                 drop(worker);
                 if tx.send(result).is_ok() {
@@ -151,6 +178,10 @@ impl Job {
     }
 }
 pub struct Panel {
+    kind: Kind,
+    limit: Duration,
+    tiles: usize,
+    recognized: Option<String>,
     whole: bool,
     started: Instant,
     job: Option<Job>,
@@ -162,8 +193,12 @@ pub struct Panel {
     first: usize,
 }
 impl Panel {
-    fn new(whole: bool) -> Self {
+    fn new(kind: Kind, whole: bool) -> Self {
         Self {
+            kind,
+            limit: LIMIT,
+            tiles: 0,
+            recognized: None,
             whole,
             started: Instant::now(),
             job: None,
@@ -197,6 +232,12 @@ impl Panel {
         }
     }
     fn text(&self, index: usize) -> Option<&str> {
+        if self.kind == Kind::Ocr {
+            return self
+                .recognized
+                .as_deref()
+                .filter(|s| index == 0 && !s.is_empty());
+        }
         match &self.results.as_ref()?.codes.get(index)?.data {
             Payload::Text(s) => Some(s),
             _ => None,
@@ -208,11 +249,16 @@ impl Panel {
             .collect::<Vec<_>>();
         (!items.is_empty()).then(|| items.join("\n"))
     }
-    fn finish(&mut self, outcome: Result<Results, Status>) -> Event {
+    fn finish(&mut self, outcome: Result<Output, Status>) -> Event {
         self.job = None;
         self.pressed = None;
         let status = match outcome {
-            Ok(r) => {
+            Ok(Output::Text(text)) => {
+                let empty = text.is_empty();
+                self.recognized = Some(text);
+                if empty { Status::Empty } else { Status::Found }
+            }
+            Ok(Output::Qr(r)) => {
                 let state = if !r.codes.is_empty() {
                     Status::Found
                 } else if r.unreadable {
@@ -227,6 +273,16 @@ impl Panel {
         };
         self.message = match status {
             Status::Found => "",
+            Status::Empty if self.kind == Kind::Ocr && self.whole => {
+                "この画面に文字が見つかりません。"
+            }
+            Status::Empty if self.kind == Kind::Ocr => "文字が見つかりません。",
+            Status::Language => {
+                "この PC に文字認識の言語がありません。Windows の設定で、日本語の言語機能を追加してください。"
+            }
+            Status::Error if self.kind == Kind::Ocr => {
+                "文字を読み取れませんでした。もう一度お試しください。"
+            }
             Status::Empty if self.whole => "画面全体にも QR コードが見つかりません。",
             Status::Empty => {
                 "QR コードが見つかりません。コード全体と周りの余白が入るように選び直してください。"
@@ -235,6 +291,12 @@ impl Panel {
             Status::Busy => "前の読み取りを終了中です。少し待ってからお試しください。",
             _ => "読み取りを中断しました。範囲を狭めて試してください。",
         };
+        if self.kind == Kind::Ocr {
+            return Event::OcrFinished {
+                elapsed_ms: self.started.elapsed().as_millis(),
+                status,
+            };
+        }
         Event::QrFinished {
             count: self.results.as_ref().map_or(0, |r| r.codes.len()),
             elapsed_ms: self.started.elapsed().as_millis(),
@@ -243,11 +305,11 @@ impl Panel {
     }
     fn poll(&mut self) -> Option<Event> {
         let job = self.job.as_ref()?;
-        let result = if self.started.elapsed() >= LIMIT {
+        let result = if self.started.elapsed() >= self.limit {
             Err(Status::Timeout)
         } else {
             match job.rx.try_recv() {
-                Ok(Some(r)) => Ok(r),
+                Ok(r) => r,
                 Err(TryRecvError::Empty) => return None,
                 _ => Err(Status::Error),
             }
@@ -264,19 +326,25 @@ impl App {
             if panel.job.is_some() {
                 self.record(panel.finish(Err(Status::Cancelled)), None);
             }
-            self.record(Event::QrClosed, None);
+            self.record(
+                if panel.kind == Kind::Ocr {
+                    Event::OcrClosed
+                } else {
+                    Event::QrClosed
+                },
+                None,
+            );
         }
     }
-    pub(super) fn start_reader(&mut self, whole: bool) {
+    pub(super) fn start_reader(&mut self, kind: Kind, whole: bool) {
         self.host.hide_notice();
-        self.record(Event::QrStart { whole }, None);
         let s = self.session.as_mut().unwrap();
         s.hide_bar = false;
-        let mut panel = Panel::new(whole);
+        let mut panel = Panel::new(kind, whole);
         let launch = if unsafe { SetTimer(self.host.owner, TIMER, 30, None) } == 0 {
             Err(Status::Error)
         } else {
-            Job::launch(s, whole, self.host.owner)
+            Job::launch(s, &mut panel, self.host.owner)
         };
         let mut error = None;
         match launch {
@@ -288,7 +356,15 @@ impl App {
                 error = Some(panel.finish(Err(reason)));
             }
         }
+        let tiles = panel.tiles;
         s.reader = Some(panel);
+        self.record(
+            match kind {
+                Kind::Qr => Event::QrStart { whole },
+                Kind::Ocr => Event::OcrStart { whole, tiles },
+            },
+            None,
+        );
         if let Some(e) = error {
             self.record(e, None);
         }
@@ -326,8 +402,13 @@ impl App {
             "文字をコピーできませんでした。もう一度お試しください。"
         };
         panel.pressed = None;
+        let ocr = panel.kind == Kind::Ocr;
         self.record(
-            if open {
+            if ocr && open {
+                Event::OcrOpenFailed
+            } else if ocr {
+                Event::OcrCopyFailed
+            } else if open {
                 Event::QrOpenFailed
             } else {
                 Event::QrCopyFailed
@@ -351,16 +432,36 @@ impl App {
         }
     }
     fn reader_done(&mut self, open: bool) {
+        let ocr = self.session.as_ref().unwrap().reader.as_ref().unwrap().kind == Kind::Ocr;
         self.drop_reader();
         let s = self.session.as_mut().unwrap();
         if !s.has_history() {
-            self.cancel(if open { End::QrOpened } else { End::QrCopied });
+            self.cancel(match (ocr, open) {
+                (true, true) => End::OcrOpened,
+                (true, false) => End::OcrCopied,
+                (false, true) => End::QrOpened,
+                (false, false) => End::QrCopied,
+            });
         } else if open {
             s.suspend();
             self.action(Action::Refresh);
-            self.keep_draft(PauseReason::QrOpened, Event::QrOpened);
+            self.keep_draft(
+                PauseReason::QrOpened,
+                if ocr {
+                    Event::OcrOpened
+                } else {
+                    Event::QrOpened
+                },
+            );
         } else {
-            self.record(Event::QrCopied, None);
+            self.record(
+                if ocr {
+                    Event::OcrCopied
+                } else {
+                    Event::QrCopied
+                },
+                None,
+            );
             self.host.flash("文字をコピーしました");
             self.action(Action::Refresh);
         }
@@ -372,7 +473,10 @@ impl App {
                 self.drop_reader();
                 self.action(Action::Refresh);
             }
-            Button::Whole => self.start_reader(true),
+            Button::Whole => {
+                let kind = panel.kind;
+                self.start_reader(kind, true)
+            }
             Button::Prev | Button::Next => {
                 if button == Button::Prev {
                     panel.first = panel.first.saturating_sub(1);
