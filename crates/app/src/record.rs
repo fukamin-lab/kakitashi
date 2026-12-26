@@ -12,6 +12,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use windows_sys::Win32::Foundation::{RECT, SYSTEMTIME};
+pub mod result;
 pub mod ui;
 pub const ARG: &str = "--record-worker";
 unsafe extern "C" {
@@ -93,11 +94,49 @@ impl Job {
     pub fn receipt(&self) -> PathBuf {
         self.dir.join("saved")
     }
+    fn lock(&self) -> io::Result<fs::File> {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .share_mode(0)
+            .open(self.dir.join("active"))
+    }
+    pub fn pending() -> Vec<Self> {
+        let Ok(entries) = root().and_then(fs::read_dir) else {
+            return vec![];
+        };
+        entries
+            .flatten()
+            .filter_map(|entry| {
+                if !entry.file_type().ok()?.is_dir() {
+                    return None;
+                }
+                let dir = entry.path();
+                entry
+                    .file_name()
+                    .to_str()?
+                    .strip_prefix("job-")?
+                    .parse::<u128>()
+                    .ok()?;
+                if !dir.join("start").is_file() || dir.join("seen").exists() {
+                    return None;
+                }
+                let folder = PathBuf::from(fs::read_to_string(dir.join("folder")).ok()?);
+                if !folder.is_absolute() {
+                    return None;
+                }
+                let job = Self { dir, folder };
+                (job.part().is_file() || job.receipt().is_file()).then_some(job)
+            })
+            .collect()
+    }
     pub fn cleanup(&self) {
         if self.part().is_file() {
             return;
         }
-        for file in ["saved", "start", "folder", "duration"] {
+        for file in ["saved", "start", "folder", "duration", "active"] {
             let _ = fs::remove_file(self.dir.join(file));
         }
         let _ = fs::remove_dir(&self.dir);
@@ -189,6 +228,12 @@ pub fn worker() -> i32 {
         return 8;
     }
     let job = Job { dir, folder };
+    // A disconnected worker may still be finalising while a restarted
+    // resident discovers this job. Never remux it concurrently.
+    let Ok(_lock) = job.lock() else { return 11 };
+    if job.receipt().exists() {
+        return 0;
+    }
     let mut request = [0u8; 17];
     if io::stdin().read_exact(&mut request).is_err() {
         return 8;
@@ -308,6 +353,7 @@ impl Worker {
         if !self.recovering
             && self.job.saved().is_none()
             && self.job.part().is_file()
+            && self.job.dir.join("start").is_file()
             && code != 8
             && let Ok(recovery) = Self::launch(self.job.clone(), None)
         {

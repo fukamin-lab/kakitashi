@@ -17,10 +17,10 @@ inline Time clock100() {
 struct Ring {
     // Absolute stereo-frame numbers, including unfilled gaps, on the session clock.
     static constexpr int capacity = 48000;
-    std::vector<short> samples = std::vector<short>(capacity * 2);
+    std::unique_ptr<short[]> samples = std::make_unique<short[]>(capacity * 2);
     Time cursor = -1, consumed = 0;
     void reset(Time first) {
-        std::fill(samples.begin(), samples.end(), 0);
+        std::fill_n(samples.get(), capacity * 2, 0);
         cursor = -1;
         consumed = first;
     }

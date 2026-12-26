@@ -315,14 +315,7 @@ impl App {
                     let job = active.worker.job.clone();
                     self.recording = None;
                     self.host.tray(NIM_MODIFY);
-                    if code != 1 {
-                        self.host.flash(if job.saved().is_some() {
-                            "録画を保存しました。"
-                        } else {
-                            "録画できませんでした。保存先と Media Feature Pack を確認してください。"
-                        });
-                    }
-                    job.cleanup();
+                    self.record_result(job, code, p[1], false);
                 }
             }
             WM_HOTKEY if msg.wParam == crate::CAPTURE as usize => active.command(hotkey(

@@ -280,6 +280,7 @@ struct App {
     binding: Option<Hotkey>,
     brush: Brush,
     recording: Option<record::ui::Active>,
+    results: record::result::Results,
     session: Option<Session>,
     trace: Trace,
     pending_show: Option<Opening>,
@@ -964,6 +965,7 @@ impl App {
     }
     fn run(&mut self) {
         self.reload();
+        self.results.discover(self.host.owner);
         let mut last_eisu = None;
         let mut msg = MSG::default();
         unsafe {
@@ -998,7 +1000,7 @@ impl App {
                         continue;
                     }
                 }
-                if self.recording_message(&msg) || self.opening(&msg) {
+                if self.result_message(&msg) || self.recording_message(&msg) || self.opening(&msg) {
                     continue;
                 }
                 if msg.hwnd == self.host.owner {
@@ -1007,7 +1009,9 @@ impl App {
                             if resident::accept(
                                 msg.wParam,
                                 msg.lParam,
-                                self.session.is_some() || self.recording.is_some(),
+                                self.session.is_some()
+                                    || self.recording.is_some()
+                                    || self.results.busy(),
                             ) {
                                 break;
                             }
@@ -1089,6 +1093,7 @@ fn main() {
             binding: None,
             brush: Brush::default(),
             recording: None,
+            results: Default::default(),
             session: None,
             trace: Trace::default(),
             pending_show: None,

@@ -819,6 +819,40 @@ mod tests {
     }
 
     #[test]
+    fn recording_returns_live_coordinates_and_never_enters_the_still_editor() {
+        let mut s = mode_fixture();
+        let h = std::ptr::null_mut();
+        let record = s
+            .mode_bar()
+            .unwrap()
+            .panel_at(Point(400, 40))
+            .unwrap()
+            .center(Command::Capture(Mode::Record));
+        assert!(matches!(s.down(h, record, false), Action::Refresh));
+        let start = Point(450, 300);
+        assert!(matches!(s.down(h, start, false), Action::Grab));
+        s.modes.as_mut().unwrap().drag_screen = Rect {
+            x: 400,
+            y: 120,
+            w: 400,
+            h: 360,
+        };
+        let Action::Record(r) = s.up(Point(0, 20)) else {
+            panic!()
+        };
+        assert_eq!(
+            r,
+            Rect {
+                x: -400,
+                y: 120,
+                w: 50,
+                h: 180
+            }
+        );
+        assert!(s.region.is_none() && !s.dragging());
+        assert_eq!(s.mode_bar().unwrap().mode, Mode::Region);
+    }
+    #[test]
     fn scroll_clamps_to_drag_monitor_and_exports_desktop_coordinates() {
         let mut s = mode_fixture();
         let h = std::ptr::null_mut();
@@ -875,11 +909,15 @@ mod tests {
             Action::Cancel(End::CancelButton)
         ));
         assert!(matches!(s.mode_key(VK_TAB, true), Action::Refresh));
+        assert_eq!(s.mode_bar().unwrap().mode, Mode::Record);
+        s.mode_key(VK_TAB, true);
         assert_eq!(s.mode_bar().unwrap().mode, Mode::Scroll);
         assert!(matches!(s.mode_key(VK_RIGHT, false), Action::Refresh));
         assert_eq!(s.mode_bar().unwrap().drive, Drive::Manual);
         s.mode_key(VK_LEFT, false);
         assert_eq!(s.mode_bar().unwrap().drive, Drive::Auto);
+        s.mode_key(VK_TAB, false);
+        assert_eq!(s.mode_bar().unwrap().mode, Mode::Record);
         s.mode_key(VK_TAB, false);
         assert_eq!(s.mode_bar().unwrap().mode, Mode::Region);
         assert!(matches!(s.down(h, scroll, false), Action::Refresh));

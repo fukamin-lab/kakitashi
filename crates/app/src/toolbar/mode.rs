@@ -18,8 +18,7 @@ pub enum Drive {
     Manual,
 }
 
-// Enable only with completed file actions and startup recovery (R6).
-const MODES: &[Mode] = &[Mode::Region, Mode::Scroll];
+const MODES: &[Mode] = &[Mode::Region, Mode::Scroll, Mode::Record];
 
 pub struct ModeBar {
     main: Toolbar,
@@ -152,7 +151,7 @@ mod tests {
             let first = bar.paint(&v);
             assert_eq!(first.y, screen.y + px(24, dpi));
             assert_eq!(first.x, x + (w - first.w) / 2);
-            assert_eq!(bar.main.items.len(), 3);
+            assert_eq!(bar.main.items.len(), 4);
             assert!(bar.main.items.last().unwrap().0 == Cancel);
             bar.mode = Mode::Scroll;
             let all = bar.paint(&v);

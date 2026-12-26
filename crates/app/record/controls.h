@@ -20,6 +20,7 @@ struct Panel {
     int count = 0;
     wchar_t note[256]{};
     RECT region;
+    PCWSTR result = nullptr; // Rust keeps this UTF-16 allocation alive until controls_close.
     int px(int n) const { return MulDiv(n, dpi, 96); }
     static void box(HDC dc, RECT r, COLORREF color) {
         SetDCBrushColor(dc, color);
@@ -64,7 +65,17 @@ struct Panel {
             DrawTextW(dc, text, -1, &r,
                       DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_PATH_ELLIPSIS);
         };
-        if (phase == Saving)
+        if (result) {
+            line(note, 8);
+            line(result, 34);
+            y = 66;
+            x = 18;
+            button(Copy, L"▣ ファイルをコピー", 164, true);
+            button(Play, L"▶ 再生", 84);
+            button(Folder, L"□ フォルダーを開く", 162);
+            button(Recycle, L"削除（ごみ箱）", 116);
+            button(Close, L"× 閉じる", 86);
+        } else if (phase == Saving)
             line(L"録画を保存中…", 12);
         else {
             bool active = phase == Running || phase == Paused;
@@ -162,6 +173,14 @@ struct Panel {
         if (!bar)
             return false;
         dpi = GetDpiForWindow(bar);
+        if (result) {
+            dpi = std::min(dpi, int((m.right - m.left) * 96 / 672));
+            auto width = px(672), height = px(108);
+            SetWindowPos(bar, HWND_TOPMOST, (m.left + m.right - width) / 2,
+                         (m.top + m.bottom - height) / 2, width, height,
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            return true;
+        }
         int b = px(2), fw = r.right - r.left + 2 * b, fh = r.bottom - r.top + 2 * b;
         frame = window(WS_EX_LAYERED | WS_EX_TRANSPARENT);
         if (!frame)
@@ -278,4 +297,72 @@ extern "C" void controls_tray(HWND owner) {
         DeleteObject(i.hbmColor);
     }
     DestroyIcon(base);
+}
+// Result UI is separate from capture and is only created after the worker exits.
+extern "C" controls::Panel *result_create(HWND owner, PCWSTR text, PCWSTR path) {
+    auto ui = new (std::nothrow) controls::Panel{};
+    if (!ui)
+        return nullptr;
+    ui->owner = owner;
+    ui->result = path;
+    wcsncpy_s(ui->note, text, _TRUNCATE);
+    if (!ui->create()) {
+        delete ui;
+        return nullptr;
+    }
+    return ui;
+}
+extern "C" int result_poll(controls::Panel *ui) {
+    auto action = ui->action;
+    ui->action = 0;
+    return action;
+}
+extern "C" void result_error(controls::Panel *ui, PCWSTR text) {
+    wcsncpy_s(ui->note, text, _TRUNCATE);
+    InvalidateRect(ui->bar, nullptr, FALSE);
+}
+#include <shlobj.h>
+#include <shobjidl.h>
+#pragma comment(lib, "uuid")
+static HRESULT shellAction(HWND hwnd, PCWSTR path, int action) {
+    using namespace controls;
+    if (action == Play)
+        return INT_PTR(ShellExecuteW(hwnd, L"open", path, nullptr, nullptr, SW_SHOWNORMAL)) > 32
+                   ? S_OK
+                   : E_FAIL;
+    if (action == controls::Folder) {
+        PIDLIST_ABSOLUTE item = ILCreateFromPathW(path);
+        if (!item)
+            return E_FAIL;
+        auto hr = SHOpenFolderAndSelectItems(item, 0, nullptr, 0);
+        ILFree(item);
+        return hr;
+    }
+    if (action != Recycle)
+        return E_INVALIDARG;
+    // Never fall back to DeleteFile. Refuse volumes without a recycle bin.
+    wchar_t volume[MAX_PATH];
+    SHQUERYRBINFO info{sizeof(info)};
+    if (!GetVolumePathNameW(path, volume, MAX_PATH) || GetDriveTypeW(volume) != DRIVE_FIXED ||
+        FAILED(SHQueryRecycleBinW(volume, &info)))
+        return E_FAIL;
+    ComPtr<IFileOperation> op;
+    ComPtr<IShellItem> item;
+    if (FAILED(
+            CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&op))) ||
+        FAILED(SHCreateItemFromParsingName(path, nullptr, IID_PPV_ARGS(&item))) ||
+        FAILED(op->SetOwnerWindow(hwnd)) ||
+        FAILED(op->SetOperationFlags(FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING | FOFX_ADDUNDORECORD)) ||
+        FAILED(op->DeleteItem(item.Get(), nullptr)) || FAILED(op->PerformOperations()))
+        return E_FAIL;
+    BOOL aborted = TRUE;
+    return SUCCEEDED(op->GetAnyOperationsAborted(&aborted)) && !aborted ? S_OK : E_FAIL;
+}
+extern "C" int result_action(HWND owner, PCWSTR path, int action) {
+    auto hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(hr))
+        return 0;
+    bool ok = SUCCEEDED(shellAction(owner, path, action));
+    CoUninitialize();
+    return ok;
 }

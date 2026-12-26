@@ -120,7 +120,40 @@ fn write_open<T>(
     }
     result
 }
+fn file_drop(path: &std::path::Path) -> Option<Vec<u8>> {
+    use std::os::windows::ffi::OsStrExt;
+    if !path.is_absolute() {
+        return None;
+    }
+    let mut data = vec![0u8; 20]; // DROPFILES, pFiles=20 and fWide=TRUE
+    data[0] = 20;
+    data[16] = 1;
+    for unit in path.as_os_str().encode_wide() {
+        if unit == 0 {
+            return None;
+        }
+        data.extend(unit.to_le_bytes());
+    }
+    data.extend([0; 4]);
+    Some(data)
+}
+#[test]
+fn drop_file_is_a_double_terminated_utf16_list() {
+    let data = file_drop(std::path::Path::new(r"C:\ビデオ\movie.mp4")).unwrap();
+    assert_eq!(data[0], 20);
+    assert_eq!(data[16], 1);
+    assert_eq!(&data[data.len() - 4..], &[0; 4]);
+    assert!(file_drop(std::path::Path::new("relative.mp4")).is_none());
+}
 impl Clipboard {
+    pub fn file(path: &std::path::Path) -> Option<Self> {
+        let bytes = file_drop(path)?;
+        let id = unsafe { RegisterClipboardFormatW(wide("CanUploadToCloudClipboard").as_ptr()) };
+        Some(Self(vec![
+            Block::new(id, &0u32.to_le_bytes())?,
+            Block::new(15, &bytes)?,
+        ]))
+    }
     pub fn text(text: &str) -> Option<Self> {
         if text.is_empty() || text.contains('\0') {
             return None;
