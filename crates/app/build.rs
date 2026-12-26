@@ -46,6 +46,7 @@ fn sdk_rc() -> Option<PathBuf> {
 }
 
 fn main() {
+    recording();
     if env::var("PROFILE").as_deref() == Ok("release")
         && let Err(e) = check_release_notices()
     {
@@ -78,4 +79,40 @@ fn main() {
         .unwrap_or_else(|e| panic!("Cannot run {} (Windows SDK): {e}", rc.display()));
     assert!(status.success(), "Failed to compile app.rc: {status}");
     println!("cargo::rustc-link-arg-bin=kakitashi={}", res.display());
+}
+
+// Compile against the installed Windows SDK; no downloaded bindings or codecs.
+fn recording() {
+    println!("cargo::rerun-if-changed=record");
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let vswhere = PathBuf::from(env::var_os("ProgramFiles(x86)").unwrap())
+        .join("Microsoft Visual Studio/Installer/vswhere.exe");
+    let result = Command::new(vswhere)
+        .args([
+            "-latest",
+            "-products",
+            "*",
+            "-requires",
+            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+            "-property",
+            "installationPath",
+        ])
+        .output()
+        .expect("Visual Studio Build Tools");
+    let vc = PathBuf::from(String::from_utf8_lossy(&result.stdout).trim())
+        .join("VC/Auxiliary/Build/vcvars64.bat");
+    assert!(vc.is_file(), "MSVC x64 build tools required");
+    let obj = out.join("record.obj");
+    let status = Command::new("cmd.exe")
+        .args(["/d", "/c", "record\\compile.cmd"])
+        .env("KAKITASHI_VC", vc)
+        .env("KAKITASHI_OBJ", &obj)
+        .status()
+        .unwrap();
+    assert!(status.success(), "recording SDK compilation failed");
+    println!("cargo::rustc-link-arg={}", obj.display());
+    println!("cargo::rustc-link-lib=delayimp");
+    for dll in ["mf", "mfplat", "mfreadwrite", "d3d11"] {
+        println!("cargo::rustc-link-arg=/DELAYLOAD:{dll}.dll");
+    }
 }

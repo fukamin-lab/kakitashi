@@ -6,6 +6,8 @@ use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, ShowTrigger, Tra
 mod edit;
 mod loupe;
 mod qr;
+#[allow(dead_code)]
+mod record;
 mod resident;
 mod selection;
 mod session;
@@ -1065,6 +1067,9 @@ impl App {
     }
 }
 fn main() {
+    if std::env::args_os().nth(1).is_some_and(|a| a == record::ARG) {
+        std::process::exit(record::worker());
+    }
     if std::env::args_os()
         .nth(1)
         .is_some_and(|a| a == qr::worker::ARG)

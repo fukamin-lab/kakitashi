@@ -33,3 +33,38 @@ if ($LASTEXITCODE) {throw 'Audio clock test failed'}
 Build-RecordingTest screen
 & "$dir\screen.exe" "$dir\pattern.mp4" "$dir\output.mp4" 6
 if ($LASTEXITCODE) {throw 'Video and audio sync test failed'}
+
+
+Build-RecordingTest worker
+function Test-RecordingPipe([string]$mode,[int]$expected) {
+    $p=[Diagnostics.Process]::new()
+    $p.StartInfo.FileName=Join-Path $dir 'worker.exe'
+    $p.StartInfo.WorkingDirectory=$dir
+    $p.StartInfo.Arguments="$mode.mp4 $mode-saved.mp4"
+    $p.StartInfo.UseShellExecute=$false
+    $p.StartInfo.CreateNoWindow=$true
+    $p.StartInfo.RedirectStandardInput=$true
+    $p.StartInfo.RedirectStandardOutput=$true
+    [void]$p.Start()
+    $reader=[IO.BinaryReader]::new($p.StandardOutput.BaseStream)
+    if ($reader.ReadUInt32() -ne 1) { throw 'Not ready' }
+    if ($mode -ne 'cancel') {
+        $p.StandardInput.BaseStream.WriteByte(66)
+        $p.StandardInput.BaseStream.Flush()
+        Start-Sleep -Milliseconds 6200
+    }
+    switch ($mode) {
+        'crash' {$p.Kill()}
+        'lost' {$p.StandardInput.Close()}
+        default {$p.StandardInput.BaseStream.WriteByte(83);$p.StandardInput.BaseStream.Flush()}
+    }
+    if (!$p.WaitForExit(15000)) {throw 'worker timeout'}
+    if ($mode -eq 'crash') { Test-RecordingFile r crash crash-recovered }
+    elseif ($p.ExitCode -ne $expected) { throw "$mode failed: $($p.ExitCode)" }
+    if ($mode -eq 'cancel' -and (Test-Path "$dir\cancel.mp4")) {throw 'cancel left a file'}
+    Write-Output "$mode passed"
+}
+Test-RecordingPipe stop 0
+Test-RecordingPipe cancel 1
+Test-RecordingPipe lost 7
+Test-RecordingPipe crash -1
