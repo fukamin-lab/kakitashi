@@ -7,6 +7,7 @@ use windows_sys::Win32::UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}
 pub(super) struct Sample {
     pub point: Point,
     color: [u8; 3],
+    measure: Option<crate::ruler::Measure>,
     pub values: Vec<String>,
     area: Rect,
 }
@@ -15,6 +16,7 @@ impl Sample {
         let color = source.rgb(p)?;
         Some(Self {
             point: p,
+            measure: None,
             color,
             values: vec![loupe::hex(color), loupe::rgb(color)],
             area: Rect::default(),
@@ -23,6 +25,24 @@ impl Sample {
 }
 
 impl Panel {
+    pub(crate) fn measured(m: crate::ruler::Measure) -> Self {
+        let mut panel = Self::new(Kind::Inspect, false);
+        panel.sample = Some(Sample {
+            point: m.end,
+            color: [0; 3],
+            measure: Some(m),
+            values: vec![m.copy()],
+            area: Rect::default(),
+        });
+        panel
+    }
+    pub(super) fn restart_line(&self, p: Point) -> bool {
+        self.copy.is_none()
+            && self
+                .sample
+                .as_ref()
+                .is_some_and(|s| s.measure.is_some() && !s.area.contains(p))
+    }
     pub(crate) fn picked(source: &Surface, p: Point) -> Option<Self> {
         let mut panel = Self::new(Kind::Inspect, false);
         panel.sample = Some(Sample::pick(source, p)?);
@@ -36,6 +56,12 @@ impl Panel {
     ) -> Option<Vec<Rect>> {
         let sample = self.sample.as_mut()?;
         let p = sample.point;
+        let mut damage = vec![];
+        if let Some(m) = sample.measure
+            && let Some(r) = m.paint(v)
+        {
+            damage.push(r);
+        }
         let canvas = Rect {
             x: 0,
             y: 0,
@@ -66,19 +92,25 @@ impl Panel {
         loupe::detail(v, source, p, at(16, 16), d(196));
         let font = Font::new(d(14));
         let label = |x, y, s: &str| v.label(at(x, y), &font, 0xffffff, s);
-        let Point(x, y) = at(230, 16);
-        loupe::chip(
-            v,
-            Rect {
-                x,
-                y,
-                w: d(28),
-                h: d(28),
-            },
-            sample.color,
-        );
-        v.label(at(266, 18), &Font::new(d(18)), 0xffffff, &sample.values[0]);
-        label(230, 50, &sample.values[1]);
+        if let Some(m) = sample.measure {
+            for (i, text) in m.labels(bounds).iter().enumerate() {
+                label(230, 16 + 21 * i as i32, text);
+            }
+        } else {
+            let Point(x, y) = at(230, 16);
+            loupe::chip(
+                v,
+                Rect {
+                    x,
+                    y,
+                    w: d(28),
+                    h: d(28),
+                },
+                sample.color,
+            );
+            v.label(at(266, 18), &Font::new(d(18)), 0xffffff, &sample.values[0]);
+            label(230, 50, &sample.values[1]);
+        }
         label(16, 218, "矢印キーで 1 画素ずつ動かせます");
         label(
             16,
@@ -98,6 +130,14 @@ impl Panel {
         .into_iter()
         .enumerate()
         {
+            let caption = if sample.measure.is_some() && i == 0 {
+                "数値をコピー"
+            } else {
+                caption
+            };
+            if sample.measure.is_some() && i == 1 {
+                continue;
+            }
             if self.copy.is_some() && b != Button::Close {
                 continue;
             }
@@ -122,7 +162,8 @@ impl Panel {
             );
             self.buttons.push((r, b));
         }
-        Some(vec![area])
+        damage.push(area);
+        Some(damage)
     }
     pub(super) fn adjust(&mut self, msg: &MSG, p: Point, source: &Surface) -> bool {
         let Some(sample) = &self.sample else {
@@ -142,7 +183,15 @@ impl Panel {
             WM_LBUTTONDOWN if !sample.area.contains(p) => p,
             _ => return false,
         };
-        if let Some(value) = Sample::pick(source, next) {
+        let (w, h) = source.size();
+        if let Some(mut m) = sample.measure
+            && (Rect { x: 0, y: 0, w, h }).contains(next)
+        {
+            m.end = next;
+            *self = Self::measured(m);
+        } else if sample.measure.is_none()
+            && let Some(value) = Sample::pick(source, next)
+        {
             self.sample = Some(value);
             self.message = "";
         }

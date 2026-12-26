@@ -877,6 +877,11 @@ impl App {
             if s.edit.as_ref().is_some_and(|e| e.composing()) {
                 return background; // Otherwise dispatch to the IME as usual.
             }
+            if s.origin.is_some() {
+                unsafe {
+                    ReleaseCapture();
+                }
+            }
             let action = s.escape(background, msg.lParam & (1 << 30) != 0);
             self.action(action);
             return true;
@@ -939,14 +944,26 @@ impl App {
                 s.motion(p);
                 Action::Refresh
             }
+            WM_LBUTTONUP if s.origin.is_some() => {
+                unsafe {
+                    ReleaseCapture();
+                }
+                s.measured(p, shift)
+            }
             WM_LBUTTONUP if s.dragging() => {
                 unsafe {
                     ReleaseCapture();
                 }
                 s.up(p)
             }
-            WM_KEYDOWN if key == VK_I && !ctrl && !shift && msg.lParam & (1 << 30) == 0 => {
-                s.command(Command::Pick)
+            WM_KEYDOWN
+                if matches!(key, VK_I | VK_M) && !ctrl && !shift && msg.lParam & (1 << 30) == 0 =>
+            {
+                s.command(if key == VK_I {
+                    Command::Pick
+                } else {
+                    Command::Ruler
+                })
             }
             WM_KEYDOWN
                 if !ctrl && s.region.is_none() && matches!(key, VK_TAB | VK_LEFT | VK_RIGHT) =>

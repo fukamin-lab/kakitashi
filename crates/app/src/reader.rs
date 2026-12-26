@@ -547,6 +547,14 @@ impl App {
         let s = self.session.as_mut().unwrap();
         let panel = s.reader.as_mut().unwrap();
         let p = Point(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32);
+        if msg.message == WM_LBUTTONDOWN && panel.restart_line(p) {
+            s.reader = None;
+            s.ruling = true;
+            s.origin = Some(p);
+            s.aiming = Some(p);
+            self.action(Action::Grab);
+            return true;
+        }
         if panel.adjust(msg, p, &s.source) {
             self.action(Action::Refresh);
             return true;

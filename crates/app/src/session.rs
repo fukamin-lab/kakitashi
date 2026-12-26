@@ -24,6 +24,7 @@ pub enum Command {
     Capture(Mode),
     ScrollBy(Drive),
     Pick,
+    Ruler,
     ReadQr,
     ReadOcr,
     Select(Tool),
@@ -467,7 +468,13 @@ impl Session {
                 self.tool,
                 self.brush,
                 self.pending(),
-                self.aiming.map(|_| Command::Pick),
+                self.aiming.map(|_| {
+                    if self.ruling {
+                        Command::Ruler
+                    } else {
+                        Command::Pick
+                    }
+                }),
             );
             self.floating = Some(self.bar.bounds);
         }
@@ -516,6 +523,16 @@ impl Session {
         damage.extend(self.floating);
         damage.extend(self.action_damage);
         damage
+    }
+    pub fn measured(&mut self, p: Point, shift: bool) -> Action {
+        self.aim(p, shift);
+        if let (Some(a), Some(b)) = (self.origin.take(), self.aiming.take()) {
+            self.reader = Some(crate::reader::Panel::measured(crate::ruler::Measure::new(
+                a, b, false,
+            )));
+        }
+        self.ruling = false;
+        Action::Refresh
     }
     pub fn aim(&mut self, p: Point, shift: bool) {
         let p = self.full().clamp(p);
@@ -632,7 +649,7 @@ impl Session {
         Action::Grab
     }
     pub fn command(&mut self, command: Command) -> Action {
-        if command == Command::Pick {
+        if matches!(command, Command::Pick | Command::Ruler) {
             if self.edit.is_some()
                 || self.paused
                 || self.reader.is_some()
@@ -646,6 +663,7 @@ impl Session {
             unsafe {
                 windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p);
             }
+            self.ruling = command == Command::Ruler;
             self.aiming = Some(
                 self.full()
                     .clamp(Point(p.x - self.bounds.x, p.y - self.bounds.y)),
@@ -658,7 +676,9 @@ impl Session {
         self.ruling = false;
         self.aiming = None;
         match command {
-            Command::Pick | Command::Capture(_) | Command::ScrollBy(_) => return Action::Wait,
+            Command::Ruler | Command::Pick | Command::Capture(_) | Command::ScrollBy(_) => {
+                return Action::Wait;
+            }
             Command::ReadQr | Command::ReadOcr
                 if self.edit.is_some() || self.pending() || self.paused =>
             {

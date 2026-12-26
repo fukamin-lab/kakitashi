@@ -463,3 +463,32 @@ fn simulated_pixels_on_real_monitor_geometry() {
         SetThreadDpiAwarenessContext(old);
     }
 }
+
+#[test]
+fn ruler_does_not_bake_the_line_or_publish_on_release() {
+    let mut s = session();
+    let before = s.source.pixels();
+    s.command(Command::Ruler);
+    assert!(matches!(
+        s.down(null_mut(), Point(80, 140), false),
+        Action::Grab
+    ));
+    s.aim(Point(83, 144), false);
+    s.paint();
+    s.measured(Point(83, 144), false);
+    s.paint();
+    let panel = s.reader.as_mut().unwrap();
+    assert_eq!(panel.text(0), Some("3 × 4 px、長さ 5.0 px、53.1°"));
+    assert!(panel.copy.is_none() && panel.text(1).is_none());
+    assert!(panel.adjust(
+        &MSG {
+            message: WM_KEYDOWN,
+            wParam: VK_RIGHT as _,
+            ..Default::default()
+        },
+        Point(0, 0),
+        &s.source
+    ));
+    assert_eq!(panel.text(0), Some("4 × 4 px、長さ 5.7 px、45.0°"));
+    assert!(!s.has_history() && s.source.pixels() == before);
+}
