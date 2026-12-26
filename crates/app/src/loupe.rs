@@ -283,6 +283,34 @@ pub fn chip(view: &Surface, r: Rect, [red, green, blue]: [u8; 3]) {
     view.fill(r, TEXT);
     view.fill(expand(r, -1), u32::from_le_bytes([red, green, blue, 0]));
 }
+pub fn measure(
+    view: &Surface,
+    source: &Surface,
+    bounds: Rect,
+    m: crate::ruler::Measure,
+) -> Option<Rect> {
+    let p = m.end;
+    let (screen, dpi) = monitor_at(bounds, p)?;
+    let canvas = Rect {
+        x: 0,
+        y: 0,
+        ..bounds
+    };
+    let lines = m.labels(bounds);
+    let l = Layout::place(
+        intersection(screen, canvas)?,
+        canvas,
+        p,
+        dpi,
+        24 * lines.len() as i32,
+    )?;
+    reticle(view, source, &l);
+    let y = l.panel.y + 2 * l.border + SIDE * l.zoom;
+    for (i, label) in lines.iter().enumerate() {
+        fitted(view, label, l.panel, y + i as i32 * px(24, dpi), dpi);
+    }
+    Some(l.panel)
+}
 pub fn hover(view: &Surface, source: &Surface, bounds: Rect, p: Point) -> Option<Rect> {
     let (screen, dpi) = monitor_at(bounds, p)?;
     let canvas = Rect {

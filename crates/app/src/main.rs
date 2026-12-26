@@ -9,6 +9,7 @@ mod ocr;
 mod reader;
 mod record;
 mod resident;
+mod ruler;
 mod selection;
 mod session;
 mod toolbar;
@@ -928,7 +929,7 @@ impl App {
                     SetCursor(LoadCursorW(null_mut(), s.cursor(p)));
                 }
                 if s.aiming.is_some() {
-                    s.aiming = Some(p);
+                    s.aim(p, shift);
                     self.action(Action::Refresh);
                     return true;
                 }

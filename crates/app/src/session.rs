@@ -49,6 +49,8 @@ pub struct Session {
     resize: Option<(Resize, Point)>,
     loupe: Option<Loupe>,
     pub(crate) aiming: Option<Point>,
+    pub(crate) ruling: bool,
+    pub(crate) origin: Option<Point>,
     painted: Option<Rect>,
     floating: Option<Rect>,
     doc: AnnotDoc,
@@ -122,6 +124,8 @@ impl Session {
             resize: None,
             loupe: None,
             aiming: None,
+            ruling: false,
+            origin: None,
             painted: None,
             floating: None,
             region: None,
@@ -488,6 +492,21 @@ impl Session {
             }
         }
         if let Some(p) = self.aiming
+            && self.ruling
+            && (self.origin.is_some() || !self.over_controls(p))
+        {
+            let m = crate::ruler::Measure::new(self.origin.unwrap_or(p), p, false);
+            if self.origin.is_some()
+                && let Some(r) = m.paint(v)
+            {
+                self.reader_damage.push(r);
+                damage.push(r);
+            }
+            if let Some(r) = crate::loupe::measure(v, &self.source, self.bounds, m) {
+                self.reader_damage.push(r);
+                damage.push(r);
+            }
+        } else if let Some(p) = self.aiming
             && !self.over_controls(p)
             && let Some(area) = crate::loupe::hover(v, &self.source, self.bounds, p)
         {
@@ -498,6 +517,13 @@ impl Session {
         damage.extend(self.action_damage);
         damage
     }
+    pub fn aim(&mut self, p: Point, shift: bool) {
+        let p = self.full().clamp(p);
+        self.aiming = Some(
+            self.origin
+                .map_or(p, |a| crate::ruler::Measure::new(a, p, shift).end),
+        );
+    }
     pub fn down(&mut self, h: HWND, p: Point, double: bool) -> Action {
         if self.edit.is_some() {
             self.finish_edit();
@@ -506,6 +532,12 @@ impl Session {
         if self.dragging() {
             return Action::Wait;
         }
+        if self.ruling && self.aiming.is_some() && !self.over_controls(p) {
+            self.origin = Some(self.full().clamp(p));
+            self.aim(p, false);
+            return Action::Grab;
+        }
+        self.ruling = false;
         if self.aiming.take().is_some() && !self.over_controls(p) {
             self.reader = crate::reader::Panel::picked(&self.source, p);
             return Action::Refresh;
@@ -623,6 +655,7 @@ impl Session {
         if self.region.is_none() || self.dragging() || self.reader.is_some() {
             return Action::Wait;
         }
+        self.ruling = false;
         self.aiming = None;
         match command {
             Command::Pick | Command::Capture(_) | Command::ScrollBy(_) => return Action::Wait,
@@ -672,6 +705,8 @@ impl Session {
             return Action::Wait;
         }
         if self.aiming.take().is_some() {
+            self.origin = None;
+            self.ruling = false;
             return Action::Refresh;
         }
         // EDIT is the only transient editor. The original mark stays in the
@@ -712,11 +747,12 @@ impl Session {
         self.doc.has_history()
     }
     pub fn dragging(&self) -> bool {
-        self.resize.is_some() || !self.drag.is_empty()
+        self.origin.is_some() || self.resize.is_some() || !self.drag.is_empty()
     }
     // Losing mouse capture is not a mouse-up at the next cursor position.
     // End the current stroke at the last real sample; leave the EDIT intact.
     pub fn interrupt_drag(&mut self) {
+        self.origin = None;
         if self.resize.take().is_some() {
             self.layout_controls(self.region.unwrap());
         }
@@ -734,6 +770,7 @@ impl Session {
     }
     fn hold(&mut self) {
         self.modes = None;
+        self.ruling = false;
         self.aiming = None;
         self.reader = None;
         self.retry = None;
