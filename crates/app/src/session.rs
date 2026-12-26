@@ -47,6 +47,7 @@ pub struct Session {
     dim: Surface,
     mosaic: Option<Surface>,
     pub region: Option<Rect>,
+    picture: Option<Rect>,
     resize: Option<(Resize, Point)>,
     loupe: Option<Loupe>,
     pub(crate) aiming: Option<Point>,
@@ -132,6 +133,7 @@ impl Session {
             painted: None,
             floating: None,
             region: None,
+            picture: None,
             doc: AnnotDoc::default(),
             tool: Tool::Pen,
             brush,
@@ -148,6 +150,42 @@ impl Session {
             baked: None,
             paused: false,
         })
+    }
+    pub fn from_image(
+        bounds: Rect,
+        image: kakitashi_platform::image::Image,
+        brush: Brush,
+    ) -> Option<Self> {
+        let (w, h) = (image.w, image.h);
+        if w <= 0
+            || h <= 0
+            || w > bounds.w
+            || h > bounds.h
+            || image.pixels.len() != (w * h * 4) as usize
+        {
+            return None;
+        }
+        let r = Rect {
+            x: (bounds.w - w) / 2,
+            y: (bounds.h - h) / 2,
+            w,
+            h,
+        };
+        let len = (bounds.w as usize)
+            .checked_mul(bounds.h as usize)?
+            .checked_mul(4)?;
+        let mut pixels = Vec::new();
+        pixels.try_reserve_exact(len).ok()?;
+        pixels.resize(len, 32);
+        for (j, row) in image.pixels.chunks_exact((w * 4) as usize).enumerate() {
+            let i = (((j + r.y as usize) * bounds.w as usize) + r.x as usize) * 4;
+            pixels[i..i + row.len()].copy_from_slice(row);
+        }
+        let mut s = Self::new(Frame { bounds, pixels }, brush)?;
+        s.picture = Some(r);
+        s.region = Some(r);
+        s.layout_controls(r);
+        Some(s)
     }
     fn full(&self) -> Rect {
         Rect {
@@ -179,7 +217,10 @@ impl Session {
         self.modes
             .as_ref()
             .filter(|m| m.mode != Mode::Region)
-            .map_or_else(|| self.full(), |m| m.drag_screen)
+            .map_or_else(
+                || self.picture.unwrap_or_else(|| self.full()),
+                |m| m.drag_screen,
+            )
     }
     fn preview(&self) -> Option<Mark> {
         let first = *self.drag.first()?;
@@ -585,7 +626,10 @@ impl Session {
                     _ => Action::Wait,
                 };
             }
-            let full = self.full();
+            let full = self.picture.unwrap_or_else(|| self.full());
+            if self.picture.is_some() && !full.contains(p) {
+                return Action::Wait;
+            }
             let start = full.clamp(p);
             if let Some(bar) = &mut self.modes
                 && bar.mode != Mode::Region
@@ -821,7 +865,19 @@ impl Session {
     pub fn motion(&mut self, p: Point) {
         if let Some((drag, cursor)) = &mut self.resize {
             *cursor = p;
-            self.region = Some(drag.at(p, self.bounds));
+            self.region = Some(if let Some(bounds) = self.picture {
+                let mut local = *drag;
+                local.original.x -= bounds.x;
+                local.original.y -= bounds.y;
+                let r = local.at(p, bounds);
+                Rect {
+                    x: r.x + bounds.x,
+                    y: r.y + bounds.y,
+                    ..r
+                }
+            } else {
+                drag.at(p, self.bounds)
+            });
             return;
         }
         let Some(&prev) = self.drag.last() else {
@@ -2057,4 +2113,48 @@ mod tests {
         assert_eq!(s.render(r, None).unwrap().pixels(), original);
         assert!(s.output().is_ok()); // allocate but never open the system clipboard
     }
+}
+
+#[test]
+fn history_picture_stays_at_native_size_and_constrains_selection() {
+    let image = || kakitashi_platform::image::Image {
+        w: 320,
+        h: 240,
+        pixels: [27, 36, 48, 255].repeat(320 * 240),
+    };
+    let bounds = Rect {
+        x: -1000,
+        y: 70,
+        w: 900,
+        h: 640,
+    };
+    let mut s = Session::from_image(bounds, image(), Brush::default()).unwrap();
+    let r = Rect {
+        x: 290,
+        y: 200,
+        w: 320,
+        h: 240,
+    };
+    assert_eq!(s.region, Some(r));
+    assert_eq!(s.render(r, None).unwrap().pixels(), image().pixels);
+    s.down(std::ptr::null_mut(), Point(r.x, r.y), false);
+    s.up(Point(0, 0));
+    assert_eq!(s.region, Some(r));
+    assert!(matches!(s.command(Command::Reselect), Action::Reselect));
+    assert!(matches!(
+        s.down(std::ptr::null_mut(), Point(0, 0), false),
+        Action::Wait
+    ));
+    s.down(std::ptr::null_mut(), Point(330, 260), false);
+    s.up(Point(818, 545));
+    assert_eq!(
+        s.region,
+        Some(Rect {
+            x: 330,
+            y: 260,
+            w: 280,
+            h: 180
+        })
+    );
+    assert!(Session::from_image(Rect { w: 319, ..bounds }, image(), Brush::default()).is_none());
 }

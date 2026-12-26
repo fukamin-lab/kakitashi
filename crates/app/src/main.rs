@@ -406,7 +406,7 @@ impl App {
             self.record(source, None);
         }
         self.record(Event::Start, None);
-        let Some(mut s) = backend
+        let Some(s) = backend
             .capture()
             .and_then(|frame| Session::new(frame, self.brush))
         else {
@@ -414,6 +414,9 @@ impl App {
             notice("画面を取得できません。");
             return;
         };
+        self.present(s, source, hotkey, started);
+    }
+    fn present(&mut self, mut s: Session, source: Event, hotkey: bool, started: Instant) {
         s.paint();
         self.session = Some(s);
         self.host.take_activation_click(); // discard any click from a previous draft resume
@@ -424,6 +427,7 @@ impl App {
             attempts: 1,
         };
         let branch = match source {
+            Event::HistoryEdit => ShowBranch::History,
             Event::TrayLeft => ShowBranch::TrayLeft,
             Event::TrayMenu => ShowBranch::TrayMenu,
             _ if self.has_shown => ShowBranch::WarmHotkey,
@@ -519,7 +523,9 @@ impl App {
         let guard = (self.host.take_activation_click() || clicked).then(|| {
             Instant::now() + Duration::from_millis(unsafe { GetDoubleClickTime() }.into())
         });
-        s.begin_selection(cursor, guard);
+        if s.region.is_none() {
+            s.begin_selection(cursor, guard);
+        }
         s.hide_bar = unsafe { GetKeyState(VK_SPACE as _) < 0 };
         s.paint();
         self.host.avoid_notice_overlap(s.action_bounds());

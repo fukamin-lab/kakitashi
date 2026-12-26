@@ -35,6 +35,7 @@ pub enum End {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShowBranch {
+    History,
     ColdHotkey,
     WarmHotkey,
     TrayLeft,
@@ -71,6 +72,7 @@ pub enum ShowTrigger {
 
 #[derive(Debug, Clone, Copy)]
 pub enum Event {
+    HistoryEdit,
     QrStart {
         whole: bool,
     },

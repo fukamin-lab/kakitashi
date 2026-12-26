@@ -60,7 +60,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESU
                 PostMessageW(h, UPDATE, 0, 0);
                 0
             }
-            WM_SIZE => {
+            WM_MOVE | WM_SIZE => {
                 PostMessageW(h, UPDATE, 0, 0);
                 0
             }
@@ -77,6 +77,13 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESU
 struct Preview {
     size: (i32, i32),
     image: Image,
+}
+fn target() -> Option<Rect> {
+    let mut p = POINT::default();
+    if unsafe { GetCursorPos(&mut p) } == 0 {
+        return None;
+    }
+    Some(crate::loupe::monitor_at(Rect::default(), Point(p.x, p.y))?.0)
 }
 fn preview(entry: &Entry) -> Option<Preview> {
     let source = Image::decode(&entry.read().ok()?)?;
@@ -118,6 +125,7 @@ impl Queue {
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Act {
+    Edit,
     Copy,
     Folder,
     Delete(bool),
@@ -451,6 +459,31 @@ impl Window {
             let y = h - d(46);
             if self.cache.get(&self.selected).is_some_and(Option::is_some) {
                 button(d(12), y, d(86), Act::Copy, "コピー");
+                if let Some(Some(thumb)) = self.cache.get(&self.selected) {
+                    let available =
+                        target().is_some_and(|r| thumb.size.0 <= r.w && thumb.size.1 <= r.h);
+                    if available {
+                        button(d(105), y, d(100), Act::Edit, "書き足す");
+                    } else {
+                        v.fill(
+                            Rect {
+                                x: d(105),
+                                y,
+                                w: d(100),
+                                h: d(32),
+                            },
+                            0x463b34,
+                        );
+                        v.label(Point(d(122), y + d(6)), &font, 0xb0a9a2, "書き足す");
+                        if self.status.is_empty() {
+                            label(
+                                d(16),
+                                h - d(76),
+                                "この画面より大きいため、コピーだけできます",
+                            );
+                        }
+                    }
+                }
                 button(d(213), y, d(152), Act::Folder, "フォルダーで見る");
             }
             button(d(373), y, d(76), Act::Delete(false), "削除");
@@ -551,6 +584,24 @@ impl App {
         }
         match win.message(m, self.host.saving) {
             Some(Act::Close) => self.history.window = None,
+            Some(Act::Edit) => {
+                let session = target().and_then(|screen| {
+                    let image = Image::decode(&win.entries.get(win.selected)?.read().ok()?)?;
+                    Session::from_image(screen, image, self.brush)
+                });
+                if let Some(s) = session
+                    && win.hide()
+                {
+                    self.trace.start(self.path.as_deref());
+                    self.record(Event::HistoryEdit, None);
+                    self.record(Event::Start, None);
+                    self.present(s, Event::HistoryEdit, false, Instant::now());
+                } else {
+                    win.restore();
+                    win.status = "原寸で開けません。画像と画面の大きさを確認してください。";
+                    win.paint(self.host.saving, false);
+                }
+            }
             Some(Act::Toggle) => {
                 let hwnd = win.hwnd;
                 if self
