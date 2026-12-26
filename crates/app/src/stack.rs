@@ -60,6 +60,17 @@ impl Stack {
         self.items = std::mem::take(&mut self.previous);
         self.chosen = None;
     }
+    fn expire(&mut self, now: Instant) {
+        if !self.items.is_empty()
+            && self.remaining() == 0
+            && self.last.is_some_and(|t| now.duration_since(t) >= GAP)
+        {
+            self.items.clear();
+            self.chosen = None;
+            self.manage = false;
+            self.confirm = false;
+        }
+    }
     pub(crate) fn visible(&self, now: Instant) -> bool {
         self.items.len() >= 2
             && (self.remaining() > 0 || self.last.is_some_and(|t| now.duration_since(t) < GAP))
@@ -106,6 +117,9 @@ impl Stack {
             }
             self.previous = std::mem::take(&mut self.items);
             self.previous.retain(|s| !s.sent);
+            for shot in &mut self.previous {
+                shot.thumb.take();
+            }
         }
         if self.previous.len() + self.remaining() >= LIMIT
             || self
@@ -133,7 +147,8 @@ impl Stack {
         }
         self.serial += 1;
         self.items.push(Shot {
-            png,
+            // The encoder grows geometrically. Keep only the finished bytes.
+            png: png.into_boxed_slice().into_vec(),
             saved: Default::default(),
             sent: false,
             id: self.serial,
@@ -147,6 +162,20 @@ impl Stack {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shrink_and_expire_completed_only() {
+        let mut s = Stack::default();
+        let mut png = Vec::with_capacity(1_000_000);
+        png.push(1);
+        let t = Instant::now();
+        s.add(png, t);
+        assert_eq!(s.items[0].png.capacity(), 1);
+        s.expire(t + GAP);
+        assert_eq!(s.remaining(), 1);
+        s.items[0].sent = true;
+        s.expire(t + GAP);
+        assert!(s.items.is_empty());
+    }
     #[test]
     fn split_keeps_only_one_unfinished_predecessor() {
         let mut q = Stack::default();

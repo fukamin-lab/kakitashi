@@ -156,3 +156,60 @@ mod tests {
         assert!(s.blur);
     }
 }
+#[test]
+#[ignore = "release benchmark: synthetic FHD only, sample process private bytes externally"]
+fn stack_release_memory() {
+    use kakitashi_platform::{clipboard::Clipboard, gfx::Surface};
+    let checkpoint = |name: &str| {
+        println!("idle {name}");
+        std::thread::sleep(Duration::from_millis(400));
+    };
+    fn fill(q: &mut Stack, n: usize) {
+        let surface = Surface::new(1920, 1080).unwrap();
+        for i in 0..n {
+            let mut pixels = vec![0u8; 1920 * 1080 * 4];
+            let mut seed = 91836611u32 + i as u32;
+            for (j, p) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                let c = if j % 1920 < 630 {
+                    seed.to_le_bytes()
+                } else {
+                    [48, 30, 75, 255]
+                };
+                p.copy_from_slice(&c);
+                p[3] = 255;
+            }
+            surface.load(&pixels);
+            drop(pixels);
+            let (clip, bytes) = Clipboard::image(&surface).unwrap();
+            drop(clip);
+            assert!(q.add(bytes, Instant::now()));
+            assert!(q.items.last().unwrap().thumbnail().is_some());
+        }
+    }
+    let mut q = Stack::default();
+    fill(&mut q, 1);
+    q.clear();
+    checkpoint("before");
+    fill(&mut q, 5);
+    println!("bytes={}", q.size());
+    checkpoint("five");
+    let mut times = vec![];
+    for shot in &q.items {
+        let t = Instant::now();
+        let clip = Clipboard::sequential(&shot.png).unwrap();
+        times.push(t.elapsed());
+        drop(clip);
+    }
+    println!("preparation={times:?}");
+    fill(&mut q, 15);
+    assert_eq!(q.count(), 20);
+    println!("bytes={}", q.size());
+    checkpoint("twenty");
+    let t = Instant::now();
+    q.clear();
+    checkpoint("cleared");
+    std::thread::sleep(Duration::from_secs(3));
+    println!("elapsed={:?}", t.elapsed());
+    checkpoint("settled");
+}

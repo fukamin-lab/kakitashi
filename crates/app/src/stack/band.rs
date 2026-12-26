@@ -180,6 +180,9 @@ impl Band {
         let Some((area, dpi)) = work_area(q.anchor) else {
             return;
         };
+        if wake {
+            self.pressed = None;
+        }
         let mut pt = POINT::default();
         let over = unsafe {
             GetCursorPos(&mut pt) != 0
@@ -194,11 +197,13 @@ impl Band {
         if wake || over {
             self.active = now;
         }
-        let small = !q.manage
+        let small = q.waiting == 0
+            && !q.manage
             && !q.confirm
             && q.progress.is_none()
             && now.duration_since(self.active) >= Duration::from_secs(5);
         if !wake
+            && hover != Some(Button::All)
             && (self.area, self.dpi, self.hover, self.small) == (area, dpi, hover, small)
             && unsafe { IsWindowVisible(self.hwnd) != 0 }
         {
@@ -213,6 +218,9 @@ impl Band {
     fn paint(&mut self, q: &Stack) {
         let d = |n| px(n, self.dpi);
         let n = q.items.len();
+        if n < 2 {
+            return;
+        }
         let next = if q.manage {
             q.selected
         } else {
@@ -510,6 +518,7 @@ impl App {
             }
             return;
         }
+        self.stack.expire(Instant::now());
         if !self.stack.visible(Instant::now()) {
             if self.band.take().is_some() {
                 unsafe {
@@ -549,6 +558,9 @@ impl App {
             self.dismiss_management();
             return true;
         }
+        if unsafe { IsWindowVisible(b.hwnd) == 0 } {
+            return true;
+        }
         if msg.message == WM_KEYDOWN && self.stack.manage {
             let ctrl = unsafe { GetKeyState(VK_CONTROL as _) < 0 };
             let key = msg.wParam as u16;
@@ -578,9 +590,6 @@ impl App {
         }
         if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
             return false;
-        }
-        if unsafe { IsWindowVisible(b.hwnd) == 0 } {
-            return true;
         }
         if self.sender.pending > 0 {
             b.pressed = None;

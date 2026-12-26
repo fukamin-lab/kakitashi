@@ -7,6 +7,8 @@ use windows_sys::Win32::{
     Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation},
     System::{
         DataExchange::{GetClipboardOwner, GetClipboardSequenceNumber},
+        StationsAndDesktops::{GetThreadDesktop, GetUserObjectInformationW, UOI_IO},
+        Threading::GetCurrentThreadId,
         Threading::{
             GetCurrentProcessId, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
         },
@@ -26,6 +28,21 @@ struct Target {
 impl Target {
     fn current() -> Option<Self> {
         unsafe {
+            // A locked or secure desktop must not receive any queued input.
+            let mut interactive = 0i32;
+            let desk = GetThreadDesktop(GetCurrentThreadId());
+            if desk.is_null()
+                || GetUserObjectInformationW(
+                    desk,
+                    UOI_IO,
+                    (&raw mut interactive).cast(),
+                    size_of::<i32>() as _,
+                    null_mut(),
+                ) == 0
+                || interactive == 0
+            {
+                return None;
+            }
             let window = GetForegroundWindow();
             let mut pid = 0;
             if window.is_null()
@@ -242,7 +259,7 @@ impl App {
         self.redraw_stack();
     }
     pub(super) fn request_paste(&mut self, all: bool) {
-        if self.sender.batch {
+        if self.sender.batch || self.stack.manage || self.stack.confirm {
             return;
         }
 
@@ -340,7 +357,9 @@ impl App {
         }
         match m.message {
             WM_HOTKEY if m.wParam == STOP as usize && self.sender.batch => self.interrupted(),
-            WM_HOTKEY if m.wParam == KEY as usize => self.request_paste(false),
+            WM_HOTKEY if m.wParam == KEY as usize && self.sender.key.is_some() => {
+                self.request_paste(false)
+            }
             WM_TIMER if m.wParam == STEP => self.step_paste(),
             _ => return false,
         }
