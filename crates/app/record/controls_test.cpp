@@ -61,5 +61,24 @@ int main() {
         screen.duplicate = false;
     }
     controls_close(ui);
+    auto result = result_create(nullptr, L"合成テスト", L"C:\\synthetic\\test.mp4");
+    if (!result)
+        return 8;
+    UpdateWindow(result->bar);
+    if (result->count != 5)
+        return 9;
+    for (int i = 0; i < 5; i++) {
+        auto item = result->items[i];
+        auto point = MAKELPARAM(item.r.left + 3, item.r.top + 3);
+        SendMessageW(result->bar, WM_LBUTTONUP, 0, point);
+        if (result_poll(result))
+            return 10;
+        SendMessageW(result->bar, WM_LBUTTONDOWN, MK_LBUTTON, point);
+        SendMessageW(result->bar, WM_LBUTTONUP, 0, point);
+        if (result_poll(result) != i + 7)
+            return 11;
+    }
+    controls_close(result);
+    puts("result buttons=5 routed without executing shell actions");
     DestroyWindow(bg);
 }

@@ -17,7 +17,7 @@ struct Panel {
     int dpi = 96, action = 0, phase = 0, mask = 0;
     Progress progress{};
     Item items[6]{};
-    int count = 0;
+    int count = 0, pressed = 0;
     wchar_t note[256]{};
     RECT region;
     PCWSTR result = nullptr; // Rust keeps this UTF-16 allocation alive until controls_close.
@@ -125,13 +125,30 @@ struct Panel {
             EndPaint(h, &ps);
             return 0;
         }
-        case WM_LBUTTONUP:
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONUP: {
+            int hit = 0;
             for (int i = 0; i < self->count; i++) {
                 auto item = self->items[i];
-                if (PtInRect(&item.r, {GET_X_LPARAM(l), GET_Y_LPARAM(l)}) && !self->action)
-                    self->action = item.command;
+                if (PtInRect(&item.r, {GET_X_LPARAM(l), GET_Y_LPARAM(l)}))
+                    hit = item.command;
+            }
+            if (m == WM_LBUTTONDOWN) {
+                self->pressed = hit;
+                if (hit)
+                    SetCapture(h);
+            } else {
+                if (hit && hit == self->pressed && !self->action)
+                    self->action = hit;
+                self->pressed = 0;
+                if (GetCapture() == h)
+                    ReleaseCapture();
             }
             return 0;
+        }
+        case WM_CAPTURECHANGED:
+            self->pressed = 0;
+            break;
         case WM_CLOSE:
             self->action = End;
             return 0;

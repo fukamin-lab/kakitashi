@@ -295,8 +295,11 @@ impl Worker {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()?;
-        let mut stdout = child.stdout.take().unwrap();
         child.stdin.as_mut().unwrap().write_all(&request)?;
+        Ok(Self::attach(child, job, rect.is_none()))
+    }
+    fn attach(mut child: Child, job: Job, recovering: bool) -> Self {
+        let mut stdout = child.stdout.take().unwrap();
         let (tx, updates) = mpsc::sync_channel(4);
         std::thread::spawn(move || {
             let mut buf = [0u8; 40];
@@ -310,17 +313,17 @@ impl Worker {
             }
         });
         let mut status = [0; 10];
-        if rect.is_none() {
+        if recovering {
             status[0] = 4;
         }
-        Ok(Self {
+        Self {
             child,
             job,
             updates,
             status,
             last: Instant::now(),
-            recovering: rect.is_none(),
-        })
+            recovering,
+        }
     }
     pub fn send(&mut self, cmd: u8) -> io::Result<()> {
         if cmd == b'B' {
@@ -371,6 +374,63 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "Requires the synthetic worker built by scripts/test-recording.ps1"]
+    fn ten_isolated_recordings() {
+        use std::thread::sleep;
+        let dir = PathBuf::from(std::env::var_os("KAKITASHI_TEST_DIR").unwrap());
+        assert!(dir.is_absolute());
+        println!("test parent {}", std::process::id());
+        sleep(Duration::from_secs(2));
+        for i in 0..10 {
+            let job = Job {
+                dir: dir.join(format!("cycle-{i}")),
+                folder: dir.clone(),
+            };
+            fs::create_dir(&job.dir).unwrap();
+            let name = format!("Kakitashi 2026-12-26 00000{i}.mp4");
+            let output = dir.join(&name);
+            fs::write(job.receipt(), name).unwrap();
+            let child = Command::new(dir.join("worker.exe"))
+                .arg(job.part())
+                .arg(&output)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut worker = Worker::attach(child, job, false);
+            while worker.status[0] != 1 {
+                assert!(worker.pump().is_none());
+                sleep(Duration::from_millis(25));
+            }
+            worker.send(b'B').unwrap();
+            let wait = |w: &mut Worker, phase| {
+                while w.status[0] != phase {
+                    assert!(w.pump().is_none());
+                    sleep(Duration::from_millis(25));
+                }
+            };
+            wait(&mut worker, 2);
+            sleep(Duration::from_millis(400));
+            worker.send(b'P').unwrap();
+            wait(&mut worker, 3);
+            sleep(Duration::from_millis(150));
+            worker.send(b'P').unwrap();
+            wait(&mut worker, 2);
+            sleep(Duration::from_millis(700));
+            worker.send(b'S').unwrap();
+            loop {
+                if let Some(code) = worker.pump() {
+                    assert_eq!(code, 0);
+                    break;
+                }
+                sleep(Duration::from_millis(25));
+            }
+            assert!(output.metadata().unwrap().len() > 1000);
+            println!("cycle {} done", i + 1);
+        }
+        sleep(Duration::from_secs(2));
+    }
     #[test]
     fn publish_never_overwrites_or_escapes_the_destination() {
         let dir = std::env::temp_dir().join(format!("kakitashi-{}", unique()));

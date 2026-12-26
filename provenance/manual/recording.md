@@ -4,4 +4,4 @@
 
 - Media Foundation の [断片化 MP4](https://learn.microsoft.com/windows/win32/api/mfidl/nf-mfidl-mfcreatefmpeg4mediasink) と [Sink Writer](https://learn.microsoft.com/windows/win32/medfound/tutorial--using-the-sink-writer-to-encode-video)。mfapi.h、mfidl.h、mfreadwrite.h、codecapi.h。
 - WASAPI の [パケットの時刻](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudiocaptureclient-getbuffer)。audioclient.h、mmdeviceapi.h。
-- GDI と Win32 のウィンドウ・シェル API。設計時の参照先と実測条件は docs/recording-design.md。
+- Desktop Duplication（dxgi1_2.h、d3d11.h）、GDI と Win32 のウィンドウ・シェル API（wtsapi32.h、shellapi.h、shobjidl.h）。設計時の参照先と実測条件は docs/recording-design.md。

@@ -62,8 +62,9 @@ int wmain(int argc, wchar_t **argv) {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         Media mf;
         int seconds = _wtoi(argv[3]);
-        bool live = argc > 4;
-        Format f = live ? Format{1920, 1080} : Format{320, 180};
+        bool live = argc > 4 && !wcscmp(argv[4], L"live");
+        bool paced = argc > 4 && !wcscmp(argv[4], L"paced");
+        Format f = (live || paced) ? Format{1920, 1080} : Format{320, 180};
         Encoder e;
         e.prepare(argv[1], f);
         HWND w = nullptr;
@@ -99,16 +100,16 @@ int wmain(int argc, wchar_t **argv) {
         Time audio = 0;
         bool paused = false;
         while (true) {
-            if (live)
+            if (live || paced)
                 timer.until(clk.origin + timeline.next());
-            Time elapsed = live ? clk.elapsed(clock100()) : timeline.next();
+            Time elapsed = (live || paced) ? clk.elapsed(clock100()) : timeline.next();
             int slot = int(elapsed * 30 / second);
             if (slot >= seconds * 30)
                 break;
             if (!paused && slot >= 60) {
                 clk.pause(clock100());
                 auto t = clk.elapsed(clock100());
-                if (live)
+                if (live || paced)
                     Sleep(300);
                 auto now = clock100();
                 clk.resume(now);
@@ -144,8 +145,12 @@ int wmain(int argc, wchar_t **argv) {
                         if (q[0] != q[1] || q[0] != q[2] || (q[0] != 0 && q[0] != 255))
                             return 6;
                     }
-            } else
+            } else {
                 memset(screen.pixels, flash ? 255 : 0, f.w * f.h * 4);
+                if (paced)
+                    for (unsigned y = 80; y < f.h - 80; y += 20)
+                        memset(screen.pixels + 4 * (y * f.w + unsigned(slot * 13) % 1200), 128, 2048);
+            }
             timeline.advance(e, screen.pixels, elapsed);
             while (audio * 30 < timeline.frames * 100) {
                 short pcm[960]{};
@@ -165,6 +170,7 @@ int wmain(int argc, wchar_t **argv) {
         e.finish();
         auto stats = remux(argv[1], argv[2]);
         printf("video=%u audio=%u missed=%lld\n", stats.video.count, stats.audio.count, timeline.missed);
+        printf("duration %.6fs\n", stats.video.last / double(second));
         for (Time t : {Time(0), Time(seconds - 3) * second}) {
             auto v = onset(argv[2], true, t), a = onset(argv[2], false, t);
             printf("at %lld video=%lld audio=%lld diff=%.3fms\n", t, v, a, (v - a) / 10000.);

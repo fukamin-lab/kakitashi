@@ -68,3 +68,20 @@ Test-RecordingPipe stop 0
 Test-RecordingPipe cancel 1
 Test-RecordingPipe lost 7
 Test-RecordingPipe crash -1
+
+if ($env:KAKITASHI_RECORD_LONG -eq '1') {
+    & "$dir\screen.exe" "$dir\ten.mp4" "$dir\ten-final.mp4" 600 paced
+    if ($LASTEXITCODE) {throw 'Real-time 1080p timing test failed'}
+    & "$dir\screen.exe" "$dir\half-hour.mp4" "$dir\half-hour-final.mp4" 1800
+    if ($LASTEXITCODE) {throw 'Half-hour synthetic clock test failed'}
+}
+if ($env:KAKITASHI_RECORD_LIMIT -eq '1') {
+    Build-RecordingTest limit
+    & "$dir\limit.exe" "$dir\limit.mp4" "$dir\limit-final.mp4"
+    if ($LASTEXITCODE) {throw '3.5 GB test failed'}
+}
+if ($env:KAKITASHI_RECORD_CYCLES -eq '1') {
+    $env:KAKITASHI_TEST_DIR=$dir
+    cargo test --locked --offline --release -p kakitashi -- --ignored --exact record::tests::ten_isolated_recordings
+    if ($LASTEXITCODE) {throw 'Repeated recording test failed'}
+}

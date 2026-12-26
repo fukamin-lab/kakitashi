@@ -83,6 +83,9 @@ fn message(p: [u32; 10], mask: u8) -> &'static str {
         return "画面の読み取りが遅れています";
     }
     for (i, pc) in [(5, true), (6, false)] {
+        if (pc && mask & 1 == 0) || (!pc && mask & 2 == 0) {
+            continue;
+        }
         match p[i] {
             2 if pc => return "音の出力装置がありません。PC の音は入りません",
             2 => return "マイクが見つかりません",
@@ -128,6 +131,8 @@ impl Active {
                 }
                 b'B'
             }
+            PC if self.worker.status[5] == 2 => return,
+            MIC if self.worker.status[6] == 2 => return,
             PC | MIC => {
                 self.mask ^= if id == PC { 1 } else { 2 };
                 if self.started.is_none() {

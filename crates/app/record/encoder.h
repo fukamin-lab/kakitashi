@@ -51,7 +51,11 @@ struct Format {
     UINT32 w, h;
     bool valid() const { return w >= 160 && h >= 160 && w <= 4096 && h <= 2304 && !(w % 2 || h % 2); }
     UINT32 rate() const {
+#ifdef KAKITASHI_LIMIT_TEST
+        return 120000000;
+#else
         return std::clamp(UINT32(8000000LL * w * h / (1920 * 1080)), 500000u, 24000000u);
+#endif
     }
     ComPtr<IMFMediaType> video(bool compressed) const {
         ComPtr<IMFMediaType> t;

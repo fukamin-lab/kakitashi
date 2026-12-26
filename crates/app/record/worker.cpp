@@ -31,7 +31,13 @@ static bool report(const Progress &p) {
     DWORD n;
     return WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), &p, sizeof p, &n, nullptr) && n == sizeof p;
 }
-static ULONGLONG sizeOfFile(PCWSTR path) {
+// Directory metadata can keep reporting zero until MF closes its file.
+static ULONGLONG currentSize(Encoder &enc, PCWSTR path) {
+    QWORD bytes = 0;
+    if (enc.stream && SUCCEEDED(enc.stream->GetLength(&bytes)) && bytes)
+        return bytes;
+    if (enc.stream && SUCCEEDED(enc.stream->GetCurrentPosition(&bytes)) && bytes)
+        return bytes;
     WIN32_FILE_ATTRIBUTE_DATA d{};
     GetFileAttributesExW(path, GetFileExInfoStandard, &d);
     return (ULONGLONG(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
@@ -69,6 +75,9 @@ static Finish encode(RECT r, PCWSTR dir, PCWSTR scratch, PCWSTR file) {
     Finish reason = Stop;
     int sound = 0;
     bool started = false;
+    Time checkDevices = 0;
+    ComPtr<IMMDeviceEnumerator> endpoints;
+    CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&endpoints));
     try {
         for (;;) {
             now = clock100();
@@ -109,13 +118,27 @@ static Finish encode(RECT r, PCWSTR dir, PCWSTR scratch, PCWSTR file) {
             }
             Time elapsed = started ? clock.elapsed(now) : 0;
             if (now >= nextReport) {
-                auto bytes = sizeOfFile(file);
+                auto bytes = currentSize(enc, file);
                 p.mb = DWORD(bytes / 1000000);
                 p.ms = DWORD(elapsed / 10000);
                 p.pcLevel = audio.system.peak;
                 p.micLevel = audio.mic.peak;
-                p.pcState = DWORD(audio.system.status);
-                p.micState = DWORD(audio.mic.status);
+                if (p.phase == Ready && endpoints && now >= checkDevices) {
+                    // Presence only. Do not activate a microphone during preparation.
+                    auto status = [&](EDataFlow flow) {
+                        ComPtr<IMMDevice> endpoint;
+                        return endpoints->GetDefaultAudioEndpoint(flow, eConsole, &endpoint) ==
+                                       HRESULT_FROM_WIN32(ERROR_NOT_FOUND)
+                                   ? DWORD(DeviceStatus::Missing)
+                                   : DWORD(DeviceStatus::Off);
+                    };
+                    p.pcState = status(eRender);
+                    p.micState = status(eCapture);
+                    checkDevices = now + second;
+                } else if (p.phase != Ready) {
+                    p.pcState = DWORD(audio.system.status);
+                    p.micState = DWORD(audio.mic.status);
+                }
                 p.missed = DWORD(timeline.missed);
                 p.late = timeline.lateSince >= 0 && elapsed - timeline.lateSince >= 3 * second;
                 audio.system.peak = audio.mic.peak = 0;
@@ -154,7 +177,7 @@ static Finish encode(RECT r, PCWSTR dir, PCWSTR scratch, PCWSTR file) {
             auto end = clock.elapsed(clock100());
             if (!clock.pausedAt)
                 audio.poll(clock.origin, sound & 1, sound & 2);
-            audio.flush(enc, end);
+            audio.flush(enc, std::max(end, timeline.next()));
             audio.pause();
             enc.finish();
         }
