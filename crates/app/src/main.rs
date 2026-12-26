@@ -5,6 +5,7 @@ mod diagnostics;
 use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, ShowTrigger, Trace};
 mod edit;
 mod loupe;
+mod ocr;
 mod qr;
 mod record;
 mod resident;
@@ -1076,6 +1077,10 @@ impl App {
     }
 }
 fn main() {
+    if std::env::args_os().nth(1).is_some_and(|a| a == ocr::ARG) {
+        ocr::main();
+        return;
+    }
     if std::env::args_os().nth(1).is_some_and(|a| a == record::ARG) {
         std::process::exit(record::worker());
     }
