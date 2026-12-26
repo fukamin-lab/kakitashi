@@ -221,7 +221,10 @@ fn fitted(v: &Surface, text: &str, panel: Rect, y: i32, dpi: i32) {
 }
 pub fn scale(bounds: Rect, a: Point, b: Point) -> Option<i32> {
     let dpi = monitor_at(bounds, a)?.1;
-    (monitor_at(bounds, b)?.1 == dpi).then_some(dpi)
+    common_scale(dpi, monitor_at(bounds, b)?.1)
+}
+fn common_scale(a: i32, b: i32) -> Option<i32> {
+    (a == b).then_some(a)
 }
 fn reticle(view: &Surface, source: &Surface, l: &Layout) {
     let b = l.border;
@@ -359,6 +362,42 @@ fn frozen_bgra_ignores_alpha_and_display_overlay() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn crossing_displays_suppresses_ambiguous_values() {
+        assert_eq!(common_scale(96, 120), None);
+        assert_eq!(common_scale(144, 120), None);
+        assert_eq!(common_scale(120, 120), Some(120));
+        let all = Rect {
+            x: 0,
+            y: 0,
+            w: 3840,
+            h: 1080,
+        };
+        let v = Surface::new(all.w, all.h).unwrap();
+        let src = Surface::new(all.w, all.h).unwrap();
+        for (x, dpi, edge) in [(0, 96, 1919), (1920, 120, 1920)] {
+            let screen = Rect {
+                x,
+                y: 0,
+                w: 1920,
+                h: 1080,
+            };
+            let p = Point(edge, 540);
+            src.fill(
+                Rect {
+                    x: edge,
+                    y: 540,
+                    w: 1,
+                    h: 1,
+                },
+                0x352719,
+            );
+            let l = Layout::place(screen, all, p, dpi, 48).unwrap();
+            reticle(&v, &src, &l);
+            assert_eq!(intersection(screen, l.panel), Some(l.panel));
+            assert_eq!(v.rgb(Point(l.center.x, l.center.y)), Some([25, 39, 53]));
+        }
+    }
     #[test]
     fn logical_footer_is_conditional_and_fits() {
         assert_eq!(logical(3840, 1080, 120), "論理 3072 × 864（125％）");
