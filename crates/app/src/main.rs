@@ -13,6 +13,7 @@ mod resident;
 mod ruler;
 mod selection;
 mod session;
+mod stack;
 mod toolbar;
 use kakitashi_capture::{CaptureBackend, Gdi};
 use kakitashi_doc::{Point, Tool};
@@ -280,6 +281,7 @@ fn activation_step(
 
 struct App {
     history: history::History,
+    stack: stack::Stack,
     host: Host,
     path: Option<PathBuf>,
     binding: Option<Hotkey>,
@@ -727,7 +729,7 @@ impl App {
             Action::Wait => {}
             Action::Copy | Action::RetryCopy => {
                 let owner = self.host.owner;
-                s.save_image = self.host.saving;
+                s.save_image = true;
                 let next = s.copy_step(
                     matches!(a, Action::RetryCopy),
                     |clip| unsafe { clip.publish(owner) },
@@ -738,8 +740,16 @@ impl App {
             Action::Copied => {
                 let data = s.baked.take();
                 self.cancel(End::Copied);
-                if data.is_some() && !self.history.schedule(self.host.owner, data) {
-                    self.history_report(true, false);
+                if let Some(png) = data {
+                    if self.host.saving
+                        && !self.history.schedule(self.host.owner, Some(png.clone()))
+                    {
+                        self.history_report(true, false);
+                    }
+                    if !self.stack.add(png, Instant::now()) {
+                        self.host
+                            .flash("撮影スタックがいっぱいです。今回の画像はコピーだけしました。");
+                    }
                 }
             }
             Action::CopyFailed(reason) => {
@@ -1177,6 +1187,7 @@ fn main() {
     match resident::start() {
         Ok(Some(host)) => App {
             history: Default::default(),
+            stack: Default::default(),
             host,
             path: None,
             binding: None,

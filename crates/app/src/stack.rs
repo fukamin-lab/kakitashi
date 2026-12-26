@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A shot enters the in-memory queue only after clipboard publication succeeds.
+use std::time::{Duration, Instant};
+
+const LIMIT: usize = 20;
+const BYTES: usize = 128_000_000;
+const GAP: Duration = Duration::from_secs(600);
+
+struct Shot {
+    png: Vec<u8>,
+    sent: bool,
+    id: u64,
+}
+
+#[derive(Default)]
+pub(super) struct Stack {
+    items: Vec<Shot>,
+    previous: Vec<Shot>,
+    last: Option<Instant>,
+    serial: u64,
+}
+
+impl Stack {
+    fn remaining(&self) -> usize {
+        self.items.iter().filter(|s| !s.sent).count()
+    }
+    fn size(&self) -> usize {
+        self.previous
+            .iter()
+            .chain(&self.items)
+            .map(|s| s.png.len())
+            .sum()
+    }
+    fn count(&self) -> usize {
+        self.items.len() + self.previous.len()
+    }
+    fn accepts(&self, n: usize) -> bool {
+        self.count() < LIMIT && n <= BYTES - self.size()
+    }
+    pub(super) fn add(&mut self, png: Vec<u8>, now: Instant) -> bool {
+        if png.len() > BYTES {
+            return false;
+        }
+        if self.last.is_some_and(|t| now.duration_since(t) >= GAP) || self.remaining() == 0 {
+            if self.remaining() >= LIMIT
+                || self
+                    .items
+                    .iter()
+                    .filter(|s| !s.sent)
+                    .map(|s| s.png.len())
+                    .sum::<usize>()
+                    > BYTES - png.len()
+            {
+                return false;
+            }
+            self.previous = std::mem::take(&mut self.items);
+            self.previous.retain(|s| !s.sent);
+        }
+        if self.previous.len() + self.remaining() >= LIMIT
+            || self
+                .previous
+                .iter()
+                .chain(&self.items)
+                .filter(|s| !s.sent)
+                .map(|s| s.png.len())
+                .sum::<usize>()
+                > BYTES - png.len()
+        {
+            return false;
+        }
+        while !self.accepts(png.len()) {
+            let Some((i, _)) = self
+                .items
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| s.sent)
+                .min_by_key(|(_, s)| s.id)
+            else {
+                return false;
+            };
+            self.items.remove(i);
+        }
+        self.serial += 1;
+        self.items.push(Shot {
+            png,
+            sent: false,
+            id: self.serial,
+        });
+        self.last = Some(now);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn split_keeps_only_one_unfinished_predecessor() {
+        let mut q = Stack::default();
+        let t = Instant::now();
+        assert!(q.add(vec![1], t));
+        assert!(q.add(vec![2], t + GAP - Duration::from_millis(1)));
+        assert_eq!(q.items.len(), 2);
+        q.items[0].sent = true;
+        q.add(vec![3], t + GAP * 2);
+        assert_eq!(q.previous.len(), 1);
+        assert_eq!(q.previous[0].png, [2]);
+        q.add(vec![4], t + GAP * 3);
+        assert_eq!(q.previous[0].png, [3]);
+        assert_eq!(q.items[0].png, [4]);
+        q.items[0].sent = true;
+        q.add(vec![5], t + GAP * 3);
+        assert_eq!(q.count(), 1);
+    }
+    #[test]
+    fn oldest_sent_first_and_pending_images_never_evicted_for_capacity() {
+        let mut q = Stack::default();
+        let t = Instant::now();
+        for i in 0..20 {
+            assert!(q.add(vec![i], t));
+        }
+        assert!(!q.add(vec![21], t));
+        assert!(!q.accepts(BYTES));
+        q.items[7].sent = true;
+        q.items[9].sent = true;
+        q.items.swap(7, 9);
+        assert!(q.add(vec![21], t));
+        assert_eq!(q.count(), 20);
+        assert!(!q.items.iter().any(|s| s.png == [7]));
+        q.items.pop();
+        assert!(q.accepts(BYTES - 19));
+        assert!(!q.accepts(BYTES - 18));
+    }
+}
