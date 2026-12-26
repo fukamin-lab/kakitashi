@@ -22,7 +22,7 @@ use std::process::ExitCode;
 const SUPPLEMENT_DIR: &str = "provenance/notices-supplement";
 const LEDGER: &str = "provenance/ledger.toml";
 const ALLOWLIST: &str = "assets/allowlist.toml";
-const ASSET_EXT: &[&str] = &["ttf", "otf", "ttc", "woff", "woff2", "ico", "cur", "svg", "png", "jpg", "jpeg", "bmp", "gif", "webp"];
+const ASSET_EXT: &[&str] = &["ttf", "otf", "ttc", "woff", "woff2", "ico", "cur", "svg", "onnx", "png", "jpg", "jpeg", "bmp", "gif", "webp"];
 
 fn parse_list(v: &str) -> Vec<String> {
     let v = v.split("  #").next().unwrap_or(v);
@@ -319,6 +319,10 @@ fn main() -> ExitCode {
     let r = match args.first().map(String::as_str) {
         Some("notices") => need_set().and_then(|s| cmd_notices(&root, &s)),
         Some("check-notices") => need_set().and_then(|s| cmd_check_notices(&root, &s)),
+        Some("ocr-pack") => std::process::Command::new("python")
+            .current_dir(&root)
+            .args(["-I", "-B", "-X", "utf8", "scripts/pp_pack.py", "assemble"])
+            .status().map_err(|e| e.to_string()).and_then(|s| if s.success() {Ok(())} else {Err("pack failed".into())}),
         Some("check-supplements") => cmd_check_supplements(&root),
         Some("check-assets") => cmd_check_assets(&root),
         Some("check") => need_set().and_then(|s| {

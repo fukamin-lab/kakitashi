@@ -46,6 +46,8 @@ fn sdk_rc() -> Option<PathBuf> {
 }
 
 fn main() {
+    let spec = include_bytes!("../ocr-pp/pack.txt");
+    println!("cargo:rustc-env=PACK_ID={}", &sha256::hex(spec)[..12]);
     recording();
     if env::var("PROFILE").as_deref() == Ok("release")
         && let Err(e) = check_release_notices()

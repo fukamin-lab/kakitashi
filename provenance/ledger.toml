@@ -13827,3 +13827,288 @@ targets = "no"
 sets = ["tool"]
 notes = "ビルド時に app.rc からアイコンの .res を生成する。ツール本体と SDK のライセンス文書は同梱しない。原本と ICO のハッシュは assets/allowlist.toml に記録。"
 
+
+[[entry]]
+kind = "crate"
+name = "rten"
+version = "0.28.0"
+source = "https://crates.io/crates/rten/0.28.0"
+revision = "68a8eceaf794b6a9cc37c59ea921031a51f527edce05293f72e795641556ca2c"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-APACHE.txt", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-MIT.txt", sha256 = "5096967f408fab8da02f4b6dfac6b00ccc19ca17c635f9009ee74594ac275e18" }
+]
+evidence = "provenance/evidence/ocr-pp/rten"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。https://github.com/robertknight/rten/tree/96147920a58fd84057826dfd358a227c06d4447b"
+
+[[entry]]
+kind = "crate"
+name = "rten-tensor"
+version = "0.28.0"
+source = "https://crates.io/crates/rten-tensor/0.28.0"
+revision = "2fcfdd96084216840a4be918add09f09b6a5c9532dbb8ce4ce70d99c783ab10d"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-APACHE.txt", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-MIT.txt", sha256 = "5096967f408fab8da02f4b6dfac6b00ccc19ca17c635f9009ee74594ac275e18" }
+]
+evidence = "provenance/evidence/ocr-pp/rten"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。https://github.com/robertknight/rten/tree/96147920a58fd84057826dfd358a227c06d4447b"
+
+[[entry]]
+kind = "crate"
+name = "rten-base"
+version = "0.28.0"
+source = "https://crates.io/crates/rten-base/0.28.0"
+revision = "718b3ecab8cc677a15a978e7a232a35c48a108f09c1c02214c6980a5f2b3e851"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-APACHE.txt", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-MIT.txt", sha256 = "5096967f408fab8da02f4b6dfac6b00ccc19ca17c635f9009ee74594ac275e18" }
+]
+evidence = "provenance/evidence/ocr-pp/rten"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。https://github.com/robertknight/rten/tree/96147920a58fd84057826dfd358a227c06d4447b"
+
+[[entry]]
+kind = "crate"
+name = "rten-gemm"
+version = "0.28.0"
+source = "https://crates.io/crates/rten-gemm/0.28.0"
+revision = "9a5644634733c7e2568e3796085e69da9774fc461c0d6c06535bc5c10341dfb0"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-APACHE.txt", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-MIT.txt", sha256 = "5096967f408fab8da02f4b6dfac6b00ccc19ca17c635f9009ee74594ac275e18" }
+]
+evidence = "provenance/evidence/ocr-pp/rten"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。https://github.com/robertknight/rten/tree/96147920a58fd84057826dfd358a227c06d4447b"
+
+[[entry]]
+kind = "crate"
+name = "rten-onnx"
+version = "0.28.0"
+source = "https://crates.io/crates/rten-onnx/0.28.0"
+revision = "2603fd142215bc58c099f02950cb836d463282a3b51ef9b83ce3d8ba86e0b801"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-APACHE.txt", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-MIT.txt", sha256 = "5096967f408fab8da02f4b6dfac6b00ccc19ca17c635f9009ee74594ac275e18" }
+]
+evidence = "provenance/evidence/ocr-pp/rten"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。https://github.com/robertknight/rten/tree/96147920a58fd84057826dfd358a227c06d4447b"
+
+[[entry]]
+kind = "crate"
+name = "rten-parallel"
+version = "0.28.0"
+source = "https://crates.io/crates/rten-parallel/0.28.0"
+revision = "fa535561ed1dc9e878aed0ff50280d588a4f91996873978c9f64532450386e08"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-APACHE.txt", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-MIT.txt", sha256 = "5096967f408fab8da02f4b6dfac6b00ccc19ca17c635f9009ee74594ac275e18" }
+]
+evidence = "provenance/evidence/ocr-pp/rten"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。https://github.com/robertknight/rten/tree/96147920a58fd84057826dfd358a227c06d4447b"
+
+[[entry]]
+kind = "crate"
+name = "rten-shape-inference"
+version = "0.28.0"
+source = "https://crates.io/crates/rten-shape-inference/0.28.0"
+revision = "47c5835450abda8a2d5a5c056ea323d8a49ee8cb069a500247ebf6ac467db84a"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-APACHE.txt", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-MIT.txt", sha256 = "5096967f408fab8da02f4b6dfac6b00ccc19ca17c635f9009ee74594ac275e18" }
+]
+evidence = "provenance/evidence/ocr-pp/rten"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。https://github.com/robertknight/rten/tree/96147920a58fd84057826dfd358a227c06d4447b"
+
+[[entry]]
+kind = "crate"
+name = "rten-simd"
+version = "0.28.0"
+source = "https://crates.io/crates/rten-simd/0.28.0"
+revision = "f844a9756ca67c6a2a808642caafd781d4ad2c4eb5d4b78e5c300b3cbb29167f"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-APACHE.txt", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-MIT.txt", sha256 = "5096967f408fab8da02f4b6dfac6b00ccc19ca17c635f9009ee74594ac275e18" }
+]
+evidence = "provenance/evidence/ocr-pp/rten"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。https://github.com/robertknight/rten/tree/96147920a58fd84057826dfd358a227c06d4447b"
+
+[[entry]]
+kind = "crate"
+name = "rten-vecmath"
+version = "0.28.0"
+source = "https://crates.io/crates/rten-vecmath/0.28.0"
+revision = "37594106d3db45458fabb6f62c2b23b8591b2d3dc733cf7b3aded16c1626d802"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-APACHE.txt", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/rten/LICENSE-MIT.txt", sha256 = "5096967f408fab8da02f4b6dfac6b00ccc19ca17c635f9009ee74594ac275e18" },
+  { path = "provenance/evidence/ocr-pp/XNNPACK/LICENSE", sha256 = "63f519e15726f4c4f830bd958f694c84fecb4e0a4cacc527d2696bb71ef95ada" }
+]
+evidence = "provenance/evidence/ocr-pp/rten"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。https://github.com/robertknight/rten/tree/96147920a58fd84057826dfd358a227c06d4447b ; XNNPACK attribution https://github.com/google/XNNPACK/blob/6323538cd8ac1e27dc3436eb1e4aa829ffe32525/LICENSE"
+
+[[entry]]
+kind = "crate"
+name = "num_cpus"
+version = "1.17.0"
+source = "https://crates.io/crates/num_cpus/1.17.0"
+revision = "91df4bbde75afed763b708b7eee1e8e7651e02d97f6d5dd763e89367e957b23b"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/num_cpus/LICENSE-APACHE", sha256 = "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2" },
+  { path = "provenance/evidence/ocr-pp/num_cpus/LICENSE-MIT", sha256 = "391a5396cec6230bfabd4ef4eb2350eb895bc5efce377a2218f5702ed020d3e3" }
+]
+evidence = "provenance/evidence/ocr-pp/num_cpus"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "License files from crate"
+
+[[entry]]
+kind = "crate"
+name = "typeid"
+version = "1.0.3"
+source = "https://crates.io/crates/typeid/1.0.3"
+revision = "bc7d623258602320d5c55d1bc22793b57daff0ec7efc270ea7d55ce1d5f5471c"
+license_spdx = "MIT OR Apache-2.0"
+license_files = [
+  { path = "provenance/evidence/ocr-pp/typeid/LICENSE-APACHE", sha256 = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a" },
+  { path = "provenance/evidence/ocr-pp/typeid/LICENSE-MIT", sha256 = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3" }
+]
+evidence = "provenance/evidence/ocr-pp/typeid"
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "about"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "License files from crate"
+
+[[entry]]
+kind = "model"
+name = "PP-OCRv6_small_det_onnx"
+version = "6-small"
+source = "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx"
+revision = "28fe5895c24fd108c19eb3e8479f4ab385fbfc62"
+license_spdx = "Apache-2.0"
+license_files = [
+  { path = "LICENSE", sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+]
+evidence = "."
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "supplement:pp-det.txt"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。配布元モデルカードの apache-2.0。ファイル別 SHA-256 は pack.txt"
+
+[[entry]]
+kind = "model"
+name = "PP-OCRv6_small_rec_onnx"
+version = "6-small"
+source = "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx"
+revision = "b8f84f0b80c529de40b4fbb3544b84fa7233a513"
+license_spdx = "Apache-2.0"
+license_files = [
+  { path = "LICENSE", sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+]
+evidence = "."
+checked_by = "Codex"
+checked_at = "2026-12-27"
+method = "Pinned artifact digest and license evidence (ocr-pp-integration-design §4, §6)"
+verdict = "allow"
+notice = "supplement:pp-rec.txt"
+notice_file = "no"
+targets = "yes"
+sets = ["ocr-pp"]
+notes = "実物なし。配布元モデルカードの apache-2.0。ファイル別 SHA-256 は pack.txt"

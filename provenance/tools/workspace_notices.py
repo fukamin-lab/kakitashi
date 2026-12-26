@@ -113,6 +113,26 @@ def generate():
             if key in selected and entry["notice"] == "none":
                 raise ValueError(f"review newly enabled package: {label}")
 
+    pack = source("crates/ocr-pp/pack.txt").decode().splitlines()
+    fixed = {(name, version): checksum for kind, name, version, checksum in
+             (line.split() for line in pack if line.startswith("crate "))}
+    tree = cargo("tree", "-p", "kakitashi-ocr-pp", "--target", TARGET,
+                 "--edges", "normal,build", "--prefix", "none")
+    actual = {(name, v[1:]) for name, v, *_ in
+              (line.split() for line in tree.splitlines() if line.strip())
+              if name != "kakitashi-ocr-pp"}
+    if len(fixed) != 19 or actual != fixed.keys() or any(locked[k] != fixed[k] for k in fixed):
+        raise ValueError("review helper dependency change and repeat the 104-page gate")
+    for model in ("det", "rec"):
+        entry, = [e for e in ledger if e["kind"] == "model" and
+                  e["name"] == f"PP-OCRv6_small_{model}_onnx" and e["verdict"] == "allow"]
+        filename = entry["notice"].removeprefix("supplement:")
+        data = source(f"provenance/notices-supplement/{filename}")
+        if entry["revision"].encode() not in data:
+            raise ValueError("model notice version mismatch")
+        supplements[filename] = data
+        groups.setdefault(data, []).append(entry["name"])
+
     groups.setdefault(source("LICENSE"), []).append("Kakitashi / LICENSE")
     if (ROOT / "NOTICE").is_file():
         groups.setdefault(source("NOTICE"), []).append("Kakitashi / NOTICE")

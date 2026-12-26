@@ -7,3 +7,440 @@ sha256 = "dbb96653a019f80aef0e4ceb57a9e646c5df1241b5429354961feb6ed24e7f72"
 [[asset]]
 path = "assets/kakitashi.ico"
 sha256 = "878841b6fd39b580e0b13e5fd9501d8a43e78318ac6d1418e042b2fdb854f11c"
+
+# G2 自作合成試料のみ。docs/g2-report.md、docs/spikes/g2b.md、g2d.md。版 45c0f25 と照合。
+[[asset]]
+path = "docs/spikes/g2b/g2b-glyph-cosmic-text-SegoeUI-fallback-直.png"
+sha256 = "2fb01d77c1464ba3f9e9f4f7e7c6210c8098f0dbfa5181fc9b42a39f8084d576"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-glyph-dwrite-SegoeUI-fallback-直.png"
+sha256 = "a7bfac24b409debc75ddd53eb9b505017cc882cc24636b38a1032531d9ea9cc2"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-glyph-edit-SegoeUI-fallback-直.png"
+sha256 = "9c7ccb0dc448b16eb59b738f9b45cc1c8468febdb6efc0b863b7e65041c73a6c"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-glyph-gdi-SegoeUI-fallback-直.png"
+sha256 = "907ec056ddfdd59145c2eb9982a4b7a87d4fbabde0997b6429c8117a310583d4"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-Meiryo-16px-zoom1-cosmic-text-hinted.png"
+sha256 = "a30164ffbeaed18236e9bd851f72d2ec5e14606bcf39ba9d2d0bc3aca719f159"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-Meiryo-16px-zoom1-cosmic-text.png"
+sha256 = "af8532cea7f148b4029eb45af2874caeefcc12e75a03429d3351e4a4a54855cb"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-Meiryo-16px-zoom1-dwrite-gdiclassic.png"
+sha256 = "8814be439ea1d996e80f1a985a69f931d24424cd2113a23007f00e095d6dcb6e"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-Meiryo-16px-zoom1-dwrite-natural.png"
+sha256 = "2b6c99b4fa88ed4136c3ce2d6c7d2b619855c6e5c4dc8314eae1a55eec47834b"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-Meiryo-16px-zoom1-gdi.png"
+sha256 = "34692907f87120e510395ceb062e4d4b72a473eaf827913b33c7e10b6f126ffe"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-SegoeUI-16px-zoom1-cosmic-text-hinted.png"
+sha256 = "5254f78f1ce8f1abe624c270097b5108b4e140487d452b9af7b397881bc659e6"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-SegoeUI-16px-zoom1-cosmic-text.png"
+sha256 = "1f7af01fcd11a1164efdf40f6205a057687f9524634bff97295e3ff0f2586110"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-SegoeUI-16px-zoom1-dwrite-gdiclassic.png"
+sha256 = "da9ad6d2d0f42b5a2e31a881d7da90ee15b884ad2d73aafa18b8e160d1adcb9e"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-SegoeUI-16px-zoom1-dwrite-natural.png"
+sha256 = "b8c7d610888fbc5c4e1f7bcffc66be723b2c9daa7d5626b13c81386b46310c90"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-SegoeUI-16px-zoom1-gdi.png"
+sha256 = "30b3ce5958061b57cab54fd2d013d4fb6a62b4c8cfd541202e74a4276e84a5b7"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom0.5-cosmic-text-hinted.png"
+sha256 = "22bc8153ab846f2503f79ea3ad4e8324d31f8ecdb3847d3540af1fa7ee695392"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom0.5-cosmic-text.png"
+sha256 = "804cd2a29277d558a7026482d8f5b9ee8dd1c39eff61b5db9b1ba550691e06e7"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom0.5-dwrite-gdiclassic.png"
+sha256 = "2fc2c3eec9be819605752fd8a243be652b1bc5c8f2202a6c6c7f4182a508c39e"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom0.5-dwrite-natural.png"
+sha256 = "ca188ff67c57151d13119f2eee2b63b4d8bda43c1fb7d648d5b5c3cc0e374bca"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom0.5-gdi.png"
+sha256 = "5592953ffd5d3679202ba9b8c5590bb0df83fb2a7966da3328c35a9cd851e2de"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom1-cosmic-text-hinted.png"
+sha256 = "16b51c82bdee1e97bff1ddb412e22638f85404877e821a7eeac7915692d084f4"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom1-cosmic-text.png"
+sha256 = "6bae894e5c609777592333f648c32a7d7c299690bd4977d558b69681c953c29f"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom1-dwrite-gdiclassic.png"
+sha256 = "e97e0bdc44cbccbd47997ac9cf1edce8e5ca2085c7953ced959b6615d347ff23"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom1-dwrite-natural.png"
+sha256 = "51ac90523724e8b7a91596e221153e8c9411a0772c634f85b66905ccc71a2140"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom1-gdi.png"
+sha256 = "dbb6f32b0bbed05feec51d63147318e61f50862fcd70f3402e641d47cbecc06d"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom2-cosmic-text-hinted.png"
+sha256 = "a578b66c20fd753f89a231affc9ee1cf02583a6fd32ac59c759f81d7f072ed4e"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom2-cosmic-text.png"
+sha256 = "170827d21e25beaa4fcc017210d0040d88d47e37caf4f763f57c1df62ecff121"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom2-dwrite-gdiclassic.png"
+sha256 = "7dd47b790c6f7d82d8051915de54c845a1e01c7b8b67eed7f3dc5f6ee35c6e5d"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom2-dwrite-natural.png"
+sha256 = "059cc2b143ab7adfd163535a58dec9d90fe16a1c5f0a705e3f46c02f09fae0a3"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-overlay-YuGothicUI-24px-zoom2-gdi.png"
+sha256 = "59bb1b71f7e65c7be10f33b91dca4df05a6ca7be1299651c6989fb3fd1805b40"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-sample-cosmic-text-hinted.png"
+sha256 = "7881a15b75b216cf11d35f88ba46f030db0018168878fd965650c2f1e2c29215"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-sample-cosmic-text.png"
+sha256 = "9e4361f0a61a183a32755e1657c299f3923bdfaeb5104e58d5dd23bc1da20e3d"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-sample-dwrite-gdiclassic.png"
+sha256 = "86fc5bacfdc33bfe536070ab55c9e827137bfe9faba5d0cacc50fc5167ea77cf"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-sample-dwrite-natural.png"
+sha256 = "5cafc5cf14d4f60cd4745a8f1dbd648b6baabfaeab67c8ee073313ace2994449"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-sample-edit-input.png"
+sha256 = "1d85ac2767f3aee9cd9c2da52b22cb94ee9d574092fc1deef452234a3217f194"
+
+[[asset]]
+path = "docs/spikes/g2b/g2b-sample-gdi.png"
+sha256 = "c341d543081457d8373cd827bf454d503dbff137809cffb5a75dc9ad1c4a11b8"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/article-Meiryo-16px-dark.png"
+sha256 = "69ddc05d15949ea0baef89ddc51a1483ee5b4b71fec48993082b0ada0900b3ec"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/article-Meiryo-16px-light.png"
+sha256 = "c2fcad7afe8993967d9fda05d741bf84c97f01d0ff5b6dd03dfd9dea53acd9b3"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/article-YuGothic-16px-dark.png"
+sha256 = "f045c0ce98d64fc886b1805f9d550bc44557dbd225c1205d27b6a9f48ba7b492"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/article-YuGothic-16px-light.png"
+sha256 = "1bad49175ec62855f0feb85d5a7fb05a1bc50f872e732da3a149ac6287c59e95"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/article-YuGothic-24px-dark.png"
+sha256 = "d536be716e99b7d8893426c4af62f6d9c4631d6416a4491f2705c4f27f9e2f6c"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/article-YuGothic-24px-light.png"
+sha256 = "a0e20ac74bf4e67d8cfec72c179af480565616227db2df2940b9710b5bcc0c8b"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/code-BIZUDGothic-14px-dark.png"
+sha256 = "8d298b6a1143106da8ac184dd236d1f6c9119b5592287fc68a091ce47a8861a1"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/code-BIZUDGothic-14px-light.png"
+sha256 = "e74f140395b33440fc8357b4d0ca72553728912a8d9fe8793abdd585e3ec21eb"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/code-BIZUDGothic-21px-dark.png"
+sha256 = "72421d23e4949ce2eb2404288de06658924619ac202a73caa6c9d72cf508ba2f"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/code-BIZUDGothic-21px-light.png"
+sha256 = "bf52f7c518300c3f27bdc270ad0176ffb206b29322ca2a5acf7ba2e6a73ee3cc"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/code-Consolas-14px-dark.png"
+sha256 = "a694d3c16751eca330356bacdd034397e4d2d22e0decbc6e184a77335d52345d"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/code-Consolas-14px-light.png"
+sha256 = "89fc6e2fc7335034943b82dfc257b5211ffdd5814124b696df615884549cd21b"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/mixed-MeiryoUI-16px-dark.png"
+sha256 = "bf52867b327c2e8993e63f23a4ebaec2dafc24993f50a46666b5bd2535aa4cce"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/mixed-MeiryoUI-16px-light.png"
+sha256 = "a688719faeddefa448c43285b416d51c666ec6005369f9203ccc98b56cb9fbec"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/mixed-SegoeUI-14px-dark.png"
+sha256 = "cb037d06a4f7da552d0d6d6ae95a65379655c51b8f3e71b9c5ba034bbf9f08b7"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/mixed-SegoeUI-14px-light.png"
+sha256 = "6e8b05c9e47fa53c2d33bcce554bf573ab52ae11caa580b5ddfa03744b725da2"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/mixed-YuGothicUI-14px-dark.png"
+sha256 = "d68e73571698c02ddeb80d28a2c9d04e7aea49499d3a1ecc2a3e577ed23ab059"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/mixed-YuGothicUI-14px-light.png"
+sha256 = "59562587656d30955e9e8856499310bbc21912c88847de9e74e1404267a3dc36"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/table-YuGothicUI-13px-dark.png"
+sha256 = "e8c293cc673568c86fd78b318c15562fb81eae6d01572e67e4dc6f7e6895747f"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/table-YuGothicUI-13px-light.png"
+sha256 = "cba361ff0f6c3470092eee2e55e0b611b690d3d67ce59162792620e7aa388251"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/table-YuGothicUI-16px-dark.png"
+sha256 = "da056ef572e3f6ab4c70fbe29081743a34f041aecae44b110c8dee4058e184aa"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/table-YuGothicUI-16px-light.png"
+sha256 = "3d6f70b61d32a8eb933cc34ec826f4fc64f9b9eef79c6ad252447837725cc5b2"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-100pct-dark-x2.png"
+sha256 = "2b8d94823ab865b06d9e3c186f0d9724d950f9d042ecc92c7e0f588352bedbc5"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-100pct-dark-x3.png"
+sha256 = "d98741220ff3eae72e035354db48a2f113b93368b7a1d2cec35396b0a8ade4d6"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-100pct-dark.png"
+sha256 = "41b35e91f2b8f3f8f35d3f82da4abe64210f4905fe23fc4928acf970e02bab72"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-100pct-light-x2.png"
+sha256 = "e0208b9daef3ca695bbc626e12efdcbcb3607f97d991ae7d546ff0bbfce34e63"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-100pct-light-x3.png"
+sha256 = "f0d395d51d2f3f1a7d8e0bd1e17834332e1ff30e1060ca73504db41cbc41bcdb"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-100pct-light.png"
+sha256 = "a80dc4f0a01be339ecabb87b8db4d1ebe86a1c57b71b6f107a4909e82b58a4c6"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-125pct-dark-x2.png"
+sha256 = "fbc28b3a594f893fe18dc9bacd545f6d270c8e46608ab5377ca074a97054ac12"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-125pct-dark.png"
+sha256 = "105497a16eb3e0f66628069a29180e90e29786e0eeacd453c6f860162b099f25"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-125pct-light-x2.png"
+sha256 = "87678a4d89a7a5bba9324c2a8878e71b8afcf3e62b462d110ecc5c89c4edf8fd"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-125pct-light.png"
+sha256 = "173fe9e88f5c3b9b7741ca1ceec7ca40ca6030c72f796b41d45511721942250e"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-150pct-dark-x2.png"
+sha256 = "f00bfcd7c9df891483baabefbcfc127d355a30a41cc6d6307195f750c77cdc69"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-150pct-dark.png"
+sha256 = "18c4b013e256618c368d4fb52630211df12145fc84fba9f45b9bdb727424a9c7"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-150pct-light-x2.png"
+sha256 = "251ca217b0deee4ad4b6bd9030331b7a6696cbb8c18997314868233aead1a6d0"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-10pt-150pct-light.png"
+sha256 = "6b5c25b85491b28493cd7a468680ed026d36fc494742716671ce8b2220032e9c"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-100pct-dark-x2.png"
+sha256 = "37f3fbb90f3a45c783277dfec07564c58848fd1ddbd6a88fe245ab865f64ff3c"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-100pct-dark.png"
+sha256 = "1c1188c671079150365c6c6c8782b651a4a2b33012f8c6b3c0a0f335d22498c8"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-100pct-light-x2.png"
+sha256 = "587d22a17e3e10beacf4687617fe74d356ccc7fc9c37365be3fcd461ca908dd2"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-100pct-light.png"
+sha256 = "a8744b401185b7449a8b220567073748f9020e0504fd8b1ac96f0ac944567e00"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-125pct-dark-x2.png"
+sha256 = "7726619f990c7f0ec635c9fbb5cb2514e5ecfc7cb95fed1eb85675b1c440091a"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-125pct-dark.png"
+sha256 = "1c0eddc269028a4b41f1ec76bfa59f49cff05e1844069c40bee83645e6ea4ee9"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-125pct-light-x2.png"
+sha256 = "476d3a6d042109e85d49e6300cc6d580120cf76302462471af4ad92c41a2d460"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-125pct-light.png"
+sha256 = "aa2a81586e89f79dce8f917b5eb16c4705e0ceb1cf1559986668cccad8273830"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-150pct-dark-x2.png"
+sha256 = "6a46dfdd6a4cb7012a6042d3b519b2a5d55e145a76213e514f47af09df958f04"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-150pct-dark.png"
+sha256 = "3f4bae421854e00671943554498743b163b36cb2d8a8355617e883d5a76605d5"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-150pct-light-x2.png"
+sha256 = "f5152b17434e86eb875fb8f4ef37c6bb5eb2948d5e31a9ec4c97131d353f2a36"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-11pt-150pct-light.png"
+sha256 = "6440131166b5353f24a5c1754db6ed5989ff744694acbbfebae904f70869b2d4"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-100pct-dark-x2.png"
+sha256 = "496e45e0f094cc950b575a6220019cc3f3bdfacd94bb4e888f036881abb838db"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-100pct-dark.png"
+sha256 = "70d23317d470f8bef8e301499f12de868d8012d48d13fcd37dfb6f19f19d9b21"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-100pct-light-x2.png"
+sha256 = "a16fa4a39ede8e30c396e8290db067789a40e38aae9381a3a4ebf66f21acc7c3"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-100pct-light.png"
+sha256 = "57486c2fd08800fd6205975da6f88a4b6d0c5d300f33539ecaae09fcf999f9f9"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-125pct-dark-x2.png"
+sha256 = "f00bfcd7c9df891483baabefbcfc127d355a30a41cc6d6307195f750c77cdc69"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-125pct-dark.png"
+sha256 = "18c4b013e256618c368d4fb52630211df12145fc84fba9f45b9bdb727424a9c7"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-125pct-light-x2.png"
+sha256 = "251ca217b0deee4ad4b6bd9030331b7a6696cbb8c18997314868233aead1a6d0"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-125pct-light.png"
+sha256 = "6b5c25b85491b28493cd7a468680ed026d36fc494742716671ce8b2220032e9c"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-150pct-dark-x2.png"
+sha256 = "be4291bf2830d75b96493883446c949760ddb97dca3e6428358d3ed15363904d"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-150pct-dark.png"
+sha256 = "3e4fb942de3760e6b388181d80e735b823b418e68cbb53feec6384e398852f11"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-150pct-light-x2.png"
+sha256 = "ae91d91c6554126ac6524ed5286d19e0b49a790b01c1c62f064790bbd62cba77"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-12pt-150pct-light.png"
+sha256 = "c839eafb803e6c9d1fc6e240635532b15783447428fc3e29078a8d9da00a0232"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-100pct-dark-x2.png"
+sha256 = "7044f986f60fe4e292565943a48e0602310b4ee05b3e38dbfff6fbf32e6a6dcb"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-100pct-dark-x3.png"
+sha256 = "733fc5e17b2b8c679f4d5c78241c4b41eec007a616691d7f9417258b5a860771"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-100pct-dark.png"
+sha256 = "78447843f7e26c7903c4d82c5b32525cbca7aa5dd83bfef022ceec79eb2daa0c"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-100pct-light-x2.png"
+sha256 = "4a03cc678e19591a2ba7f5f470af850662cc9ec7b030c60050091b32c384fbb9"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-100pct-light-x3.png"
+sha256 = "e342c87e39675ae6b028d8b9741f3fb8ed6c4e727fa5ec447d9245a9dbf91522"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-100pct-light.png"
+sha256 = "8ed131984e016d34a7de4727e812cd79faba0edcf0a9ab1326927ee4e2def5ce"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-125pct-dark-x2.png"
+sha256 = "37f3fbb90f3a45c783277dfec07564c58848fd1ddbd6a88fe245ab865f64ff3c"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-125pct-dark.png"
+sha256 = "1c1188c671079150365c6c6c8782b651a4a2b33012f8c6b3c0a0f335d22498c8"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-125pct-light-x2.png"
+sha256 = "587d22a17e3e10beacf4687617fe74d356ccc7fc9c37365be3fcd461ca908dd2"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-125pct-light.png"
+sha256 = "a8744b401185b7449a8b220567073748f9020e0504fd8b1ac96f0ac944567e00"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-150pct-dark-x2.png"
+sha256 = "7726619f990c7f0ec635c9fbb5cb2514e5ecfc7cb95fed1eb85675b1c440091a"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-150pct-dark.png"
+sha256 = "1c0eddc269028a4b41f1ec76bfa59f49cff05e1844069c40bee83645e6ea4ee9"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-150pct-light-x2.png"
+sha256 = "476d3a6d042109e85d49e6300cc6d580120cf76302462471af4ad92c41a2d460"
+
+[[asset]]
+path = "docs/spikes/g2d/samples/ui-9pt-150pct-light.png"
+sha256 = "aa2a81586e89f79dce8f917b5eb16c4705e0ceb1cf1559986668cccad8273830"

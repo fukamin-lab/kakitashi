@@ -1,0 +1,3 @@
+PaddlePaddle / PP-OCRv6_small_rec_onnx (unmodified), Apache-2.0
+https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/tree/b8f84f0b80c529de40b4fbb3544b84fa7233a513
+License text: Kakitashi / LICENSE

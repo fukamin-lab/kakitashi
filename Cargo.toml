@@ -9,6 +9,7 @@ members = [
     "crates/store",
     "crates/features",
     "crates/app",
+    "crates/ocr-pp",
     "xtask",
 ]
 
