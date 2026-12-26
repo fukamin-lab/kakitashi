@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::*;
+mod window;
 use kakitashi_store::history::Vault;
 use std::{
     io,
@@ -10,6 +11,7 @@ use windows_sys::Win32::UI::Controls::*;
 pub(super) const SAVED: u32 = WM_APP + 47;
 #[derive(Default)]
 pub(super) struct History {
+    pub(super) window: Option<window::Window>,
     vault: Option<Vault>,
     gate: Arc<Mutex<()>>,
     jobs: Vec<JoinHandle<()>>,
@@ -143,6 +145,9 @@ impl App {
             } else {
                 "履歴を整理できませんでした。保存先を確認してください。"
             });
+        }
+        if ok {
+            self.refresh_history();
         }
         if saved || !ok {
             resident::log(if ok { "HistorySaved" } else { "HistoryError" });

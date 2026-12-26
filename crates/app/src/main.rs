@@ -392,6 +392,13 @@ impl App {
             self.action(action);
             return;
         }
+        if let Some(win) = &mut self.history.window
+            && !win.hide()
+        {
+            win.restore();
+            self.host.flash("履歴を隠せないため撮影を中止しました。");
+            return;
+        }
         let started = Instant::now();
         let hotkey = matches!(source, Event::Hotkey);
         if !matches!(source, Event::TrayMenu) {
@@ -849,6 +856,11 @@ impl App {
                     self.host.flash("履歴の設定または整理に失敗しました。");
                 }
             }
+            7 => {
+                if self.show_history().is_err() {
+                    self.host.flash("履歴を開けませんでした。");
+                }
+            }
             3 => self.reload(),
             4 => {
                 if resident::remember_quit().is_err() {
@@ -1018,6 +1030,12 @@ impl App {
         let mut msg = MSG::default();
         unsafe {
             loop {
+                if self.session.is_none()
+                    && self.recording.is_none()
+                    && let Some(win) = &mut self.history.window
+                {
+                    win.restore();
+                }
                 match GetMessageW(&mut msg, null_mut(), 0, 0) {
                     0 => break, // WM_QUIT
                     -1 => {
@@ -1048,7 +1066,11 @@ impl App {
                         continue;
                     }
                 }
-                if self.result_message(&msg) || self.recording_message(&msg) || self.opening(&msg) {
+                if self.history_event(&msg)
+                    || self.result_message(&msg)
+                    || self.recording_message(&msg)
+                    || self.opening(&msg)
+                {
                     continue;
                 }
                 if msg.hwnd == self.host.owner {
