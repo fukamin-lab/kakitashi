@@ -17,9 +17,14 @@ unsafe extern "system" {
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
         match m {
-            WM_MOUSEACTIVATE => MA_NOACTIVATE as _,
+            WM_MOUSEACTIVATE if GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE != 0 => {
+                MA_NOACTIVATE as _
+            }
             WM_ERASEBKGND => 1,
-            WM_CLOSE => 0,
+            WM_CLOSE => {
+                PostMessageW(h, WM_APP + 81, 0, 0);
+                0
+            }
             WM_PAINT => {
                 let mut ps = PAINTSTRUCT::default();
                 let dc = BeginPaint(h, &mut ps);
@@ -40,6 +45,15 @@ pub(crate) enum Button {
     Pick(usize),
     All,
     Restart,
+    Manage,
+    Close,
+    Move(isize),
+    Remove,
+    Newest,
+    Blur,
+    Clear,
+    Yes,
+    No,
     Join,
     Expand,
 }
@@ -180,7 +194,10 @@ impl Band {
         if wake || over {
             self.active = now;
         }
-        let small = now.duration_since(self.active) >= Duration::from_secs(5);
+        let small = !q.manage
+            && !q.confirm
+            && q.progress.is_none()
+            && now.duration_since(self.active) >= Duration::from_secs(5);
         if !wake
             && (self.area, self.dpi, self.hover, self.small) == (area, dpi, hover, small)
             && unsafe { IsWindowVisible(self.hwnd) != 0 }
@@ -196,7 +213,11 @@ impl Band {
     fn paint(&mut self, q: &Stack) {
         let d = |n| px(n, self.dpi);
         let n = q.items.len();
-        let next = q.next().unwrap_or(n - 1);
+        let next = if q.manage {
+            q.selected
+        } else {
+            q.next().unwrap_or(n - 1)
+        };
         let slots = ((self.area.h - d(206)) / d(69)).max(1) as usize;
         let visible = range(n, next, slots);
         let more = n - visible.len();
@@ -205,7 +226,11 @@ impl Band {
             _ => None,
         };
         let tip = self.hover == Some(Button::All) && !self.small;
-        let left = if tip || peek.is_some() { d(202) } else { 0 };
+        let left = if q.manage || q.confirm || tip || peek.is_some() {
+            d(202)
+        } else {
+            0
+        };
         let w = left + d(if self.small { 44 } else { 104 });
         let h = if self.small {
             d(64)
@@ -239,6 +264,28 @@ impl Band {
         };
         let image = |i: usize, r: Rect| {
             if let Some(img) = q.items[i].thumbnail() {
+                if q.blur {
+                    let tiny = img.fit(7, 5);
+                    let zoom = (r.w / tiny.w).min(r.h / tiny.h).max(1);
+                    if let Some(s) = Surface::new(tiny.w, tiny.h) {
+                        s.load(&tiny.pixels);
+                        v.magnify(
+                            &s,
+                            Point(
+                                r.x + (r.w - zoom * tiny.w) / 2,
+                                r.y + (r.h - zoom * tiny.h) / 2,
+                            ),
+                            Rect {
+                                x: 0,
+                                y: 0,
+                                w: tiny.w,
+                                h: tiny.h,
+                            },
+                            zoom,
+                        );
+                    }
+                    return;
+                }
                 let fitted = img.fit(r.w, r.h);
                 if let Some(s) = Surface::new(fitted.w, fitted.h) {
                     s.load(&fitted.pixels);
@@ -293,7 +340,20 @@ impl Band {
                     crate::selection::expand(r, -d(if q.next() == Some(i) { 3 } else { 1 })),
                     0x402f20,
                 );
-                let suffix = if q.items[i].sent {
+                if q.manage && q.selected == i {
+                    v.fill(
+                        Rect {
+                            x: r.x,
+                            y: r.y,
+                            w: d(5),
+                            h: r.h,
+                        },
+                        0x00bbff,
+                    );
+                }
+                let suffix = if q.manage && i == q.selected {
+                    " 選択"
+                } else if q.items[i].sent {
                     " ✓"
                 } else if i == next {
                     " 次"
@@ -328,36 +388,96 @@ impl Band {
             } else {
                 button(y, Button::All, "残りを全部貼る");
             }
-            if tip {
-                let mut buf = [0u16; 256];
-                let n = unsafe { GetWindowTextW(GetForegroundWindow(), buf.as_mut_ptr(), 256) }
-                    as usize;
-                let title = String::from_utf16_lossy(&buf[..n]);
-                label(d(6), d(12), "貼り付け先");
-                for (j, line) in title
-                    .chars()
-                    .take(91)
-                    .collect::<Vec<_>>()
-                    .chunks(13)
-                    .enumerate()
-                {
-                    label(
-                        d(6),
-                        d(40 + j as i32 * 18),
-                        &line.iter().collect::<String>(),
+            if q.confirm || q.manage {
+                v.fill(
+                    Rect {
+                        x: left,
+                        y,
+                        w: d(104),
+                        h: h - y,
+                    },
+                    0x30241b,
+                );
+                hits.borrow_mut()
+                    .retain(|(_, a)| matches!(a, Button::Pick(_) | Button::Join));
+                let option = |row, cmd, t: &str| {
+                    let r = Rect {
+                        x: d(9),
+                        y: d(39) + row * d(35),
+                        w: left - d(20),
+                        h: d(31),
+                    };
+                    v.fill(
+                        r,
+                        if Some(cmd) == self.hover {
+                            0x90552b
+                        } else {
+                            0x514133
+                        },
+                    );
+                    label(r.x + d(6), r.y + d(6), t);
+                    hits.borrow_mut().push((r, cmd));
+                };
+                if q.confirm {
+                    hits.borrow_mut().clear();
+                    label(d(9), d(9), &format!("{} 枚を消しますか", q.count()));
+                    option(0, Button::Yes, "消す");
+                    option(1, Button::No, "やめる");
+                    label(d(9), d(119), "履歴の画像は残ります");
+                } else {
+                    label(d(9), d(9), "撮影スタックを整理");
+                    option(0, Button::Move(-1), "上へ   Ctrl+↑");
+                    option(1, Button::Move(1), "下へ   Ctrl+↓");
+                    option(2, Button::Remove, "1 枚を削除   Del");
+                    option(3, Button::Newest, "新しい順   N");
+                    option(
+                        4,
+                        Button::Blur,
+                        if q.blur {
+                            "ぼかしを解除   B"
+                        } else {
+                            "ぼかす   B"
+                        },
+                    );
+                    option(5, Button::Clear, "片づける   C");
+                    option(6, Button::Close, "閉じる   Esc");
+                    label(d(8), d(288), "↑↓ 選択　✓ 操作を送信");
+                }
+            } else {
+                y += d(35);
+                button(y, Button::Manage, "… 整理");
+                button(y + d(35), Button::Clear, "片づける");
+                if tip {
+                    let mut buf = [0u16; 256];
+                    let n = unsafe { GetWindowTextW(GetForegroundWindow(), buf.as_mut_ptr(), 256) }
+                        as usize;
+                    let title = String::from_utf16_lossy(&buf[..n]);
+                    label(d(6), d(12), "貼り付け先");
+                    for (j, line) in title
+                        .chars()
+                        .take(91)
+                        .collect::<Vec<_>>()
+                        .chunks(13)
+                        .enumerate()
+                    {
+                        label(
+                            d(6),
+                            d(40 + j as i32 * 18),
+                            &line.iter().collect::<String>(),
+                        );
+                    }
+                }
+                if let Some(i) = peek.filter(|&i| i < n) {
+                    image(
+                        i,
+                        Rect {
+                            x: d(4),
+                            y: d(6),
+                            w: left - d(8),
+                            h: h - d(12),
+                        },
                     );
                 }
-            }
-            if let Some(i) = peek.filter(|&i| i < n) {
-                image(
-                    i,
-                    Rect {
-                        x: d(4),
-                        y: d(6),
-                        w: left - d(8),
-                        h: h - d(12),
-                    },
-                );
             }
         }
         self.hits = hits.into_inner();
@@ -422,7 +542,41 @@ impl App {
             }
             return true;
         }
-        if msg.hwnd != b.hwnd || !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
+        if msg.hwnd != b.hwnd {
+            return false;
+        }
+        if msg.message == WM_APP + 81 {
+            self.dismiss_management();
+            return true;
+        }
+        if msg.message == WM_KEYDOWN && self.stack.manage {
+            let ctrl = unsafe { GetKeyState(VK_CONTROL as _) < 0 };
+            let key = msg.wParam as u16;
+            let cmd = if self.stack.confirm {
+                match key {
+                    VK_ESCAPE => Button::No,
+                    VK_RETURN if msg.lParam & (1 << 30) == 0 => Button::Yes,
+                    _ => return true,
+                }
+            } else {
+                match key {
+                    VK_UP | VK_DOWN => {
+                        let delta = if key == VK_UP { -1 } else { 1 };
+                        self.stack.shift(delta, ctrl);
+                        Button::Expand
+                    }
+                    VK_ESCAPE => Button::Close,
+                    VK_DELETE if msg.lParam & (1 << 30) == 0 => Button::Remove,
+                    VK_N => Button::Newest,
+                    VK_B if msg.lParam & (1 << 30) == 0 => Button::Blur,
+                    VK_C if !ctrl => Button::Clear,
+                    _ => return true,
+                }
+            };
+            self.stack_action(cmd);
+            return true;
+        }
+        if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
             return false;
         }
         if unsafe { IsWindowVisible(b.hwnd) == 0 } {
@@ -441,24 +595,93 @@ impl App {
             return true;
         }
         if let Some(action) = b.pressed.take().filter(|a| Some(*a) == hit) {
-            match action {
-                Button::Pick(i) => self.stack.pick(i),
-                Button::Join => self.stack.join(),
-                Button::All => {
-                    self.request_paste(true);
-                    return true;
-                }
-                Button::Restart => {
-                    self.stack.chosen = None;
-                    for shot in &mut self.stack.items {
-                        shot.sent = false;
-                    }
-                }
-                Button::Expand => {}
-            }
-            b.update(&self.stack, Instant::now(), true);
+            self.stack_action(action);
         }
         true
+    }
+    fn stack_action(&mut self, action: Button) {
+        match action {
+            Button::Pick(i) if self.stack.manage => self.stack.selected = i,
+            Button::Pick(i) => self.stack.pick(i),
+            Button::Manage => {
+                self.manage_stack();
+                return;
+            }
+            Button::Close => {
+                self.dismiss_management();
+                return;
+            }
+            Button::Move(delta) => self.stack.shift(delta, true),
+            Button::Remove => self.stack.remove_selected(),
+            Button::Newest => {
+                self.stack.items.sort_by_key(|s| std::cmp::Reverse(s.id));
+                self.stack.chosen = None;
+                self.stack.selected = 0;
+            }
+            Button::Blur => self.stack.blur = !self.stack.blur,
+            Button::Clear => self.stack.confirm = true,
+            Button::No => self.stack.confirm = false,
+            Button::Yes => {
+                self.stack.clear();
+                self.sync_band();
+                return;
+            }
+
+            Button::Join => self.stack.join(),
+            Button::All => {
+                self.request_paste(true);
+                return;
+            }
+            Button::Restart => {
+                self.stack.chosen = None;
+                for shot in &mut self.stack.items {
+                    shot.sent = false;
+                }
+            }
+            Button::Expand => {}
+        }
+        if self.stack.items.len() < 2 {
+            self.stack.manage = false;
+            self.sync_band();
+            return;
+        }
+        if let Some(b) = &mut self.band {
+            b.update(&self.stack, Instant::now(), true);
+        }
+    }
+    pub(crate) fn manage_stack(&mut self) {
+        if let Some(b) = &mut self.band {
+            self.stack.manage = true;
+            self.stack.confirm = false;
+            self.stack.selected = self.stack.next().unwrap_or(0);
+            unsafe {
+                SetWindowLongW(
+                    b.hwnd,
+                    GWL_EXSTYLE,
+                    (WS_EX_TOOLWINDOW | WS_EX_TOPMOST) as i32,
+                );
+                b.update(&self.stack, Instant::now(), true);
+                SetForegroundWindow(b.hwnd);
+                SetFocus(b.hwnd);
+            }
+        }
+    }
+    pub(crate) fn dismiss_management(&mut self) {
+        if !self.stack.manage && !self.stack.confirm {
+            return;
+        }
+        self.stack.manage = false;
+        self.stack.confirm = false;
+        if let Some(b) = &mut self.band {
+            unsafe {
+                SetWindowLongW(
+                    b.hwnd,
+                    GWL_EXSTYLE,
+                    (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST) as i32,
+                );
+            }
+            b.hide();
+        }
     }
 }
 #[cfg(test)]

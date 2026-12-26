@@ -241,6 +241,9 @@ impl Vault {
         Ok(())
     }
     pub fn save(&self, png: &[u8]) -> io::Result<()> {
+        self.save_entry(png).map(drop)
+    }
+    pub fn save_entry(&self, png: &[u8]) -> io::Result<Entry> {
         self.ensure()?;
         // Refuse a linked entry before writing any new image data.
         self.scan()?;
@@ -272,7 +275,11 @@ impl Vault {
                 return Err(io::Error::last_os_error());
             }
             self.clean()?;
-            return plain(&dest).map(|_| ());
+            return self
+                .list()?
+                .into_iter()
+                .find(|e| e.path == dest)
+                .ok_or(io::ErrorKind::NotFound.into());
         }
         Err(io::ErrorKind::AlreadyExists.into())
     }

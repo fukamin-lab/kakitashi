@@ -17,12 +17,16 @@ pub(super) struct History {
     jobs: Vec<JoinHandle<()>>,
 }
 impl History {
-    fn wait(&mut self) {
+    pub(crate) fn wait(&mut self) {
         for job in self.jobs.drain(..) {
             let _ = job.join();
         }
     }
-    pub fn schedule(&mut self, owner: HWND, data: Option<Vec<u8>>) -> bool {
+    pub fn schedule(
+        &mut self,
+        owner: HWND,
+        data: Option<(Vec<u8>, crate::stack::manage::Receipt)>,
+    ) -> bool {
         let Some(vault) = self.vault.clone() else {
             return false;
         };
@@ -35,8 +39,10 @@ impl History {
                 let saved = data.is_some();
                 let result = {
                     let _lock = gate.lock().unwrap();
-                    if let Some(png) = data {
-                        vault.save(&png)
+                    if let Some((png, receipt)) = data {
+                        vault.save_entry(&png).map(|file| {
+                            let _ = receipt.set(file);
+                        })
                     } else {
                         vault.clean()
                     }

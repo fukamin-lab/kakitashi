@@ -3,6 +3,7 @@
 use super::*;
 use kakitashi_platform::image::Image;
 pub(super) mod band;
+pub(super) mod manage;
 pub(super) mod paste;
 use std::time::{Duration, Instant};
 
@@ -12,6 +13,7 @@ const GAP: Duration = Duration::from_secs(600);
 
 struct Shot {
     png: Vec<u8>,
+    saved: manage::Receipt,
     sent: bool,
     id: u64,
     thumb: std::cell::OnceCell<Option<Image>>,
@@ -27,6 +29,10 @@ pub(super) struct Stack {
     chosen: Option<u64>,
     waiting: usize,
     progress: Option<usize>,
+    blur: bool,
+    selected: usize,
+    manage: bool,
+    confirm: bool,
 }
 
 impl Shot {
@@ -54,7 +60,7 @@ impl Stack {
         self.items = std::mem::take(&mut self.previous);
         self.chosen = None;
     }
-    fn visible(&self, now: Instant) -> bool {
+    pub(crate) fn visible(&self, now: Instant) -> bool {
         self.items.len() >= 2
             && (self.remaining() > 0 || self.last.is_some_and(|t| now.duration_since(t) < GAP))
     }
@@ -74,6 +80,13 @@ impl Stack {
     }
     fn accepts(&self, n: usize) -> bool {
         self.count() < LIMIT && n <= BYTES - self.size()
+    }
+    pub(crate) fn add_copy(&mut self, data: Vec<u8>, saved: manage::Receipt) -> bool {
+        if !self.add(data, Instant::now()) {
+            return false;
+        }
+        self.items.last_mut().unwrap().saved = saved;
+        true
     }
     pub(super) fn add(&mut self, png: Vec<u8>, now: Instant) -> bool {
         if png.len() > BYTES {
@@ -121,6 +134,7 @@ impl Stack {
         self.serial += 1;
         self.items.push(Shot {
             png,
+            saved: Default::default(),
             sent: false,
             id: self.serial,
             thumb: Default::default(),

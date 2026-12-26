@@ -392,7 +392,7 @@ impl Host {
         n.szTip[..tip.len()].copy_from_slice(&tip);
         unsafe { Shell_NotifyIconW(action, &n) != 0 }
     }
-    pub fn menu(&self, draft: bool) -> (i32, bool) {
+    pub fn menu(&self, draft: bool, stack: bool) -> (i32, bool) {
         unsafe {
             let menu = CreatePopupMenu();
             let items: &[(i32, &str)] = if draft {
@@ -402,12 +402,16 @@ impl Host {
                     (1, "範囲を撮影"),
                     (6, "履歴に残す"),
                     (7, "履歴を開く"),
+                    (8, "撮影スタックを整理"),
                     (2, "設定フォルダーを開く"),
                     (3, "設定を再読み込み"),
                     (4, "終了"),
                 ]
             };
             for &(id, name) in items {
+                if id == 8 && !stack {
+                    continue;
+                }
                 AppendMenuW(
                     menu,
                     MF_STRING

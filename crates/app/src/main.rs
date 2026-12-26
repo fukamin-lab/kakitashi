@@ -401,6 +401,7 @@ impl App {
         if self.sender.pending > 0 {
             self.stop_paste();
         }
+        self.dismiss_management();
         if let Some(b) = &mut self.band
             && !b.hide()
         {
@@ -758,12 +759,15 @@ impl App {
                 let data = s.baked.take();
                 self.cancel(End::Copied);
                 if let Some(png) = data {
+                    let saved = stack::manage::Receipt::default();
                     if self.host.saving
-                        && !self.history.schedule(self.host.owner, Some(png.clone()))
+                        && !self
+                            .history
+                            .schedule(self.host.owner, Some((png.clone(), saved.clone())))
                     {
                         self.history_report(true, false);
                     }
-                    if !self.stack.add(png, Instant::now()) {
+                    if !self.stack.add_copy(png, saved) {
                         self.host
                             .flash("撮影スタックがいっぱいです。今回の画像はコピーだけしました。");
                     }
@@ -838,7 +842,7 @@ impl App {
             match event {
                 WM_LBUTTONUP => self.capture(&Gdi, Event::TrayLeft),
                 WM_RBUTTONUP => {
-                    let (choice, requested) = self.host.menu(true);
+                    let (choice, requested) = self.host.menu(true, false);
                     self.record(Event::TrayMenu, Some(requested));
                     if choice == RESUME_DRAFT {
                         self.record(Event::TrayResume, None);
@@ -851,7 +855,7 @@ impl App {
         }
         let cmd = match event {
             WM_RBUTTONUP => {
-                let (choice, requested) = self.host.menu(false);
+                let (choice, requested) = self.host.menu(false, self.stack.visible(Instant::now()));
                 self.trace.start(self.path.as_deref());
                 self.record(Event::TrayMenu, Some(requested));
                 choice
@@ -902,7 +906,11 @@ impl App {
                 self.reload();
                 self.refresh_history();
             }
+            8 => self.manage_stack(),
             4 => {
+                if !self.allow_exit() {
+                    return true;
+                }
                 if resident::remember_quit().is_err() {
                     notice("終了状態を保存できません。定期起動で再開する可能性があります。");
                 }
@@ -1128,7 +1136,9 @@ impl App {
                                 msg.lParam,
                                 self.session.is_some()
                                     || self.recording.is_some()
-                                    || self.results.busy(),
+                                    || self.results.busy()
+                                    || self.stack.blocks_swap()
+                                    || self.sender.pending > 0,
                             ) {
                                 break;
                             }
