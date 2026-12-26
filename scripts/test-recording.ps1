@@ -26,3 +26,6 @@ Test-RecordingFile r short repaired
 foreach ($file in 'ordinary','sw-final','recovered','repaired') {
     if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$dir\$file.mp4")).Contains('moof')) {throw 'Still fragmented'}
 }
+Build-RecordingTest audio
+& "$dir\audio.exe"
+if ($LASTEXITCODE) {throw 'Audio clock test failed'}
