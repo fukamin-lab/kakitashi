@@ -29,3 +29,7 @@ foreach ($file in 'ordinary','sw-final','recovered','repaired') {
 Build-RecordingTest audio
 & "$dir\audio.exe"
 if ($LASTEXITCODE) {throw 'Audio clock test failed'}
+
+Build-RecordingTest screen
+& "$dir\screen.exe" "$dir\pattern.mp4" "$dir\output.mp4" 6
+if ($LASTEXITCODE) {throw 'Video and audio sync test failed'}
