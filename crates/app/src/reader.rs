@@ -2,6 +2,7 @@
 //! One channel per panel. An old notification can only poll the current
 //! receiver, never deliver data to a newer capture or a second search.
 mod panel;
+mod slot;
 #[cfg(test)]
 mod tests;
 pub(super) mod worker;
@@ -51,7 +52,7 @@ impl Drop for Worker {
 }
 struct Job {
     rx: Receiver<Option<Results>>,
-    slot: Arc<worker::Slot>,
+    slot: Arc<slot::Slot>,
 }
 impl Drop for Job {
     fn drop(&mut self) {
@@ -130,7 +131,7 @@ impl Job {
         let region = if whole { None } else { s.region };
         let planes = planes(s, region).ok_or(Status::Error)?;
         let (tx, rx) = mpsc::sync_channel(1);
-        let slot = Arc::new(worker::Slot::default());
+        let slot = Arc::new(slot::Slot::default());
         let process = slot.clone();
         let window = owner as usize;
         std::thread::Builder::new()
@@ -255,18 +256,18 @@ impl Panel {
     }
 }
 impl App {
-    pub(super) fn drop_qr(&mut self) {
+    pub(super) fn drop_reader(&mut self) {
         unsafe {
             KillTimer(self.host.owner, TIMER);
         }
-        if let Some(mut panel) = self.session.as_mut().and_then(|s| s.qr.take()) {
+        if let Some(mut panel) = self.session.as_mut().and_then(|s| s.reader.take()) {
             if panel.job.is_some() {
                 self.record(panel.finish(Err(Status::Cancelled)), None);
             }
             self.record(Event::QrClosed, None);
         }
     }
-    pub(super) fn start_qr(&mut self, whole: bool) {
+    pub(super) fn start_reader(&mut self, whole: bool) {
         self.host.hide_notice();
         self.record(Event::QrStart { whole }, None);
         let s = self.session.as_mut().unwrap();
@@ -287,14 +288,14 @@ impl App {
                 error = Some(panel.finish(Err(reason)));
             }
         }
-        s.qr = Some(panel);
+        s.reader = Some(panel);
         if let Some(e) = error {
             self.record(e, None);
         }
         self.action(Action::Refresh);
     }
-    pub(super) fn poll_qr(&mut self) {
-        let Some(panel) = self.session.as_mut().and_then(|s| s.qr.as_mut()) else {
+    pub(super) fn poll_reader(&mut self) {
+        let Some(panel) = self.session.as_mut().and_then(|s| s.reader.as_mut()) else {
             unsafe {
                 KillTimer(self.host.owner, TIMER);
             }
@@ -305,7 +306,7 @@ impl App {
             return;
         }
         if let Some((clip, left)) = panel.copy.take() {
-            self.write_qr(clip, left);
+            self.write_reader(clip, left);
         } else if let Some(event) = panel.poll() {
             unsafe {
                 KillTimer(self.host.owner, TIMER);
@@ -314,11 +315,11 @@ impl App {
             self.action(Action::Refresh);
         }
     }
-    fn qr_error(&mut self, open: bool) {
+    fn reader_error(&mut self, open: bool) {
         unsafe {
             KillTimer(self.host.owner, TIMER);
         }
-        let panel = self.session.as_mut().unwrap().qr.as_mut().unwrap();
+        let panel = self.session.as_mut().unwrap().reader.as_mut().unwrap();
         panel.message = if open {
             "ブラウザーを開けませんでした。"
         } else {
@@ -335,21 +336,22 @@ impl App {
         );
         self.action(Action::Refresh);
     }
-    fn write_qr(&mut self, clip: Clipboard, left: u8) {
+    fn write_reader(&mut self, clip: Clipboard, left: u8) {
         let owner = self.host.owner;
         match unsafe { clip.publish(owner) } {
             Attempt::Busy(clip) if left > 0 && unsafe { SetTimer(owner, TIMER, 30, None) } != 0 => {
-                self.session.as_mut().unwrap().qr.as_mut().unwrap().copy = Some((clip, left - 1));
+                self.session.as_mut().unwrap().reader.as_mut().unwrap().copy =
+                    Some((clip, left - 1));
                 if left == 34 {
                     self.action(Action::Refresh);
                 }
             }
-            Attempt::Done => self.qr_done(false),
-            _ => self.qr_error(false),
+            Attempt::Done => self.reader_done(false),
+            _ => self.reader_error(false),
         }
     }
-    fn qr_done(&mut self, open: bool) {
-        self.drop_qr();
+    fn reader_done(&mut self, open: bool) {
+        self.drop_reader();
         let s = self.session.as_mut().unwrap();
         if !s.has_history() {
             self.cancel(if open { End::QrOpened } else { End::QrCopied });
@@ -363,14 +365,14 @@ impl App {
             self.action(Action::Refresh);
         }
     }
-    fn click_qr(&mut self, button: Button) {
-        let panel = self.session.as_mut().unwrap().qr.as_mut().unwrap();
+    fn click_reader(&mut self, button: Button) {
+        let panel = self.session.as_mut().unwrap().reader.as_mut().unwrap();
         match button {
             Button::Close => {
-                self.drop_qr();
+                self.drop_reader();
                 self.action(Action::Refresh);
             }
-            Button::Whole => self.start_qr(true),
+            Button::Whole => self.start_reader(true),
             Button::Prev | Button::Next => {
                 if button == Button::Prev {
                     panel.first = panel.first.saturating_sub(1);
@@ -395,9 +397,9 @@ impl App {
                         > 32
                 };
                 if opened {
-                    self.qr_done(true);
+                    self.reader_done(true);
                 } else {
-                    self.qr_error(true);
+                    self.reader_error(true);
                 }
             }
             Button::Copy(_) | Button::All => {
@@ -406,19 +408,19 @@ impl App {
                     _ => panel.joined().as_deref().and_then(Clipboard::text),
                 };
                 if let Some(c) = clip {
-                    self.write_qr(c, 34);
+                    self.write_reader(c, 34);
                 } else {
-                    self.qr_error(false);
+                    self.reader_error(false);
                 }
             }
         }
     }
-    pub(super) fn qr_input(&mut self, msg: &MSG) -> bool {
-        let panel = self.session.as_mut().unwrap().qr.as_mut().unwrap();
+    pub(super) fn reader_input(&mut self, msg: &MSG) -> bool {
+        let panel = self.session.as_mut().unwrap().reader.as_mut().unwrap();
         let p = Point(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32);
         if let Some(button) = panel.input(msg, p) {
             if self.host.foreground() {
-                self.click_qr(button);
+                self.click_reader(button);
             }
             return true;
         }

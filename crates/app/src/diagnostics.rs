@@ -74,7 +74,7 @@ pub enum Event {
     QrFinished {
         count: usize,
         elapsed_ms: u128,
-        status: crate::qr::Status,
+        status: crate::reader::Status,
     },
     QrClosed,
     QrCopyFailed,

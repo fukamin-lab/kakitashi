@@ -6,7 +6,7 @@ use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, ShowTrigger, Tra
 mod edit;
 mod loupe;
 mod ocr;
-mod qr;
+mod reader;
 mod record;
 mod resident;
 mod selection;
@@ -145,7 +145,7 @@ fn needs_return(paused: bool, state: WindowState) -> bool {
 fn active_capture(s: &mut Session, source: Event, state: WindowState) -> Action {
     if !matches!(source, Event::Hotkey) || needs_return(s.paused, state) {
         Action::RequestReturn
-    } else if s.edit.is_some() || s.pending() || s.qr.is_some() {
+    } else if s.edit.is_some() || s.pending() || s.reader.is_some() {
         Action::Wait
     } else {
         // The corner button's command also rejects missing crops and drags.
@@ -629,7 +629,7 @@ impl App {
                 || matches!(msg.message, WM_KEYDOWN | WM_CHAR | ACTIVATION))
     }
     fn cancel(&mut self, reason: End) {
-        self.drop_qr();
+        self.drop_reader();
         self.stop_show_timer();
         if self.session.is_some() {
             self.record(Event::End(reason), None);
@@ -647,7 +647,7 @@ impl App {
             self.confirm_return();
             return;
         }
-        self.drop_qr();
+        self.drop_reader();
         let Some(s) = self.session.as_mut() else {
             return;
         };
@@ -702,7 +702,7 @@ impl App {
                 ));
                 self.action(Action::Refresh);
             }
-            Action::ReadQr => self.start_qr(false),
+            Action::ReadQr => self.start_reader(false),
             Action::Cancel(reason) => self.cancel(reason),
             Action::RequestReturn => self.request_return(),
             Action::Wait => {}
@@ -862,8 +862,8 @@ impl App {
             self.activation(msg.wParam != 0);
             return true;
         }
-        if msg.hwnd == h && s.qr.is_some() {
-            return self.qr_input(msg);
+        if msg.hwnd == h && s.reader.is_some() {
+            return self.reader_input(msg);
         }
         if msg.message == WM_KEYDOWN
             && key == VK_ESCAPE
@@ -1019,12 +1019,12 @@ impl App {
                             continue;
                         }
                         WM_TIMER if msg.wParam == SHOW_RETRY => continue, // stale after KillTimer
-                        qr::READY => {
-                            self.poll_qr();
+                        reader::READY => {
+                            self.poll_reader();
                             continue;
                         }
-                        WM_TIMER if msg.wParam == qr::TIMER => {
-                            self.poll_qr();
+                        WM_TIMER if msg.wParam == reader::TIMER => {
+                            self.poll_reader();
                             continue;
                         }
                         TRAY_EVENT => {
@@ -1086,9 +1086,9 @@ fn main() {
     }
     if std::env::args_os()
         .nth(1)
-        .is_some_and(|a| a == qr::worker::ARG)
+        .is_some_and(|a| a == reader::worker::ARG)
     {
-        qr::worker::main();
+        reader::worker::main();
         return;
     }
     match resident::start() {

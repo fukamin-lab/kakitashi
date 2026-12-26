@@ -39,8 +39,8 @@ pub struct Session {
     pub bounds: Rect,
     pub view: Box<Surface>,
     pub(crate) source: Surface,
-    pub qr: Option<crate::qr::Panel>,
-    qr_damage: Vec<Rect>,
+    pub reader: Option<crate::reader::Panel>,
+    reader_damage: Vec<Rect>,
     dim: Surface,
     mosaic: Option<Surface>,
     pub region: Option<Rect>,
@@ -110,8 +110,8 @@ impl Session {
         Some(Self {
             bounds,
             source,
-            qr: None,
-            qr_damage: Vec::new(),
+            reader: None,
+            reader_damage: Vec::new(),
             dim,
             mosaic: None,
             view,
@@ -201,7 +201,7 @@ impl Session {
             .then_some(layer)
     }
     fn output(&self) -> Result<Clipboard, CopyFailure> {
-        if self.paused || self.qr.is_some() || self.edit.is_some() || self.dragging() {
+        if self.paused || self.reader.is_some() || self.edit.is_some() || self.dragging() {
             return Err(CopyFailure::ImageFailed);
         }
         let image = self
@@ -223,7 +223,7 @@ impl Session {
     ) -> Action {
         if self.paused
             || self.pending() != retry
-            || self.qr.is_some()
+            || self.reader.is_some()
             || self.region.is_none()
             || self.dragging()
             || self.edit.is_some()
@@ -368,7 +368,7 @@ impl Session {
             ));
         }
         let floating = [self.floating.take(), self.action_damage.take()];
-        damage.append(&mut self.qr_damage);
+        damage.append(&mut self.reader_damage);
         damage.extend(floating.into_iter().flatten());
         for &rect in &damage {
             v.copy(&self.dim, Point(rect.x, rect.y), rect);
@@ -409,9 +409,9 @@ impl Session {
                 Some(selection::expand(r, -selection::MARGIN)),
             ));
         }
-        if let (Some(panel), Some(region)) = (&mut self.qr, self.region) {
-            self.qr_damage = panel.paint(v, self.bounds, region);
-            damage.extend_from_slice(&self.qr_damage);
+        if let (Some(panel), Some(region)) = (&mut self.reader, self.region) {
+            self.reader_damage = panel.paint(v, self.bounds, region);
+            damage.extend_from_slice(&self.reader_damage);
             return damage;
         }
         if let Some(p) = cursor {
@@ -549,7 +549,7 @@ impl Session {
         Action::Grab
     }
     pub fn command(&mut self, command: Command) -> Action {
-        if self.region.is_none() || self.dragging() || self.qr.is_some() {
+        if self.region.is_none() || self.dragging() || self.reader.is_some() {
             return Action::Wait;
         }
         match command {
@@ -650,7 +650,7 @@ impl Session {
     }
     fn hold(&mut self) {
         self.modes = None;
-        self.qr = None;
+        self.reader = None;
         self.retry = None;
         self.paused = true;
     }

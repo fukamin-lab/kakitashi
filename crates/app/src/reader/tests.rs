@@ -46,7 +46,7 @@ fn modal_panel_never_copies_the_image_and_keeps_annotations() {
     s.paint();
     let before = s.view.luma(s.bounds).unwrap();
     assert!(matches!(s.command(Command::ReadQr), Action::ReadQr));
-    s.qr = Some(panel(&["text", "https://example.org"]));
+    s.reader = Some(panel(&["text", "https://example.org"]));
     s.paint();
     assert!(before != s.view.luma(s.bounds).unwrap());
     assert!(matches!(
@@ -66,12 +66,12 @@ fn modal_panel_never_copies_the_image_and_keeps_annotations() {
         Action::Wait
     ));
     assert!(matches!(s.command(Command::Reselect), Action::Wait));
-    s.qr = None;
+    s.reader = None;
     s.paint();
     assert!(before == s.view.luma(s.bounds).unwrap());
-    s.qr = Some(panel(&["text"]));
+    s.reader = Some(panel(&["text"]));
     assert!(matches!(s.pause(), Action::Refresh));
-    assert!(s.qr.is_none() && s.has_history());
+    assert!(s.reader.is_none() && s.has_history());
     s.resume();
     s.command(Command::Undo);
     s.paint();

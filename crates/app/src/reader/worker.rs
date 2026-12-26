@@ -5,8 +5,6 @@
 use super::{LIMIT, Payload, Plane, Point, Rect, Results, decode};
 use std::{
     io::{self, Read, Write},
-    process::{Child, Command, Stdio},
-    sync::Mutex,
     time::Instant,
 };
 
@@ -119,42 +117,9 @@ pub fn main() {
     let _ = std::panic::catch_unwind(|| process(&mut io::stdin().lock(), &mut io::stdout().lock()));
 }
 
-// Never hold this lock across process creation, blocking pipe I/O or wait.
-// Cancellation can race creation, including before the child is installed.
-#[derive(Default)]
-pub(super) struct Slot(Mutex<(bool, Option<Child>)>);
-impl Slot {
-    pub fn cancel(&self) {
-        let mut state = self.0.lock().unwrap();
-        state.0 = true;
-        if let Some(mut child) = state.1.take() {
-            let _ = child.kill();
-        }
-    }
+impl super::slot::Slot {
     pub fn run(&self, planes: &[Plane], region: Option<Rect>) -> io::Result<Results> {
-        let mut child = Command::new(std::env::current_exe()?)
-            .arg(ARG)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-        let mut input = child.stdin.take().unwrap();
-        let output = child.stdout.take().unwrap();
-        {
-            let mut state = self.0.lock().unwrap();
-            if state.0 {
-                let _ = child.kill();
-                return Err(io::ErrorKind::Interrupted.into());
-            }
-            state.1 = Some(child);
-        }
-        request(&mut input, planes, region)?;
-        drop(input);
-        let result = response(&mut io::BufReader::new(output))?;
-        // A complete reply is the last thing the child writes. Let it exit
-        // normally. Keep cancellation available until the last byte arrived.
-        self.0.lock().unwrap().1.take();
-        Ok(result)
+        self.exchange(ARG, |w| request(w, planes, region), response)
     }
 }
 

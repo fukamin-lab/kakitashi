@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: Apache-2.0
+use std::{
+    io,
+    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    sync::Mutex,
+};
+
+// Never hold this lock across process creation, blocking pipe I/O or wait.
+// Cancellation can race creation, including before the child is installed.
+#[derive(Default)]
+pub(super) struct Slot(Mutex<(bool, Option<Child>)>);
+impl Slot {
+    pub fn cancel(&self) {
+        let mut state = self.0.lock().unwrap();
+        state.0 = true;
+        if let Some(mut child) = state.1.take() {
+            let _ = child.kill();
+        }
+    }
+    pub fn exchange<T>(
+        &self,
+        arg: &str,
+        send: impl FnOnce(&mut ChildStdin) -> io::Result<()>,
+        read: impl FnOnce(&mut io::BufReader<ChildStdout>) -> io::Result<T>,
+    ) -> io::Result<T> {
+        let mut child = Command::new(std::env::current_exe()?)
+            .arg(arg)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let mut input = child.stdin.take().unwrap();
+        let output = child.stdout.take().unwrap();
+        {
+            let mut state = self.0.lock().unwrap();
+            if state.0 {
+                let _ = child.kill();
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            state.1 = Some(child);
+        }
+        send(&mut input)?;
+        drop(input);
+        let result = read(&mut io::BufReader::new(output))?;
+        // A complete reply is the last thing the child writes. Let it exit
+        // normally. Keep cancellation available until the last byte arrived.
+        self.0.lock().unwrap().1.take();
+        Ok(result)
+    }
+}
