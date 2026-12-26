@@ -426,3 +426,40 @@ fn standalone_picker_returns_to_selection_or_editor() {
         Action::Grab
     ));
 }
+
+#[test]
+fn simulated_pixels_on_real_monitor_geometry() {
+    use crate::loupe::{hover, intersection, monitor_at};
+    use windows_sys::Win32::UI::HiDpi::*;
+    // Only geometry and DPI come from the desktop. No screen DC is read.
+    unsafe {
+        let old = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let bounds = Rect {
+            x: GetSystemMetrics(SM_XVIRTUALSCREEN),
+            y: GetSystemMetrics(SM_YVIRTUALSCREEN),
+            w: GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            h: GetSystemMetrics(SM_CYVIRTUALSCREEN),
+        };
+        let v = kakitashi_platform::gfx::Surface::new(bounds.w, bounds.h).unwrap();
+        let source = kakitashi_platform::gfx::Surface::new(bounds.w, bounds.h).unwrap();
+        for screen in monitors(bounds).unwrap() {
+            let dpi = monitor_at(bounds, Point(screen.x, screen.y)).unwrap().1;
+            println!("monitor {screen:?} dpi={dpi}");
+            for x in [screen.x, screen.x + screen.w - 1] {
+                for y in [screen.y, screen.y + screen.h - 1] {
+                    let p = Point(x, y);
+                    source.fill(Rect { x, y, w: 1, h: 1 }, 0x30241b);
+                    let lens = hover(&v, &source, bounds, p).unwrap();
+                    let mut panel = Panel::picked(&source, p).unwrap();
+                    assert_eq!(panel.text(0), Some("#1B2430"));
+                    let area = panel.inspect(&v, &source, bounds).unwrap()[0];
+                    for r in [lens, area] {
+                        assert!(!r.contains(p));
+                        assert_eq!(intersection(r, screen), Some(r));
+                    }
+                }
+            }
+        }
+        SetThreadDpiAwarenessContext(old);
+    }
+}

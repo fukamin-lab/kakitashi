@@ -380,7 +380,8 @@ impl Session {
             ));
         }
         let floating = [self.floating.take(), self.action_damage.take()];
-        damage.append(&mut self.reader_damage);
+        let prior = std::mem::take(&mut self.reader_damage);
+        damage.extend_from_slice(&prior);
         damage.extend(floating.into_iter().flatten());
         for &rect in &damage {
             v.copy(&self.dim, Point(rect.x, rect.y), rect);
@@ -390,11 +391,13 @@ impl Session {
             // Repaint the previous floating UI where it covered the otherwise
             // reusable interior, including marks and privacy masks beneath it.
             let keep = cursor
+                .or(self.aiming)
                 .and(old)
                 .map(|prev| selection::expand(prev, -selection::MARGIN));
             let covered = floating
                 .into_iter()
                 .flatten()
+                .chain(prior)
                 .filter_map(|panel| intersection(intersection(keep?, panel)?, r));
             let preview = self.region.and_then(|_| self.preview());
             for clip in selection::strips(r, keep).into_iter().chain(covered) {
