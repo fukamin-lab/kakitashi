@@ -282,12 +282,22 @@ fn ocr_failure_never_publishes_partial_text() {
 #[test]
 #[ignore = "Windows OCR language installed and cargo build --release -p kakitashi"]
 fn release_ocr_roundtrip_on_synthetic_surfaces() {
+    exercise_sessions(true);
+}
+
+#[test]
+#[ignore = "matched memory control for the release OCR test"]
+fn release_baseline_without_recognition() {
+    exercise_sessions(false);
+}
+
+fn exercise_sessions(recognize: bool) {
     use kakitashi_platform::gfx::Font;
-    let mut s = session();
-    let r = s.region.unwrap();
     let mut worst = Duration::ZERO;
     let mut samples = 0;
     for i in 0..10 {
+        let mut s = session();
+        let r = s.region.unwrap();
         let (bg, fg) = if i % 2 == 0 {
             (0xffffff, 0)
         } else {
@@ -309,38 +319,55 @@ fn release_ocr_roundtrip_on_synthetic_surfaces() {
             s.command(Command::Undo);
         }
         let masked = s.masks().count() > 0;
-        let mut p = Panel::new(Kind::Ocr, false);
-        let start = Instant::now();
-        p.job = Some(Job::launch(&s, &mut p, null_mut()).unwrap());
-        s.reader = Some(p);
-        s.paint();
-        worst = worst.max(start.elapsed());
-        loop {
+        if recognize {
+            let mut p = Panel::new(Kind::Ocr, false);
             let start = Instant::now();
-            let event = s.reader.as_mut().unwrap().poll();
+            p.job = Some(Job::launch(&s, &mut p, null_mut()).unwrap());
+            s.reader = Some(p);
             s.paint();
             worst = worst.max(start.elapsed());
-            samples += 1;
-            if let Some(event) = event {
-                let expected = if masked { Status::Empty } else { Status::Found };
-                assert!(
-                    matches!(event,Event::OcrFinished{status,..} if status==expected),
-                    "{event:?}"
-                );
-                break;
+            loop {
+                let start = Instant::now();
+                let event = s.reader.as_mut().unwrap().poll();
+                s.paint();
+                worst = worst.max(start.elapsed());
+                samples += 1;
+                if let Some(event) = event {
+                    let expected = if masked { Status::Empty } else { Status::Found };
+                    assert!(
+                        matches!(event,Event::OcrFinished{status,..} if status==expected),
+                        "{event:?}"
+                    );
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
             }
-            std::thread::sleep(Duration::from_millis(10));
+            s.reader = None;
+        } else {
+            s.paint();
+            std::thread::sleep(Duration::from_millis(300));
         }
-        s.reader = None;
         if masked {
             s.command(Command::Undo);
         }
         s.command(Command::Select(Tool::Stamp));
         s.down(null_mut(), Point(180, 160), false);
         s.paint();
-        s.command(Command::Undo);
-        std::thread::sleep(Duration::from_millis(150));
+        // Compose the annotated crop and prepare the real clipboard formats.
+        // Replace only publication so the test leaves the desktop untouched.
+        assert!(s.has_history());
+        assert!(matches!(
+            s.copy_step(false, |_| Attempt::Done, || panic!()),
+            Action::Copied
+        ));
+        drop(s);
+        std::thread::sleep(Duration::from_millis(100));
+        println!("idle {}", i + 1);
+        std::thread::sleep(Duration::from_millis(200));
     }
+    std::thread::sleep(Duration::from_secs(5));
+    println!("idle settled");
+    std::thread::sleep(Duration::from_millis(200));
     println!("10 sessions, {samples} UI samples, worst {worst:?}");
     assert!(worst <= Duration::from_millis(50));
 }
