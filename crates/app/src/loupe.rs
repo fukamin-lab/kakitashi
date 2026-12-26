@@ -89,9 +89,12 @@ struct Layout {
 
 impl Layout {
     fn new(screen: Rect, canvas: Rect, p: Point, dpi: i32) -> Option<Self> {
+        Self::place(screen, canvas, p, dpi, 24)
+    }
+    fn place(screen: Rect, canvas: Rect, p: Point, dpi: i32, footer: i32) -> Option<Self> {
         let gap = px(20, dpi);
         let border = px(1, dpi);
-        let footer = px(24, dpi);
+        let footer = px(footer, dpi);
         let panel_and_zoom = (3..=px(4, dpi)).rev().find_map(|zoom| {
             let w = SIDE * zoom + 4 * border;
             let h = w + footer;
@@ -160,18 +163,8 @@ impl Loupe {
         let (w, h) = source.size();
         let canvas = Rect { x: 0, y: 0, w, h };
         let l = Layout::new(intersection(self.screen, canvas)?, canvas, p, self.dpi)?;
+        reticle(view, source, &l);
         let b = l.border;
-        view.fill(l.panel, 0);
-        view.fill(expand(l.panel, -b), TEXT);
-        view.fill(expand(l.panel, -2 * b), SURFACE);
-        if view.magnify(source, l.dest, l.sample, l.zoom) {
-            // Hollow two-tone reticle: leave the exact cursor pixel unobscured.
-            for (n, color) in [(2, 0), (1, TEXT)] {
-                for edge in strips(expand(l.center, n * b), Some(expand(l.center, (n - 1) * b))) {
-                    view.fill(edge, color);
-                }
-            }
-        }
         let label = match selection {
             Some(r) => format!("{} × {} px", r.w, r.h),
             None => "0 × 0 px".to_owned(),
@@ -185,6 +178,75 @@ impl Loupe {
         view.label(at, &self.font, TEXT, &label);
         Some(l.panel)
     }
+}
+
+fn reticle(view: &Surface, source: &Surface, l: &Layout) {
+    let b = l.border;
+    view.fill(l.panel, 0);
+    view.fill(expand(l.panel, -b), TEXT);
+    view.fill(expand(l.panel, -2 * b), SURFACE);
+    if view.magnify(source, l.dest, l.sample, l.zoom) {
+        // Hollow two-tone reticle: leave the exact cursor pixel unobscured.
+        for (n, color) in [(2, 0), (1, TEXT)] {
+            for edge in strips(expand(l.center, n * b), Some(expand(l.center, (n - 1) * b))) {
+                view.fill(edge, color);
+            }
+        }
+    }
+}
+pub fn hex([r, g, b]: [u8; 3]) -> String {
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+pub fn rgb([r, g, b]: [u8; 3]) -> String {
+    format!("rgb({r}, {g}, {b})")
+}
+pub fn chip(view: &Surface, r: Rect, [red, green, blue]: [u8; 3]) {
+    view.fill(r, TEXT);
+    view.fill(expand(r, -1), u32::from_le_bytes([red, green, blue, 0]));
+}
+pub fn hover(view: &Surface, source: &Surface, bounds: Rect, p: Point) -> Option<Rect> {
+    let (screen, dpi) = monitor_at(bounds, p)?;
+    let canvas = Rect {
+        x: 0,
+        y: 0,
+        ..bounds
+    };
+    let l = Layout::place(intersection(screen, canvas)?, canvas, p, dpi, 48)?;
+    let color = source.rgb(p)?;
+    reticle(view, source, &l);
+    let d = |v| px(v, dpi);
+    let y = l.panel.y + 2 * l.border + SIDE * l.zoom;
+    let x = l.panel.x + d(10);
+    chip(
+        view,
+        Rect {
+            x,
+            y: y + d(7),
+            w: d(24),
+            h: d(30),
+        },
+        color,
+    );
+    let [r, g, b] = color;
+    for (dy, size, value) in [(2, 18, hex(color)), (25, 12, format!("RGB {r}, {g}, {b}"))] {
+        view.label(
+            Point(x + d(32), y + d(dy)),
+            &Font::new(d(size)),
+            TEXT,
+            &value,
+        );
+    }
+    Some(l.panel)
+}
+#[test]
+fn frozen_bgra_ignores_alpha_and_display_overlay() {
+    let source = Surface::new(2, 1).unwrap();
+    source.load(&[48, 36, 27, 0, 0, 255, 255, 255]);
+    let c = source.rgb(Point(0, 0)).unwrap();
+    assert_eq!(hex(c), "#1B2430");
+    assert_eq!(rgb(c), "rgb(27, 36, 48)");
+    assert_eq!(source.rgb(Point(1, 0)), Some([255, 255, 0]));
+    assert_eq!(source.rgb(Point(2, 0)), None);
 }
 
 #[cfg(test)]

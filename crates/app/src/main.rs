@@ -924,6 +924,11 @@ impl App {
                 unsafe {
                     SetCursor(LoadCursorW(null_mut(), s.cursor(p)));
                 }
+                if s.aiming.is_some() {
+                    s.aiming = Some(p);
+                    self.action(Action::Refresh);
+                    return true;
+                }
                 if !s.dragging() {
                     return true;
                 }

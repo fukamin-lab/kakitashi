@@ -128,6 +128,20 @@ impl Surface {
             copy_nonoverlapping(data.as_ptr(), self.bits, data.len());
         }
     }
+    /// Sample the frozen top-down BGRA surface, independent of display transforms.
+    pub fn rgb(&self, Point(x, y): Point) -> Option<[u8; 3]> {
+        if x < 0 || y < 0 || x >= self.w || y >= self.h {
+            return None;
+        }
+        // SAFETY: size was checked by new, and the pixel is in bounds.
+        unsafe {
+            if GdiFlush() == 0 {
+                return None;
+            }
+            let p = self.bits.add(((y * self.w + x) * 4) as usize);
+            Some([*p.add(2), *p.add(1), *p])
+        }
+    }
     pub fn pixels(&self) -> Vec<u8> {
         self.try_pixels().expect("GDI readback failed")
     }

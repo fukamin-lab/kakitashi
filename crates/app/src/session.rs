@@ -47,6 +47,7 @@ pub struct Session {
     pub region: Option<Rect>,
     resize: Option<(Resize, Point)>,
     loupe: Option<Loupe>,
+    pub(crate) aiming: Option<Point>,
     painted: Option<Rect>,
     floating: Option<Rect>,
     doc: AnnotDoc,
@@ -119,6 +120,7 @@ impl Session {
             view,
             resize: None,
             loupe: None,
+            aiming: None,
             painted: None,
             floating: None,
             region: None,
@@ -282,6 +284,13 @@ impl Session {
             return None;
         }
         Handle::hit(self.region?, p)
+    }
+    pub(crate) fn over_controls(&self, p: Point) -> bool {
+        if self.region.is_some() {
+            self.panel_at(p).is_some()
+        } else {
+            self.mode_bar().and_then(|m| m.panel_at(p)).is_some()
+        }
     }
     pub fn cursor(&self, p: Point) -> *const u16 {
         if self.mode_bar().and_then(|bar| bar.panel_at(p)).is_some() {
@@ -448,6 +457,13 @@ impl Session {
                 self.actions.paint(v, self.tool, self.brush, self.pending());
                 self.action_damage = Some(rect);
             }
+        }
+        if let Some(p) = self.aiming
+            && !self.over_controls(p)
+            && let Some(area) = crate::loupe::hover(v, &self.source, self.bounds, p)
+        {
+            self.reader_damage.push(area);
+            damage.push(area);
         }
         damage.extend(self.floating);
         damage.extend(self.action_damage);
@@ -661,6 +677,7 @@ impl Session {
     }
     fn hold(&mut self) {
         self.modes = None;
+        self.aiming = None;
         self.reader = None;
         self.retry = None;
         self.paused = true;
