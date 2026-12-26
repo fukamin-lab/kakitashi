@@ -514,3 +514,34 @@ fn history_only_receives_a_finished_image_on_success() {
     ));
     assert!(s.baked.unwrap().starts_with(b"\x89PNG"));
 }
+
+#[test]
+fn history_png_bakes_mosaic_and_never_includes_the_raw_crop() {
+    use kakitashi_platform::image::Image;
+    let mut s = session();
+    s.save_image = true;
+    let r = s.region.unwrap();
+    s.source.fill(
+        Rect {
+            x: 160,
+            y: 170,
+            w: 2,
+            h: 2,
+        },
+        0,
+    );
+    let (x, y) = (160 - r.x, 170 - r.y);
+    let i = ((y * r.w + x) * 4) as usize;
+    s.command(Command::Select(Tool::Mosaic));
+    s.down(null_mut(), Point(140, 140), false);
+    s.motion(Point(320, 310));
+    s.up(Point(320, 310));
+    assert!(matches!(
+        s.copy_step(false, |_| Attempt::Done, || panic!()),
+        Action::Copied
+    ));
+    let result = Image::decode(&s.baked.unwrap()).unwrap();
+    assert_eq!((result.w, result.h), (r.w, r.h));
+    assert_ne!(&result.pixels[i..i + 3], &[0, 0, 0]);
+    assert_eq!(s.source.rgb(Point(160, 170)), Some([0, 0, 0]));
+}

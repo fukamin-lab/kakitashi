@@ -861,13 +861,17 @@ impl App {
                 if self.toggle_history(self.host.owner).is_err() {
                     self.host.flash("履歴の設定または整理に失敗しました。");
                 }
+                self.refresh_history();
             }
             7 => {
                 if self.show_history().is_err() {
                     self.host.flash("履歴を開けませんでした。");
                 }
             }
-            3 => self.reload(),
+            3 => {
+                self.reload();
+                self.refresh_history();
+            }
             4 => {
                 if resident::remember_quit().is_err() {
                     notice("終了状態を保存できません。定期起動で再開する可能性があります。");

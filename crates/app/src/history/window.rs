@@ -260,6 +260,7 @@ impl Window {
             return true;
         }
         unsafe {
+            self.pressed = None;
             ShowWindow(self.hwnd, SW_HIDE);
             self.hidden = IsWindowVisible(self.hwnd) == 0;
             self.hidden && DwmFlush() >= 0
@@ -268,12 +269,21 @@ impl Window {
     pub(crate) fn restore(&mut self) {
         if self.hidden {
             self.hidden = false;
+            self.received();
+            unsafe {
+                PostMessageW(self.hwnd, UPDATE, 0, 0);
+            }
             unsafe {
                 ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
             }
         }
     }
     fn refresh(&mut self, entries: Vec<Entry>) {
+        self.pressed = None;
+        let prior = self.entries.get(self.selected);
+        if let Some(i) = entries.iter().position(|e| Some(e) == prior) {
+            self.selected = i;
+        }
         self.entries = entries;
         self.selected = self.selected.min(self.entries.len().saturating_sub(1));
         self.cache.clear();
@@ -486,7 +496,9 @@ impl Window {
                 }
                 button(d(213), y, d(152), Act::Folder, "フォルダーで見る");
             }
-            button(d(373), y, d(76), Act::Delete(false), "削除");
+            if self.visible.contains(&self.selected) {
+                button(d(373), y, d(76), Act::Delete(false), "削除");
+            }
             button(w - d(139), y, d(127), Act::Clear, "すべて削除…");
         }
         self.hits = hits;
@@ -508,16 +520,22 @@ impl Window {
             CLOSED => return Some(Act::Close),
             UPDATE => {}
             LOADED => self.received(),
-            WM_MOUSEWHEEL => self.scroll -= ((m.wParam >> 16) as i16 as i32) * 2,
+            WM_MOUSEWHEEL => {
+                self.pressed = None;
+                self.scroll -= ((m.wParam >> 16) as i16 as i32) * 2;
+            }
             WM_LBUTTONDOWN => {
                 self.pressed = hit;
                 return None;
             }
             WM_LBUTTONUP => return self.pressed.take().filter(|&a| hit == Some(a)),
             WM_KEYDOWN => {
+                self.pressed = None;
                 let offset = match m.wParam as u16 {
                     VK_ESCAPE => return Some(Act::Close),
-                    VK_DELETE if m.lParam & (1 << 30) == 0 && !self.entries.is_empty() => {
+                    VK_DELETE
+                        if m.lParam & (1 << 30) == 0 && self.visible.contains(&self.selected) =>
+                    {
                         return Some(Act::Delete(unsafe { GetKeyState(VK_SHIFT as _) < 0 }));
                     }
                     VK_LEFT => -1,
@@ -778,4 +796,93 @@ fn hundred_entries_scroll_by_date_and_load_visible_rows_only() {
         assert!((1..=16).contains(&visible(0)));
         assert!((1..=16).contains(&visible(g.height - 480)));
     }
+}
+
+#[test]
+#[ignore = "release: hidden Win32 window with 100 synthetic PNGs, no desktop capture"]
+fn history_100_hidden() {
+    use std::hash::{BuildHasher, RandomState};
+    let dir = std::env::temp_dir().join(format!(
+        "kakitashi-browser-{:x}",
+        RandomState::new().hash_one(97)
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    let vault = Vault::new(&dir, Default::default());
+    let bytes = {
+        let src = Surface::new(1920, 1080).unwrap();
+        src.fill(
+            Rect {
+                x: 0,
+                y: 0,
+                w: 1920,
+                h: 1080,
+            },
+            0x30241b,
+        );
+        let font = Font::new(22);
+        for i in 0..34 {
+            src.label(
+                Point(50, i * 30),
+                &font,
+                0xffffff,
+                &format!("Synthetic row {i:02}"),
+            );
+        }
+        kakitashi_platform::clipboard::Clipboard::image(&src)
+            .unwrap()
+            .1
+    };
+    vault.save(&bytes).unwrap();
+    let entry = vault.list().unwrap().pop().unwrap();
+    let salt = u16::from_str_radix(&entry.name()[20..24], 16).unwrap();
+    for offset in 1..100 {
+        let i = salt.wrapping_add(offset);
+        std::fs::write(
+            entry
+                .path()
+                .unwrap()
+                .with_file_name(format!("{}-{i:04x}.png", &entry.name()[..19])),
+            &bytes,
+        )
+        .unwrap();
+    }
+    let items = vault.list().unwrap();
+    assert_eq!(items.len(), 100);
+    let report = |stage: &str| {
+        println!("idle {stage}");
+        std::thread::sleep(Duration::from_millis(400));
+    };
+    report("before");
+    let start = Instant::now();
+    let mut w = Window::create(items).unwrap();
+    w.paint(false, false);
+    let first = start.elapsed();
+    assert_eq!(unsafe { IsWindowVisible(w.hwnd) }, 0);
+    let mut worst = Duration::ZERO;
+    for i in [0, 40, 99, 0] {
+        w.selected = i;
+        let start = Instant::now();
+        w.paint(false, true);
+        worst = worst.max(start.elapsed());
+        assert!(w.visible.contains(&i));
+        while w.cache.len() != w.visible.len() {
+            std::thread::sleep(Duration::from_millis(5));
+            w.received();
+            assert!(start.elapsed() < Duration::from_secs(20));
+        }
+        assert!(w.cache.values().all(Option::is_some));
+        let t = Instant::now();
+        w.paint(false, false);
+        worst = worst.max(t.elapsed());
+    }
+    println!(
+        "first={first:?} slowest_paint={worst:?} visible={} png_bytes={}",
+        w.visible.len(),
+        bytes.len()
+    );
+    report("open");
+    assert!(w.hide());
+    drop(w);
+    std::thread::sleep(Duration::from_millis(350));
+    report("closed");
 }

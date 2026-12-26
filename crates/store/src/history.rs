@@ -112,7 +112,7 @@ fn plain(p: &Path) -> io::Result<fs::Metadata> {
     Ok(m)
 }
 fn directory(p: &Path) -> io::Result<()> {
-    for path in p.ancestors() {
+    for path in p.ancestors().collect::<Vec<_>>().into_iter().rev() {
         if !plain(path)?.is_dir() {
             return Err(io::ErrorKind::NotADirectory.into());
         }
@@ -242,6 +242,8 @@ impl Vault {
     }
     pub fn save(&self, png: &[u8]) -> io::Result<()> {
         self.ensure()?;
+        // Refuse a linked entry before writing any new image data.
+        self.scan()?;
         let time = stamp(&now());
         for _ in 0..16 {
             let id = RandomState::new().hash_one(&time) as u16;

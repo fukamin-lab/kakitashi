@@ -28,3 +28,8 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_UI_HiDpi", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
 ] }
+
+# Keep the GUI and the on-demand history decoder in the single-exe budget.
+# Capture, rendering, PNG and native recording code keep their own optimizations.
+[profile.release.package.kakitashi]
+opt-level = "s"
