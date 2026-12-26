@@ -2,10 +2,12 @@
 //! One channel per panel. An old notification can only poll the current
 //! receiver, never deliver data to a newer capture or a second search.
 mod panel;
+mod probe;
 mod text;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
     Qr,
+    Inspect,
     Ocr,
 }
 enum Output {
@@ -143,6 +145,7 @@ impl Job {
         let region = if panel.whole { None } else { s.region };
         let kind = panel.kind;
         let planes = match kind {
+            Kind::Inspect => return Err(Status::Error),
             Kind::Qr => planes(s, region).ok_or(Status::Error)?,
             Kind::Ocr => {
                 let p = text::plane(s, panel.whole).ok_or(Status::Error)?;
@@ -159,6 +162,7 @@ impl Job {
             .name("reader".into())
             .spawn(move || {
                 let result = match kind {
+                    Kind::Inspect => Err(Status::Error),
                     Kind::Qr => process
                         .run(&planes, region)
                         .map(Output::Qr)
@@ -182,6 +186,7 @@ pub struct Panel {
     limit: Duration,
     tiles: usize,
     recognized: Option<String>,
+    sample: Option<probe::Sample>,
     whole: bool,
     started: Instant,
     job: Option<Job>,
@@ -200,6 +205,7 @@ impl Panel {
             tiles: 0,
             recognized: None,
             whole,
+            sample: None,
             started: Instant::now(),
             job: None,
             results: None,
@@ -232,6 +238,9 @@ impl Panel {
         }
     }
     fn text(&self, index: usize) -> Option<&str> {
+        if let Some(s) = &self.sample {
+            return s.values.get(index).map(String::as_str);
+        }
         if self.kind == Kind::Ocr {
             return self
                 .recognized
@@ -327,7 +336,9 @@ impl App {
                 self.record(panel.finish(Err(Status::Cancelled)), None);
             }
             self.record(
-                if panel.kind == Kind::Ocr {
+                if panel.kind == Kind::Inspect {
+                    Event::InspectClosed
+                } else if panel.kind == Kind::Ocr {
                     Event::OcrClosed
                 } else {
                     Event::QrClosed
@@ -360,6 +371,7 @@ impl App {
         s.reader = Some(panel);
         self.record(
             match kind {
+                Kind::Inspect => return,
                 Kind::Qr => Event::QrStart { whole },
                 Kind::Ocr => Event::OcrStart { whole, tiles },
             },
@@ -402,6 +414,11 @@ impl App {
             "文字をコピーできませんでした。もう一度お試しください。"
         };
         panel.pressed = None;
+        if panel.kind == Kind::Inspect {
+            self.record(Event::InspectCopyFailed, None);
+            self.action(Action::Refresh);
+            return;
+        }
         let ocr = panel.kind == Kind::Ocr;
         self.record(
             if ocr && open {
@@ -432,15 +449,20 @@ impl App {
         }
     }
     fn reader_done(&mut self, open: bool) {
-        let ocr = self.session.as_ref().unwrap().reader.as_ref().unwrap().kind == Kind::Ocr;
+        let kind = self.session.as_ref().unwrap().reader.as_ref().unwrap().kind;
+        let ocr = kind == Kind::Ocr;
         self.drop_reader();
         let s = self.session.as_mut().unwrap();
         if !s.has_history() {
-            self.cancel(match (ocr, open) {
-                (true, true) => End::OcrOpened,
-                (true, false) => End::OcrCopied,
-                (false, true) => End::QrOpened,
-                (false, false) => End::QrCopied,
+            self.cancel(if kind == Kind::Inspect {
+                End::InspectCopied
+            } else {
+                match (ocr, open) {
+                    (true, true) => End::OcrOpened,
+                    (true, false) => End::OcrCopied,
+                    (false, true) => End::QrOpened,
+                    (false, false) => End::QrCopied,
+                }
             });
         } else if open {
             s.suspend();
@@ -455,7 +477,9 @@ impl App {
             );
         } else {
             self.record(
-                if ocr {
+                if kind == Kind::Inspect {
+                    Event::InspectCopied
+                } else if ocr {
                     Event::OcrCopied
                 } else {
                     Event::QrCopied
@@ -520,8 +544,13 @@ impl App {
         }
     }
     pub(super) fn reader_input(&mut self, msg: &MSG) -> bool {
-        let panel = self.session.as_mut().unwrap().reader.as_mut().unwrap();
+        let s = self.session.as_mut().unwrap();
+        let panel = s.reader.as_mut().unwrap();
         let p = Point(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32);
+        if panel.adjust(msg, p, &s.source) {
+            self.action(Action::Refresh);
+            return true;
+        }
         if let Some(button) = panel.input(msg, p) {
             if self.host.foreground() {
                 self.click_reader(button);

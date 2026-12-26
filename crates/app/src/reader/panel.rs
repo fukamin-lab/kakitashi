@@ -207,7 +207,7 @@ impl Layout {
     }
 }
 
-fn anchor(screen: Rect, r: Rect, w: i32, h: i32, gap: i32) -> Rect {
+pub(super) fn anchor(screen: Rect, r: Rect, w: i32, h: i32, gap: i32) -> Rect {
     let right = screen.x + screen.w;
     let bottom = screen.y + screen.h;
     let x = r.x + (r.w - w) / 2;

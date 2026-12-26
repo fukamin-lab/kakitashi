@@ -371,3 +371,40 @@ fn exercise_sessions(recognize: bool) {
     println!("10 sessions, {samples} UI samples, worst {worst:?}");
     assert!(worst <= Duration::from_millis(50));
 }
+
+#[test]
+fn pick_is_a_preview_with_pixel_nudging_and_no_mark() {
+    let mut s = session();
+    let p = Point(160, 180);
+    s.source.fill(
+        Rect {
+            x: p.0,
+            y: p.1,
+            w: 1,
+            h: 1,
+        },
+        0x30241b,
+    );
+    s.aiming = Some(p);
+    assert!(matches!(s.down(null_mut(), p, false), Action::Refresh));
+    s.paint();
+    let panel = s.reader.as_mut().unwrap();
+    assert_eq!(panel.text(0), Some("#1B2430"));
+    assert_eq!(panel.text(1), Some("rgb(27, 36, 48)"));
+    assert!(panel.copy.is_none());
+    let msg = MSG {
+        message: WM_KEYDOWN,
+        wParam: VK_RIGHT as _,
+        ..Default::default()
+    };
+    assert!(panel.adjust(&msg, p, &s.source));
+    assert_ne!(panel.text(0), Some("#1B2430"));
+    assert!(!s.has_history());
+    s.reader = None;
+    s.aiming = Some(p);
+    assert!(matches!(s.escape(false, false), Action::Refresh));
+    assert!(matches!(
+        s.escape(false, false),
+        Action::Cancel(End::Escape)
+    ));
+}

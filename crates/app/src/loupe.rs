@@ -194,6 +194,42 @@ fn reticle(view: &Surface, source: &Surface, l: &Layout) {
         }
     }
 }
+pub fn detail(v: &Surface, source: &Surface, p: Point, top: Point, size: i32) {
+    let (w, h) = source.size();
+    let zoom = (size / SIDE).max(1);
+    let wanted = Rect {
+        x: p.0 - SIDE / 2,
+        y: p.1 - SIDE / 2,
+        w: SIDE,
+        h: SIDE,
+    };
+    if let Some(sample) = intersection(wanted, Rect { x: 0, y: 0, w, h }) {
+        let dest = top.offset((sample.x - wanted.x) * zoom, (sample.y - wanted.y) * zoom);
+        let Point(x, y) = top.offset(SIDE / 2 * zoom, SIDE / 2 * zoom);
+        reticle(
+            v,
+            source,
+            &Layout {
+                panel: Rect {
+                    x: top.0 - 2,
+                    y: top.1 - 2,
+                    w: SIDE * zoom + 4,
+                    h: SIDE * zoom + 4,
+                },
+                sample,
+                dest,
+                center: Rect {
+                    x,
+                    y,
+                    w: zoom,
+                    h: zoom,
+                },
+                zoom,
+                border: 1,
+            },
+        );
+    }
+}
 pub fn hex([r, g, b]: [u8; 3]) -> String {
     format!("#{r:02X}{g:02X}{b:02X}")
 }

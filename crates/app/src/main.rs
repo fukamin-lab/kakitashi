@@ -146,7 +146,7 @@ fn needs_return(paused: bool, state: WindowState) -> bool {
 fn active_capture(s: &mut Session, source: Event, state: WindowState) -> Action {
     if !matches!(source, Event::Hotkey) || needs_return(s.paused, state) {
         Action::RequestReturn
-    } else if s.edit.is_some() || s.pending() || s.reader.is_some() {
+    } else if s.edit.is_some() || s.pending() || s.reader.is_some() || s.aiming.is_some() {
         Action::Wait
     } else {
         // The corner button's command also rejects missing crops and drags.
@@ -918,6 +918,9 @@ impl App {
             return false;
         }
         let p = Point(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32);
+        if s.aiming.is_some() && msg.message == WM_KEYDOWN && matches!(key, VK_RETURN | VK_C) {
+            return true;
+        }
         let a = match msg.message {
             WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => s.down(h, p, msg.message == WM_LBUTTONDBLCLK),
             WM_MOUSEMOVE => {

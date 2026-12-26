@@ -420,6 +420,13 @@ impl Session {
                 Some(selection::expand(r, -selection::MARGIN)),
             ));
         }
+        if let Some(panel) = &mut self.reader
+            && let Some(rects) = panel.inspect(v, &self.source, self.bounds)
+        {
+            self.reader_damage = rects;
+            damage.extend_from_slice(&self.reader_damage);
+            return damage;
+        }
         if let (Some(panel), Some(region)) = (&mut self.reader, self.region) {
             self.reader_damage = panel.paint(v, self.bounds, region);
             damage.extend_from_slice(&self.reader_damage);
@@ -476,6 +483,10 @@ impl Session {
         }
         if self.dragging() {
             return Action::Wait;
+        }
+        if self.aiming.take().is_some() && !self.over_controls(p) {
+            self.reader = crate::reader::Panel::picked(&self.source, p);
+            return Action::Refresh;
         }
         let Some(r) = self.region else {
             if let Some(bar) = self.mode_bar()
@@ -616,6 +627,9 @@ impl Session {
         // Holding Esc must not cancel the EDIT and then discard the draft.
         if repeated {
             return Action::Wait;
+        }
+        if self.aiming.take().is_some() {
+            return Action::Refresh;
         }
         // EDIT is the only transient editor. The original mark stays in the
         // document until finish_edit commits a replacement.
