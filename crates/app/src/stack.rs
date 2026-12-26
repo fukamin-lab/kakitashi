@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A shot enters the in-memory queue only after clipboard publication succeeds.
+use super::*;
+use kakitashi_platform::image::Image;
+pub(super) mod band;
 use std::time::{Duration, Instant};
 
 const LIMIT: usize = 20;
@@ -10,6 +13,7 @@ struct Shot {
     png: Vec<u8>,
     sent: bool,
     id: u64,
+    thumb: std::cell::OnceCell<Option<Image>>,
 }
 
 #[derive(Default)]
@@ -18,9 +22,40 @@ pub(super) struct Stack {
     previous: Vec<Shot>,
     last: Option<Instant>,
     serial: u64,
+    pub(super) anchor: Point,
+    chosen: Option<u64>,
 }
 
+impl Shot {
+    fn thumbnail(&self) -> Option<&Image> {
+        self.thumb
+            .get_or_init(|| Some(Image::decode(&self.png)?.fit(320, 180)))
+            .as_ref()
+    }
+}
 impl Stack {
+    fn next(&self) -> Option<usize> {
+        self.items
+            .iter()
+            .position(|s| Some(s.id) == self.chosen && !s.sent)
+            .or_else(|| self.items.iter().position(|s| !s.sent))
+    }
+    fn pick(&mut self, i: usize) {
+        if let Some(s) = self.items.get_mut(i) {
+            s.sent = false;
+            self.chosen = Some(s.id);
+        }
+    }
+    fn join(&mut self) {
+        self.previous.append(&mut self.items);
+        self.items = std::mem::take(&mut self.previous);
+        self.chosen = None;
+    }
+    fn visible(&self, now: Instant) -> bool {
+        self.items.len() >= 2
+            && (self.remaining() > 0 || self.last.is_some_and(|t| now.duration_since(t) < GAP))
+    }
+
     fn remaining(&self) -> usize {
         self.items.iter().filter(|s| !s.sent).count()
     }
@@ -85,6 +120,7 @@ impl Stack {
             png,
             sent: false,
             id: self.serial,
+            thumb: Default::default(),
         });
         self.last = Some(now);
         true

@@ -282,6 +282,7 @@ fn activation_step(
 struct App {
     history: history::History,
     stack: stack::Stack,
+    band: Option<stack::band::Band>,
     host: Host,
     path: Option<PathBuf>,
     binding: Option<Hotkey>,
@@ -392,6 +393,12 @@ impl App {
             let action = active_capture(s, source, self.host.state());
             self.record(source, None);
             self.action(action);
+            return;
+        }
+        if let Some(b) = &mut self.band
+            && !b.hide()
+        {
+            self.host.flash("帯を隠せないため撮影を中止しました。");
             return;
         }
         if let Some(win) = &mut self.history.window
@@ -738,6 +745,10 @@ impl App {
                 self.action(next);
             }
             Action::Copied => {
+                if let Some(r) = s.region {
+                    self.stack.anchor =
+                        Point(s.bounds.x + r.x + r.w / 2, s.bounds.y + r.y + r.h / 2);
+                }
                 let data = s.baked.take();
                 self.cancel(End::Copied);
                 if let Some(png) = data {
@@ -1056,6 +1067,7 @@ impl App {
                 {
                     win.restore();
                 }
+                self.sync_band();
                 match GetMessageW(&mut msg, null_mut(), 0, 0) {
                     0 => break, // WM_QUIT
                     -1 => {
@@ -1086,7 +1098,8 @@ impl App {
                         continue;
                     }
                 }
-                if self.history_event(&msg)
+                if self.band_message(&msg)
+                    || self.history_event(&msg)
                     || self.result_message(&msg)
                     || self.recording_message(&msg)
                     || self.opening(&msg)
@@ -1188,6 +1201,7 @@ fn main() {
         Ok(Some(host)) => App {
             history: Default::default(),
             stack: Default::default(),
+            band: None,
             host,
             path: None,
             binding: None,
