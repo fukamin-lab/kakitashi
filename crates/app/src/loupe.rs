@@ -159,10 +159,19 @@ impl Loupe {
         source: &Surface,
         p: Point,
         selection: Option<Rect>,
+        scale: Option<i32>,
     ) -> Option<Rect> {
         let (w, h) = source.size();
         let canvas = Rect { x: 0, y: 0, w, h };
-        let l = Layout::new(intersection(self.screen, canvas)?, canvas, p, self.dpi)?;
+        let screen = intersection(self.screen, canvas)?;
+        let extra = selection
+            .zip(scale.filter(|&d| d != 96))
+            .map(|(r, d)| logical(r.w, r.h, d));
+        let l = if extra.is_some() {
+            Layout::place(screen, canvas, p, self.dpi, 48)?
+        } else {
+            Layout::new(screen, canvas, p, self.dpi)?
+        };
         reticle(view, source, &l);
         let b = l.border;
         let label = match selection {
@@ -176,10 +185,44 @@ impl Loupe {
             y + (px(24, self.dpi) - th) / 2,
         );
         view.label(at, &self.font, TEXT, &label);
+        if let Some(extra) = extra {
+            fitted(view, &extra, l.panel, y + px(24, self.dpi), self.dpi);
+        }
         Some(l.panel)
     }
 }
 
+pub fn logical(w: i32, h: i32, dpi: i32) -> String {
+    let value = |n: i32| {
+        let number = format!("{:.1}", n as f64 * 96.0 / dpi as f64);
+        number.trim_end_matches(".0").to_string()
+    };
+    format!(
+        "論理 {} × {}（{}％）",
+        value(w),
+        value(h),
+        (dpi * 100 + 48) / 96
+    )
+}
+fn fitted(v: &Surface, text: &str, panel: Rect, y: i32, dpi: i32) {
+    for size in (1..=px(12, dpi)).rev() {
+        let font = Font::new(size);
+        let Point(w, h) = v.measure(&font, text);
+        if w <= panel.w - px(8, dpi) {
+            v.label(
+                Point(panel.x + (panel.w - w) / 2, y + (px(24, dpi) - h) / 2),
+                &font,
+                TEXT,
+                text,
+            );
+            break;
+        }
+    }
+}
+pub fn scale(bounds: Rect, a: Point, b: Point) -> Option<i32> {
+    let dpi = monitor_at(bounds, a)?.1;
+    (monitor_at(bounds, b)?.1 == dpi).then_some(dpi)
+}
 fn reticle(view: &Surface, source: &Surface, l: &Layout) {
     let b = l.border;
     view.fill(l.panel, 0);
@@ -289,6 +332,32 @@ fn frozen_bgra_ignores_alpha_and_display_overlay() {
 mod tests {
     use super::*;
     #[test]
+    fn logical_footer_is_conditional_and_fits() {
+        assert_eq!(logical(3840, 1080, 120), "論理 3072 × 864（125％）");
+        assert_eq!(logical(100, 11, 144), "論理 66.7 × 7.3（150％）");
+        let r = Rect {
+            x: 0,
+            y: 0,
+            w: 900,
+            h: 700,
+        };
+        let p = Point(4, 5);
+        let source = Surface::new(r.w, r.h).unwrap();
+        for dpi in [96, 120, 144] {
+            let v = Surface::new(r.w, r.h).unwrap();
+            let lens = Loupe::new(r, dpi);
+            let old = lens.paint(&v, &source, p, Some(r), None);
+            let before = v.pixels();
+            let new = lens.paint(&v, &source, p, Some(r), Some(dpi));
+            if dpi == 96 {
+                assert_eq!(new, old);
+                assert!(v.pixels() == before);
+            } else {
+                assert_eq!(new.unwrap().h - old.unwrap().h, px(24, dpi));
+            }
+        }
+    }
+    #[test]
     fn flips_within_each_monitor_and_never_covers_cursor() {
         let desktop = Rect {
             x: 0,
@@ -356,7 +425,10 @@ mod tests {
         ] {
             let l = Layout::new(screen, screen, p, dpi).unwrap();
             let lens = Loupe::new(screen, dpi);
-            assert_eq!(lens.paint(&view, &source, p, Some(screen)), Some(l.panel));
+            assert_eq!(
+                lens.paint(&view, &source, p, Some(screen), None),
+                Some(l.panel)
+            );
             let result = view.pixels();
             let read = |x: i32, y: i32| {
                 let i = ((y * 800 + x) * 4) as usize;

@@ -440,10 +440,21 @@ impl Session {
             if !self.loupe.as_ref().is_some_and(|lens| lens.on_monitor(p)) {
                 self.loupe = monitor_at(self.bounds, p).map(|(rect, dpi)| Loupe::new(rect, dpi));
             }
-            self.floating = self
-                .loupe
-                .as_ref()
-                .and_then(|lens| lens.paint(v, &self.source, p, current));
+            self.floating = self.loupe.as_ref().and_then(|lens| {
+                lens.paint(
+                    v,
+                    &self.source,
+                    p,
+                    current,
+                    current.and_then(|r| {
+                        crate::loupe::scale(
+                            self.bounds,
+                            Point(r.x, r.y),
+                            Point(r.x + r.w - 1, r.y + r.h - 1),
+                        )
+                    }),
+                )
+            });
         } else if let Some(modes) = self.mode_bar() {
             self.floating = Some(modes.paint(v));
         } else if self.region.is_some() && self.edit.is_none() && !self.hide_bar {
