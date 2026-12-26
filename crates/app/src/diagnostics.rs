@@ -26,6 +26,7 @@ pub enum End {
     Copied,
     QrCopied,
     QrOpened,
+    Recording,
     Exit,
 }
 

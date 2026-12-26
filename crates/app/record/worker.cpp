@@ -198,3 +198,5 @@ extern "C" int record_remux(PCWSTR part, PCWSTR output) noexcept {
         return -1;
     }
 }
+
+#include "controls.h"

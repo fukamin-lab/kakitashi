@@ -9,6 +9,7 @@ use std::time::Instant;
 pub enum Mode {
     Region,
     Scroll,
+    Record,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,7 +18,8 @@ pub enum Drive {
     Manual,
 }
 
-const MODES: [Mode; 2] = [Mode::Region, Mode::Scroll];
+// Enable only with completed file actions and startup recovery (R6).
+const MODES: &[Mode] = &[Mode::Region, Mode::Scroll];
 
 pub struct ModeBar {
     main: Toolbar,
@@ -47,7 +49,7 @@ impl ModeBar {
     }
 
     pub fn new(view: &Surface, screen: Rect, dpi: i32) -> Self {
-        let mut order = MODES.map(Capture).to_vec();
+        let mut order = MODES.iter().copied().map(Capture).collect::<Vec<_>>();
         order.push(Cancel);
         let mut row = Toolbar::wrap(view, screen.w, dpi, &order);
         let center = |w| screen.x + (screen.w - w) / 2;
@@ -81,8 +83,15 @@ impl ModeBar {
                 .draw(v, false, 0, |c| c == ScrollBy(self.drive));
             let row = self.options.bounds;
             area.h = row.y + row.h - area.y;
+        }
+        if self.mode != Mode::Region {
+            let row = area;
             if let Some(tip) = notice_image(
-                "動く部分だけを囲んでください。固定の見出しや入力欄は外します",
+                if self.mode == Mode::Record {
+                    "録画したい部分を囲んでください"
+                } else {
+                    "動く部分だけを囲んでください。固定の見出しや入力欄は外します"
+                },
                 self.screen.w,
                 self.main.dpi,
             ) {

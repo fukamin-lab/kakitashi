@@ -74,6 +74,7 @@ pub enum CopyFailure {
 }
 
 pub enum Action {
+    Record(Rect),
     Scroll { region: Rect, drive: Drive },
     ReadQr,
     Refresh,
@@ -163,7 +164,7 @@ impl Session {
     fn drag_bounds(&self) -> Rect {
         self.modes
             .as_ref()
-            .filter(|m| m.mode == Mode::Scroll)
+            .filter(|m| m.mode != Mode::Region)
             .map_or_else(|| self.full(), |m| m.drag_screen)
     }
     fn preview(&self) -> Option<Mark> {
@@ -481,9 +482,9 @@ impl Session {
             let full = self.full();
             let start = full.clamp(p);
             if let Some(bar) = &mut self.modes
-                && bar.mode == Mode::Scroll
+                && bar.mode != Mode::Region
             {
-                // Anchor the bar once, but constrain each scroll drag to its own monitor.
+                // Anchor the bar once, but constrain each live drag to its own monitor.
                 bar.drag_screen = monitor_at(self.bounds, start)
                     .and_then(|(screen, _)| intersection(screen, full))
                     .filter(|screen| screen.contains(start))
@@ -708,10 +709,17 @@ impl Session {
             }
         } else if let Some(r) = self.selection() {
             if let Some(bar) = &mut self.modes
-                && bar.mode == Mode::Scroll
+                && bar.mode != Mode::Region
             {
                 self.drag.clear();
-                bar.mode = Mode::Region;
+                let mode = std::mem::replace(&mut bar.mode, Mode::Region);
+                if mode == Mode::Record {
+                    return Action::Record(Rect {
+                        x: r.x + self.bounds.x,
+                        y: r.y + self.bounds.y,
+                        ..r
+                    });
+                }
                 return Action::Scroll {
                     region: Rect {
                         x: r.x + self.bounds.x,

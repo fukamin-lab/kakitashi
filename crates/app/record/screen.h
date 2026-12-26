@@ -88,8 +88,10 @@ struct Timer {
 // including during a secure-desktop transition. Never read an uninitialised DIB.
 struct Timeline {
     Time frames = 0, missed = 0, lateSince = -1;
-    std::vector<BYTE> previous;
-    explicit Timeline(Format f) : previous(size_t(f.w) * f.h * 4) {}
+    size_t bytes;
+    std::unique_ptr<BYTE[]> previous;
+    explicit Timeline(Format f)
+        : bytes(size_t(f.w) * f.h * 4), previous(std::make_unique<BYTE[]>(bytes)) {}
     Time next() const { return (frames * second + 29) / 30; }
     void advance(Encoder &e, const BYTE *frame, Time elapsed) {
         Time slot = elapsed * 30 / second;
@@ -99,14 +101,14 @@ struct Timeline {
         if (!late)
             lateSince = -1;
         while (frames < slot) {
-            e.video(previous.data(), frames++);
+            e.video(previous.get(), frames++);
             missed++;
         }
         if (frame)
-            memcpy(previous.data(), frame, previous.size());
+            memcpy(previous.get(), frame, bytes);
         else
             missed++;
-        e.video(previous.data(), frames++);
+        e.video(previous.get(), frames++);
     }
 };
 } // namespace recording

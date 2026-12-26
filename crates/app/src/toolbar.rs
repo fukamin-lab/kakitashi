@@ -37,6 +37,7 @@ fn label(command: Command, pending: bool, width: &str) -> &str {
     match command {
         Capture(Mode::Region) => "範囲",
         Capture(Mode::Scroll) => "スクロール",
+        Capture(Mode::Record) => "録画",
         ScrollBy(Drive::Auto) => "自動",
         ScrollBy(Drive::Manual) => "手動",
         Select(Tool::Pen) => "ペン",
@@ -481,6 +482,10 @@ fn glyph(v: &Surface, command: Command, Point(x, y): Point, dpi: i32, width: i32
         Copy => {
             line(&[(4, 13), (2, 13), (2, 2), (13, 2), (13, 4)]);
             line(&[(7, 7), (18, 7), (18, 18), (7, 18), (7, 7)]);
+        }
+        Capture(Mode::Record) => {
+            line(&[(2, 4), (13, 4), (13, 16), (2, 16), (2, 4)]);
+            line(&[(13, 9), (18, 5), (18, 15), (13, 11)]);
         }
         Capture(Mode::Scroll) => {
             line(&[(10, 2), (10, 18)]);

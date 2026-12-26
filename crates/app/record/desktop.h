@@ -3,6 +3,7 @@
 #include "encoder.h"
 #include <d3d11.h>
 #include <dxgi1_2.h>
+#include <memory>
 #pragma comment(lib, "d3d11")
 namespace recording {
 struct Desktop {
@@ -11,7 +12,7 @@ struct Desktop {
     ComPtr<IDXGIOutputDuplication> output;
     ComPtr<ID3D11Texture2D> stage;
     D3D11_BOX box{};
-    std::vector<BYTE> clean;
+    std::unique_ptr<BYTE[]> clean;
     bool init(RECT r, Format f) {
         ComPtr<IDXGIDevice> dx;
         ComPtr<IDXGIAdapter> adapter;
@@ -51,7 +52,7 @@ struct Desktop {
         ComPtr<IDXGIResource> resource;
         HRESULT hr = output->AcquireNextFrame(8, &info, &resource);
         if (hr == DXGI_ERROR_WAIT_TIMEOUT) {
-            if (clean.empty())
+            if (!clean)
                 return false;
         } else {
             if (FAILED(hr))
@@ -63,16 +64,17 @@ struct Desktop {
             output->ReleaseFrame();
             if (FAILED(hr))
                 return false;
-            clean.resize(size_t(f.w) * f.h * 4);
+            if (!clean)
+                clean = std::make_unique<BYTE[]>(size_t(f.w) * f.h * 4);
             D3D11_MAPPED_SUBRESOURCE map{};
             if (FAILED(context->Map(stage.Get(), 0, D3D11_MAP_READ, 0, &map)))
                 return false;
             for (UINT y = 0; y < f.h; y++)
-                memcpy(clean.data() + y * f.w * 4, static_cast<BYTE *>(map.pData) + map.RowPitch * y,
+                memcpy(clean.get() + y * f.w * 4, static_cast<BYTE *>(map.pData) + map.RowPitch * y,
                        f.w * 4);
             context->Unmap(stage.Get(), 0);
         }
-        memcpy(dst, clean.data(), clean.size());
+        memcpy(dst, clean.get(), size_t(f.w) * f.h * 4);
         return true;
     }
 };

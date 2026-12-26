@@ -6,7 +6,6 @@ use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, ShowTrigger, Tra
 mod edit;
 mod loupe;
 mod qr;
-#[allow(dead_code)]
 mod record;
 mod resident;
 mod selection;
@@ -280,6 +279,7 @@ struct App {
     path: Option<PathBuf>,
     binding: Option<Hotkey>,
     brush: Brush,
+    recording: Option<record::ui::Active>,
     session: Option<Session>,
     trace: Trace,
     pending_show: Option<Opening>,
@@ -686,6 +686,7 @@ impl App {
             return;
         };
         match a {
+            Action::Record(area) => self.prepare_recording(area),
             Action::Scroll { region, drive } => {
                 // Entry point for the live capture controller (S2–S4). Never
                 // silently interpret a scroll request as a still-image crop.
@@ -997,13 +998,17 @@ impl App {
                         continue;
                     }
                 }
-                if self.opening(&msg) {
+                if self.recording_message(&msg) || self.opening(&msg) {
                     continue;
                 }
                 if msg.hwnd == self.host.owner {
                     match msg.message {
                         resident::HANDOVER => {
-                            if resident::accept(msg.wParam, msg.lParam, self.session.is_some()) {
+                            if resident::accept(
+                                msg.wParam,
+                                msg.lParam,
+                                self.session.is_some() || self.recording.is_some(),
+                            ) {
                                 break;
                             }
                             continue;
@@ -1083,6 +1088,7 @@ fn main() {
             path: None,
             binding: None,
             brush: Brush::default(),
+            recording: None,
             session: None,
             trace: Trace::default(),
             pending_show: None,

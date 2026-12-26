@@ -132,6 +132,50 @@ fn app_data(folder: &windows_sys::core::GUID) -> io::Result<PathBuf> {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Recording {
+    pub audio_system: bool,
+    pub audio_mic: bool,
+    pub folder: Option<PathBuf>,
+}
+impl Recording {
+    // D23 provisional defaults, not persisted when buttons are toggled.
+    const AUDIO: (bool, bool) = (true, false);
+    pub fn parse(s: &str) -> Self {
+        let table = s
+            .trim_start_matches('\u{feff}')
+            .parse::<toml::Table>()
+            .unwrap_or_default();
+        let item = |name: &str| table.get("record")?.get(name);
+        Self {
+            audio_system: item("audio_system")
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(Self::AUDIO.0),
+            audio_mic: item("audio_mic")
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(Self::AUDIO.1),
+            folder: item("folder")
+                .and_then(toml::Value::as_str)
+                .filter(|p| !p.is_empty())
+                .map(PathBuf::from),
+        }
+    }
+    pub fn default_dir() -> io::Result<PathBuf> {
+        Ok(app_data(&FOLDERID_Videos)?.join("Kakitashi"))
+    }
+}
+#[test]
+fn record_settings_are_independent_and_do_not_retain_session_toggles() {
+    let settings =
+        Recording::parse("[record]\naudio_system=false\naudio_mic=true\nfolder='D:\\video'");
+    assert!(!settings.audio_system && settings.audio_mic && settings.folder.is_some());
+    assert_eq!(
+        Recording::parse(DEFAULT),
+        Recording::parse("[record]\naudio_mic='bad'")
+    );
+    assert_eq!(Recording::parse("invalid"), Recording::parse(DEFAULT));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -12,6 +12,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use windows_sys::Win32::Foundation::{RECT, SYSTEMTIME};
+pub mod ui;
 pub const ARG: &str = "--record-worker";
 unsafe extern "C" {
     fn record_encode(rect: RECT, folder: *const u16, scratch: *const u16, part: *const u16) -> i32;
@@ -280,7 +281,14 @@ impl Worker {
         if cmd == b'B' {
             fs::write(self.job.dir.join("start"), stamp())?;
         }
-        self.child.stdin.as_mut().unwrap().write_all(&[cmd])
+        self.child
+            .stdin
+            .as_mut()
+            .ok_or(io::ErrorKind::BrokenPipe)?
+            .write_all(&[cmd])
+    }
+    pub fn disconnect(&mut self) {
+        self.child.stdin.take();
     }
     pub fn pump(&mut self) -> Option<i32> {
         while let Ok(v) = self.updates.try_recv() {

@@ -2,8 +2,8 @@
 #pragma once
 #include "encoder.h"
 #include <audioclient.h>
+#include <memory>
 #include <mmdeviceapi.h>
-#include <string>
 
 namespace recording {
 inline Time clock100() {
@@ -63,7 +63,8 @@ struct Input {
     Ring ring;
     ComPtr<IAudioClient> client;
     ComPtr<IAudioCaptureClient> capture;
-    std::wstring device;
+    using DeviceId = std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)>;
+    DeviceId device{nullptr, CoTaskMemFree};
     Time nextCheck = 0, openedAt = 0;
     DeviceStatus status = DeviceStatus::Off;
     int peak = 0;
@@ -72,7 +73,7 @@ struct Input {
             client->Stop();
         client.Reset();
         capture.Reset();
-        device.clear();
+        device.reset();
         nextCheck = 0;
         peak = 0;
         status = DeviceStatus::Off;
@@ -93,10 +94,9 @@ struct Input {
             CHECK(devices->GetDefaultAudioEndpoint(mic ? eCapture : eRender, eConsole, &endpoint));
             LPWSTR id = nullptr;
             CHECK(endpoint->GetId(&id));
-            std::wstring name(id);
-            CoTaskMemFree(id);
-            if (device != name) {
-                bool changed = !device.empty();
+            DeviceId name{id, CoTaskMemFree};
+            if (!device || wcscmp(device.get(), name.get()) != 0) {
+                bool changed = bool(device);
                 close();
                 CHECK(endpoint->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, &client));
                 WAVEFORMATEX format{WAVE_FORMAT_PCM, 2, 48000, 192000, 4, 16, 0};
@@ -106,7 +106,7 @@ struct Input {
                 CHECK(client->GetService(IID_PPV_ARGS(&capture)));
                 openedAt = clock100();
                 CHECK(client->Start());
-                device = name;
+                device = std::move(name);
                 status = changed ? DeviceStatus::Changed : DeviceStatus::On;
             } else
                 status = DeviceStatus::On;
