@@ -166,6 +166,9 @@ impl Clipboard {
         ])) // CF_UNICODETEXT
     }
     pub fn prepare(surface: &Surface) -> Option<Self> {
+        Self::image(surface).map(|p| p.0)
+    }
+    pub fn image(surface: &Surface) -> Option<(Self, Vec<u8>)> {
         let (w, h) = surface.size();
         let data = surface.try_pixels()?;
         let format = |name: &str| unsafe { RegisterClipboardFormatW(wide(name).as_ptr()) };
@@ -174,8 +177,9 @@ impl Clipboard {
         let exclude = Block::new(format("CanUploadToCloudClipboard"), &0u32.to_le_bytes())?;
         let v5 = Block::new(17, &dib(w, h, &data, true)?)?;
         let legacy = Block::new(8, &dib(w, h, &data, false)?)?;
-        let png = Block::new(format("PNG"), &encode(w, h, data)?)?;
-        Some(Self(vec![exclude, png, v5, legacy]))
+        let bytes = encode(w, h, data)?;
+        let png = Block::new(format("PNG"), &bytes)?;
+        Some((Self(vec![exclude, png, v5, legacy]), bytes))
     }
     /// # Safety
     /// owner is the live, hidden top-level window on the UI thread.

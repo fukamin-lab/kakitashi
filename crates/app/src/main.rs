@@ -4,6 +4,7 @@
 mod diagnostics;
 use diagnostics::{End, Event, Foreground, ShowBranch, ShowStop, ShowTrigger, Trace};
 mod edit;
+mod history;
 mod loupe;
 mod ocr;
 mod reader;
@@ -278,6 +279,7 @@ fn activation_step(
 }
 
 struct App {
+    history: history::History,
     host: Host,
     path: Option<PathBuf>,
     binding: Option<Hotkey>,
@@ -354,6 +356,7 @@ impl App {
             .as_ref()
             .and_then(|p| fs::read_to_string(p).ok())
             .unwrap_or_default();
+        self.history_load(&input);
         self.brush = Brush::parse(&input);
         let (key, valid) = requested_key(&input, self.binding);
         let owner = self.host.owner;
@@ -711,6 +714,7 @@ impl App {
             Action::Wait => {}
             Action::Copy | Action::RetryCopy => {
                 let owner = self.host.owner;
+                s.save_image = self.host.saving;
                 let next = s.copy_step(
                     matches!(a, Action::RetryCopy),
                     |clip| unsafe { clip.publish(owner) },
@@ -718,7 +722,13 @@ impl App {
                 );
                 self.action(next);
             }
-            Action::Copied => self.cancel(End::Copied),
+            Action::Copied => {
+                let data = s.baked.take();
+                self.cancel(End::Copied);
+                if data.is_some() && !self.history.schedule(self.host.owner, data) {
+                    self.history_report(true, false);
+                }
+            }
             Action::CopyFailed(reason) => {
                 self.keep_draft(PauseReason::CopyFailed, Event::CopyFailed(reason))
             }
@@ -832,6 +842,11 @@ impl App {
                             SW_SHOWNORMAL,
                         );
                     }
+                }
+            }
+            6 => {
+                if self.toggle_history(self.host.owner).is_err() {
+                    self.host.flash("履歴の設定または整理に失敗しました。");
                 }
             }
             3 => self.reload(),
@@ -998,6 +1013,7 @@ impl App {
     fn run(&mut self) {
         self.reload();
         self.results.discover(self.host.owner);
+        self.history.schedule(self.host.owner, None);
         let mut last_eisu = None;
         let mut msg = MSG::default();
         unsafe {
@@ -1037,6 +1053,10 @@ impl App {
                 }
                 if msg.hwnd == self.host.owner {
                     match msg.message {
+                        history::SAVED => {
+                            self.history_report(msg.wParam != 0, msg.lParam != 0);
+                            continue;
+                        }
                         resident::HANDOVER => {
                             if resident::accept(
                                 msg.wParam,
@@ -1124,6 +1144,7 @@ fn main() {
     }
     match resident::start() {
         Ok(Some(host)) => App {
+            history: Default::default(),
             host,
             path: None,
             binding: None,

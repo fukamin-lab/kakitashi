@@ -68,6 +68,8 @@ pub struct Session {
     retry: Option<(Clipboard, u8)>,
     // Once the user asked for output, even a bare selection is worth retrying.
     copy_started: bool,
+    pub save_image: bool,
+    pub baked: Option<Vec<u8>>,
     pub paused: bool,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,6 +144,8 @@ impl Session {
             hide_bar: false,
             retry: None,
             copy_started: false,
+            save_image: false,
+            baked: None,
             paused: false,
         })
     }
@@ -210,7 +214,7 @@ impl Session {
             })
             .then_some(layer)
     }
-    fn output(&self) -> Result<Clipboard, CopyFailure> {
+    fn output(&mut self) -> Result<Clipboard, CopyFailure> {
         if self.paused || self.reader.is_some() || self.edit.is_some() || self.dragging() {
             return Err(CopyFailure::ImageFailed);
         }
@@ -218,7 +222,9 @@ impl Session {
             .region
             .and_then(|r| self.render(r, None))
             .ok_or(CopyFailure::ImageFailed)?;
-        Clipboard::prepare(&image).ok_or(CopyFailure::PrepareFailed)
+        let (clip, png) = Clipboard::image(&image).ok_or(CopyFailure::PrepareFailed)?;
+        self.baked = self.save_image.then_some(png);
+        Ok(clip)
     }
 
     pub fn pending(&self) -> bool {
@@ -793,6 +799,7 @@ impl Session {
         self.ruling = false;
         self.aiming = None;
         self.reader = None;
+        self.baked = None;
         self.retry = None;
         self.paused = true;
     }

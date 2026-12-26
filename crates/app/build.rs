@@ -62,6 +62,7 @@ fn main() {
         .unwrap()
         .as_millis();
     println!("cargo::rustc-env=KAKITASHI_BUILD={build}");
+    println!("cargo::rerun-if-changed=app.manifest");
     println!("cargo::rerun-if-changed=app.rc");
     println!("cargo::rerun-if-changed=../../assets/kakitashi.ico");
     println!("cargo::rerun-if-env-changed=WindowsSdkDir");

@@ -376,3 +376,68 @@ mod tests {
         );
     }
 }
+
+impl Vault {
+    pub fn portable(settings: Option<&Path>) -> bool {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(|p| p.join("data")))
+            .is_some_and(|data| settings.and_then(Path::parent) == Some(&data))
+    }
+    pub fn configured(settings: Option<&Path>, input: &str) -> io::Result<Self> {
+        let dir = super::diagnostic_path(settings)?;
+        Ok(Self::new(dir.parent().unwrap(), Limits::parse(input)))
+    }
+    pub fn state(&self) -> (bool, bool) {
+        let file = self.root.with_file_name("state.toml");
+        if directory(file.parent().unwrap()).is_err() || plain(&file).is_err() {
+            return (false, false);
+        }
+        match fs::read_to_string(file).ok().as_deref() {
+            Some("history_confirmed = true\nhistory_enabled = true\n") => (true, true),
+            Some("history_confirmed = true\nhistory_enabled = false\n") => (false, true),
+            _ => (false, false),
+        }
+    }
+    pub fn enable(&self, on: bool) -> io::Result<()> {
+        let file = self.root.with_file_name("state.toml");
+        directory(file.parent().unwrap())?;
+        if file.try_exists()? {
+            plain(&file)?;
+        }
+        let tmp = file.with_extension(format!("{:016x}.tmp", RandomState::new().hash_one(on)));
+        let mut f = File::create_new(&tmp)?;
+        write!(f, "history_confirmed = true\nhistory_enabled = {on}\n")?;
+        f.sync_all()?;
+        drop(f);
+        if unsafe {
+            MoveFileExW(
+                wide(&tmp).as_ptr(),
+                wide(&file).as_ptr(),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+}
+#[test]
+fn opt_in_is_explicit_and_invalid_state_fails_closed() {
+    let dir = std::env::temp_dir().join(format!(
+        "kakitashi-state-{:x}",
+        RandomState::new().hash_one(9)
+    ));
+    fs::create_dir(&dir).unwrap();
+    let v = Vault::new(&dir, Limits::default());
+    assert_eq!(v.state(), (false, false));
+    v.clean().unwrap();
+    assert!(!v.root.exists());
+    v.enable(true).unwrap();
+    assert_eq!(v.state(), (true, true));
+    v.enable(false).unwrap();
+    assert_eq!(v.state(), (false, true));
+    fs::write(dir.join("state.toml"), "history_enabled = true\n").unwrap();
+    assert_eq!(v.state(), (false, false));
+}

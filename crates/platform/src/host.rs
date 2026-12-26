@@ -261,6 +261,7 @@ fn retention_and_failure_notices_keep_every_character_with_padding() {
 pub struct Host {
     pub owner: HWND,
     pub overlay: HWND,
+    pub saving: bool,
     mutex: HANDLE,
     icon: HICON,
     notice: HWND,
@@ -362,6 +363,7 @@ impl Host {
                 ),
                 notice,
                 notice_view: None,
+                saving: false,
                 escape_registered: false,
             };
             if overlay.is_null() || notice.is_null() || host.icon.is_null() || !host.tray(NIM_ADD) {
@@ -382,7 +384,11 @@ impl Host {
             hIcon: self.icon,
             ..Default::default()
         };
-        let tip = wide("Kakitashi  •  右クリックで設定");
+        let tip = wide(if self.saving {
+            "Kakitashi  •  履歴に残しています"
+        } else {
+            "Kakitashi  •  右クリックで設定"
+        });
         n.szTip[..tip.len()].copy_from_slice(&tip);
         unsafe { Shell_NotifyIconW(action, &n) != 0 }
     }
@@ -394,13 +400,24 @@ impl Host {
             } else {
                 &[
                     (1, "範囲を撮影"),
+                    (6, "履歴に残す"),
                     (2, "設定フォルダーを開く"),
                     (3, "設定を再読み込み"),
                     (4, "終了"),
                 ]
             };
             for &(id, name) in items {
-                AppendMenuW(menu, MF_STRING, id as usize, wide(name).as_ptr());
+                AppendMenuW(
+                    menu,
+                    MF_STRING
+                        | if id == 6 && self.saving {
+                            MF_CHECKED
+                        } else {
+                            0
+                        },
+                    id as usize,
+                    wide(name).as_ptr(),
+                );
             }
             let mut p = POINT::default();
             GetCursorPos(&mut p);

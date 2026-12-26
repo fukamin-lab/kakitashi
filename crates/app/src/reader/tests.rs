@@ -492,3 +492,25 @@ fn ruler_does_not_bake_the_line_or_publish_on_release() {
     assert_eq!(panel.text(0), Some("4 × 4 px、長さ 5.7 px、45.0°"));
     assert!(!s.has_history() && s.source.pixels() == before);
 }
+
+#[test]
+fn history_only_receives_a_finished_image_on_success() {
+    let mut s = session();
+    assert!(matches!(
+        s.copy_step(false, |_| Attempt::Done, || false),
+        Action::Copied
+    ));
+    assert!(s.baked.is_none());
+    s.save_image = true;
+    assert!(matches!(
+        s.copy_step(false, Attempt::Busy, || false),
+        Action::CopyFailed(_)
+    ));
+    assert!(s.baked.is_none());
+    s.resume();
+    assert!(matches!(
+        s.copy_step(false, |_| Attempt::Done, || false),
+        Action::Copied
+    ));
+    assert!(s.baked.unwrap().starts_with(b"\x89PNG"));
+}
