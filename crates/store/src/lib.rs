@@ -247,3 +247,5 @@ mod tests {
         assert!(parse("invalid").is_none());
     }
 }
+
+pub mod history;
