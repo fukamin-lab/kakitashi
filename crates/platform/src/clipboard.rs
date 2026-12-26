@@ -165,6 +165,19 @@ impl Clipboard {
             Block::new(13, &bytes)?,
         ])) // CF_UNICODETEXT
     }
+    /// Preserve the original PNG. Only sequential publication opts out of Win+V.
+    pub fn sequential(bytes: &[u8]) -> Option<Self> {
+        let image = crate::image::Image::decode(bytes)?;
+        let (w, h) = (image.w, image.h);
+        let format = |name: &str| unsafe { RegisterClipboardFormatW(wide(name).as_ptr()) };
+        Some(Self(vec![
+            Block::new(format("CanUploadToCloudClipboard"), &0u32.to_le_bytes())?,
+            Block::new(format("CanIncludeInClipboardHistory"), &0u32.to_le_bytes())?,
+            Block::new(format("PNG"), bytes)?,
+            Block::new(17, &dib(w, h, &image.pixels, true)?)?,
+            Block::new(8, &dib(w, h, &image.pixels, false)?)?,
+        ]))
+    }
     pub fn prepare(surface: &Surface) -> Option<Self> {
         Self::image(surface).map(|p| p.0)
     }

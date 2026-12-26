@@ -3,6 +3,7 @@
 use super::*;
 use kakitashi_platform::image::Image;
 pub(super) mod band;
+pub(super) mod paste;
 use std::time::{Duration, Instant};
 
 const LIMIT: usize = 20;
@@ -24,6 +25,7 @@ pub(super) struct Stack {
     serial: u64,
     pub(super) anchor: Point,
     chosen: Option<u64>,
+    waiting: usize,
 }
 
 impl Shot {

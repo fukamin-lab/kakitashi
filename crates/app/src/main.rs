@@ -282,6 +282,7 @@ fn activation_step(
 struct App {
     history: history::History,
     stack: stack::Stack,
+    sender: stack::paste::Sender,
     band: Option<stack::band::Band>,
     host: Host,
     path: Option<PathBuf>,
@@ -359,6 +360,7 @@ impl App {
             .as_ref()
             .and_then(|p| fs::read_to_string(p).ok())
             .unwrap_or_default();
+        self.unbind_paste();
         self.history_load(&input);
         self.brush = Brush::parse(&input);
         let (key, valid) = requested_key(&input, self.binding);
@@ -387,6 +389,7 @@ impl App {
                 "{message}settings.toml の [hotkeys] capture_region を確認してください。"
             ));
         }
+        self.bind_paste(&input);
     }
     fn capture(&mut self, backend: &dyn CaptureBackend, source: Event) {
         if let Some(s) = self.session.as_mut() {
@@ -394,6 +397,9 @@ impl App {
             self.record(source, None);
             self.action(action);
             return;
+        }
+        if self.sender.pending > 0 {
+            self.stop_paste();
         }
         if let Some(b) = &mut self.band
             && !b.hide()
@@ -825,6 +831,9 @@ impl App {
         }
     }
     fn tray(&mut self, event: u32) -> bool {
+        if self.sender.pending > 0 && matches!(event, WM_LBUTTONUP | WM_RBUTTONUP) {
+            self.stop_paste();
+        }
         if self.session.is_some() {
             match event {
                 WM_LBUTTONUP => self.capture(&Gdi, Event::TrayLeft),
@@ -1098,7 +1107,8 @@ impl App {
                         continue;
                     }
                 }
-                if self.band_message(&msg)
+                if self.paste_message(&msg)
+                    || self.band_message(&msg)
                     || self.history_event(&msg)
                     || self.result_message(&msg)
                     || self.recording_message(&msg)
@@ -1175,6 +1185,7 @@ impl App {
                     DispatchMessageW(&msg);
                 }
             }
+            self.unbind_paste();
             self.cancel(End::Exit);
             if self.binding.is_some() {
                 UnregisterHotKey(self.host.owner, CAPTURE);
@@ -1201,6 +1212,7 @@ fn main() {
         Ok(Some(host)) => App {
             history: Default::default(),
             stack: Default::default(),
+            sender: Default::default(),
             band: None,
             host,
             path: None,

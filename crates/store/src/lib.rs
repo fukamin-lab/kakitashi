@@ -28,13 +28,39 @@ pub fn parse(s: &str) -> Option<Hotkey> {
 }
 
 fn parse_with_layout(s: &str, caps_position: impl Fn() -> u32) -> Option<Hotkey> {
+    parse_field(s, "capture_region", caps_position)
+}
+pub fn paste_key(s: &str) -> Option<Hotkey> {
+    let cfg = s
+        .trim_start_matches('\u{feff}')
+        .parse::<toml::Table>()
+        .ok()?;
+    if cfg
+        .get("hotkeys")
+        .and_then(|v| v.get("paste_next"))
+        .is_none()
+    {
+        return Some(Hotkey {
+            modifiers: 9,
+            vk: b'V' as _,
+        });
+    }
+    let k = parse_field(s, "paste_next", || 0)?;
+    // Never intercept Ctrl+V, including our own SendInput sequence.
+    (k != Hotkey {
+        modifiers: 2,
+        vk: b'V' as _,
+    })
+    .then_some(k)
+}
+fn parse_field(s: &str, field: &str, caps_position: impl Fn() -> u32) -> Option<Hotkey> {
     let table = s
         .trim_start_matches('\u{feff}')
         .parse::<toml::Table>()
         .ok()?;
     let key = table
         .get("hotkeys")?
-        .get("capture_region")?
+        .get(field)?
         .as_str()?
         .to_ascii_uppercase();
     let mut parts = key.split('+').map(str::trim);

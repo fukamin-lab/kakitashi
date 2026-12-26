@@ -160,7 +160,7 @@ impl Band {
             .find(|(r, _)| r.contains(p))
             .map(|(_, b)| *b)
     }
-    fn update(&mut self, q: &Stack, now: Instant, wake: bool) {
+    pub(super) fn update(&mut self, q: &Stack, now: Instant, wake: bool) {
         let Some((area, dpi)) = work_area(q.anchor) else {
             return;
         };
@@ -258,7 +258,9 @@ impl Band {
             hits.borrow_mut()
                 .push((Rect { x: 0, y: 0, w, h }, Button::Expand));
         } else {
-            let caption = if q.remaining() == 0 {
+            let caption = if q.waiting > 0 {
+                format!("離すと {} 枚", q.waiting)
+            } else if q.remaining() == 0 {
                 format!("{n} 枚 貼り終わり")
             } else if q.remaining() != n || next != 0 {
                 format!("次 {} / {n}", next + 1)
@@ -391,6 +393,10 @@ impl App {
             return false;
         }
         if unsafe { IsWindowVisible(b.hwnd) == 0 } {
+            return true;
+        }
+        if self.sender.pending > 0 {
+            b.pressed = None;
             return true;
         }
         let hit = b.hit(Point(
