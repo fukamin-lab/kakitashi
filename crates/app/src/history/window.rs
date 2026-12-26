@@ -118,6 +118,10 @@ impl Queue {
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Act {
+    Copy,
+    Folder,
+    Delete(bool),
+    Clear,
     Toggle,
     Close,
     Select(usize),
@@ -443,6 +447,15 @@ impl Window {
                 "☐ 履歴に残す"
             },
         );
+        if !self.entries.is_empty() {
+            let y = h - d(46);
+            if self.cache.get(&self.selected).is_some_and(Option::is_some) {
+                button(d(12), y, d(86), Act::Copy, "コピー");
+                button(d(213), y, d(152), Act::Folder, "フォルダーで見る");
+            }
+            button(d(373), y, d(76), Act::Delete(false), "削除");
+            button(w - d(139), y, d(127), Act::Clear, "すべて削除…");
+        }
         self.hits = hits;
         unsafe {
             SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, v as *const _ as isize);
@@ -471,6 +484,9 @@ impl Window {
             WM_KEYDOWN => {
                 let offset = match m.wParam as u16 {
                     VK_ESCAPE => return Some(Act::Close),
+                    VK_DELETE if m.lParam & (1 << 30) == 0 && !self.entries.is_empty() => {
+                        return Some(Act::Delete(unsafe { GetKeyState(VK_SHIFT as _) < 0 }));
+                    }
                     VK_LEFT => -1,
                     VK_RIGHT => 1,
                     VK_UP => -(self.columns as isize),
@@ -545,7 +561,29 @@ impl App {
                     self.host.flash("履歴を変更できませんでした。");
                 }
             }
+            Some(action @ (Act::Copy | Act::Folder | Act::Delete(_) | Act::Clear)) => {
+                let file = win.entries.get(win.selected).cloned();
+                let owner = win.hwnd;
+                self.history.wait();
+                if let Some(vault) = &self.history.vault
+                    && let Some(file) = file
+                {
+                    let message = perform(owner, action, &file, vault);
+                    let win = self.history.window.as_mut().unwrap();
+                    win.status = message;
+                    if matches!(action, Act::Delete(_) | Act::Clear) {
+                        if let Ok(entries) = vault.list() {
+                            win.refresh(entries);
+                        } else {
+                            win.refresh(vec![]);
+                            win.status = "履歴を確認できませんでした。";
+                        }
+                    }
+                    win.paint(self.host.saving, false);
+                }
+            }
             Some(Act::Select(i)) => {
+                win.status = "";
                 win.selected = i;
                 win.paint(self.host.saving, false);
             }
@@ -561,6 +599,101 @@ impl App {
             win.paint(self.host.saving, false);
         }
     }
+}
+
+unsafe extern "C" {
+    fn result_action(owner: HWND, path: *const u16, action: i32) -> i32;
+}
+fn shell(owner: HWND, item: &Entry, action: i32) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    let Ok(path) = item.path() else { return false };
+    let wide: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+    unsafe { result_action(owner, wide.as_ptr(), action) != 0 }
+}
+fn prepare(data: &[u8]) -> Option<kakitashi_platform::clipboard::Clipboard> {
+    let image = Image::decode(data)?;
+    let surface = Surface::new(image.w, image.h)?;
+    surface.load(&image.pixels);
+    kakitashi_platform::clipboard::Clipboard::prepare(&surface)
+}
+fn perform(owner: HWND, a: Act, item: &Entry, vault: &Vault) -> &'static str {
+    use kakitashi_platform::clipboard::Attempt;
+    match a {
+        Act::Copy => {
+            if let Some(c) = item.read().ok().and_then(|b| prepare(&b))
+                && matches!(unsafe { c.publish(owner) }, Attempt::Done)
+            {
+                "コピーしました"
+            } else {
+                "コピーできませんでした。もう一度お試しください。"
+            }
+        }
+        Act::Folder => {
+            if shell(owner, item, 9) {
+                ""
+            } else {
+                "フォルダーを開けませんでした。"
+            }
+        }
+        Act::Delete(false) => {
+            if shell(owner, item, 10) {
+                resident::log("HistoryRecycled");
+                "ごみ箱に移しました。"
+            } else {
+                "ごみ箱に移せません。完全に削除する場合は Shift+Del を使ってください。"
+            }
+        }
+        Act::Clear | Act::Delete(true) => {
+            let items = if a == Act::Clear {
+                match vault.list() {
+                    Ok(v) => v,
+                    Err(_) => return "履歴を確認できませんでした。",
+                }
+            } else {
+                vec![item.clone()]
+            };
+            if !confirm(
+                owner,
+                "履歴の削除",
+                &format!("{} 件を完全に削除します。元に戻せません。", items.len()),
+                "完全に削除",
+                "やめる",
+            ) {
+                return "";
+            }
+            let mut failed = false;
+            for entry in items {
+                if entry.remove().is_err() {
+                    failed = true;
+                }
+            }
+            if failed {
+                resident::log("HistoryDeleteFailed");
+                "削除できない項目がありました。"
+            } else {
+                resident::log("HistoryDeleted");
+                "削除しました。"
+            }
+        }
+        _ => "",
+    }
+}
+#[test]
+fn png_recopy_preserves_pixels_and_rejects_damaged_data() {
+    use kakitashi_platform::clipboard::Clipboard;
+    let src = Surface::new(3, 2).unwrap();
+    src.load(&(0u8..24).collect::<Vec<_>>());
+    let (_, data) = Clipboard::image(&src).unwrap();
+    let image = Image::decode(&data).unwrap();
+    assert_eq!(image.pixels, src.pixels());
+    assert!(prepare(&data).is_some());
+    for n in [0, 8, 24, data.len() / 2] {
+        assert!(prepare(&data[..n]).is_none());
+    }
+    let mut bad = data;
+    let i = bad.len() / 2;
+    bad[i] ^= 0x40;
+    assert!(prepare(&bad).is_none());
 }
 #[test]
 fn hundred_entries_scroll_by_date_and_load_visible_rows_only() {
