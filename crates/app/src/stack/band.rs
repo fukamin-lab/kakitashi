@@ -38,6 +38,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Button {
     Pick(usize),
+    All,
+    Restart,
     Join,
     Expand,
 }
@@ -202,7 +204,8 @@ impl Band {
             Some(Button::Pick(i)) if !self.small => Some(i),
             _ => None,
         };
-        let left = if peek.is_some() { d(202) } else { 0 };
+        let tip = self.hover == Some(Button::All) && !self.small;
+        let left = if tip || peek.is_some() { d(202) } else { 0 };
         let w = left + d(if self.small { 44 } else { 104 });
         let h = if self.small {
             d(64)
@@ -258,7 +261,9 @@ impl Band {
             hits.borrow_mut()
                 .push((Rect { x: 0, y: 0, w, h }, Button::Expand));
         } else {
-            let caption = if q.waiting > 0 {
+            let caption = if let Some(done) = q.progress {
+                format!("貼付中 {done}/{n}")
+            } else if q.waiting > 0 {
                 format!("離すと {} 枚", q.waiting)
             } else if q.remaining() == 0 {
                 format!("{n} 枚 貼り終わり")
@@ -314,6 +319,34 @@ impl Band {
             y += d(20);
             if !q.previous.is_empty() {
                 button(y, Button::Join, &format!("前の {} 枚", q.previous.len()));
+            }
+            y += d(35);
+            if q.remaining() == 0 {
+                button(y, Button::Restart, "最初から貼る");
+            } else if q.progress.is_some() {
+                label(left + d(7), y, "Esc で停止");
+            } else {
+                button(y, Button::All, "残りを全部貼る");
+            }
+            if tip {
+                let mut buf = [0u16; 256];
+                let n = unsafe { GetWindowTextW(GetForegroundWindow(), buf.as_mut_ptr(), 256) }
+                    as usize;
+                let title = String::from_utf16_lossy(&buf[..n]);
+                label(d(6), d(12), "貼り付け先");
+                for (j, line) in title
+                    .chars()
+                    .take(91)
+                    .collect::<Vec<_>>()
+                    .chunks(13)
+                    .enumerate()
+                {
+                    label(
+                        d(6),
+                        d(40 + j as i32 * 18),
+                        &line.iter().collect::<String>(),
+                    );
+                }
             }
             if let Some(i) = peek.filter(|&i| i < n) {
                 image(
@@ -411,6 +444,16 @@ impl App {
             match action {
                 Button::Pick(i) => self.stack.pick(i),
                 Button::Join => self.stack.join(),
+                Button::All => {
+                    self.request_paste(true);
+                    return true;
+                }
+                Button::Restart => {
+                    self.stack.chosen = None;
+                    for shot in &mut self.stack.items {
+                        shot.sent = false;
+                    }
+                }
                 Button::Expand => {}
             }
             b.update(&self.stack, Instant::now(), true);

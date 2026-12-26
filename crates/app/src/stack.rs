@@ -26,6 +26,7 @@ pub(super) struct Stack {
     pub(super) anchor: Point,
     chosen: Option<u64>,
     waiting: usize,
+    progress: Option<usize>,
 }
 
 impl Shot {

@@ -1185,6 +1185,9 @@ impl App {
                     DispatchMessageW(&msg);
                 }
             }
+            if self.sender.pending > 0 {
+                self.stop_paste();
+            }
             self.unbind_paste();
             self.cancel(End::Exit);
             if self.binding.is_some() {

@@ -13,6 +13,7 @@ use windows_sys::Win32::{
     },
 };
 const KEY: i32 = 72;
+const STOP: i32 = 74;
 const STEP: usize = 73;
 const SPACING: Duration = Duration::from_millis(500);
 const MANUAL: &str = "この窓には自動で貼れません。Ctrl+V で貼ってください";
@@ -127,9 +128,28 @@ pub(crate) struct Sender {
     key: Option<Hotkey>,
     target: Option<Target>,
     pub(crate) pending: usize,
+    batch: bool,
     sent_at: Option<Instant>,
 }
 impl Sender {
+    fn queue(&mut self, target: Target, remaining: usize, all: bool) -> bool {
+        if self.target.is_some_and(|old| old != target) {
+            return false;
+        }
+        self.target = Some(target);
+        self.batch = all;
+        self.pending = if all {
+            remaining
+        } else {
+            (self.pending + 1).min(remaining)
+        };
+        true
+    }
+    fn reset(&mut self) {
+        self.target = None;
+        self.pending = 0;
+        self.batch = false;
+    }
     fn due(&self, now: Instant, held: bool) -> bool {
         self.pending > 0
             && !held
@@ -201,16 +221,31 @@ impl App {
             b.update(&self.stack, Instant::now(), true);
         }
     }
+    fn interrupted(&mut self) {
+        let done = self.stack.items.len() - self.stack.remaining();
+        self.stop_paste();
+        self.host
+            .flash(&format!("{done} / {} で止めました", self.stack.items.len()));
+    }
     pub(crate) fn stop_paste(&mut self) {
         unsafe {
             KillTimer(self.host.owner, STEP);
         }
-        self.sender.target = None;
-        self.sender.pending = 0;
+        if self.sender.batch {
+            unsafe {
+                UnregisterHotKey(self.host.owner, STOP);
+            }
+        }
+        self.sender.reset();
+        self.stack.progress = None;
         self.stack.waiting = 0;
         self.redraw_stack();
     }
-    fn request_paste(&mut self) {
+    pub(super) fn request_paste(&mut self, all: bool) {
+        if self.sender.batch {
+            return;
+        }
+
         if self.session.is_some() || self.recording.is_some() {
             return;
         }
@@ -228,14 +263,23 @@ impl App {
             self.host.flash("貼り付け先の入力欄を選んでください。");
             return;
         };
-        if self.sender.target.is_some_and(|old| old != target) {
-            self.stop_paste();
+        if !self.sender.queue(target, n, all) {
+            self.interrupted();
             return;
         }
+        if all {
+            if unsafe { RegisterHotKey(self.host.owner, STOP, MOD_NOREPEAT, VK_ESCAPE as _) } == 0 {
+                self.sender.batch = false;
+                self.stop_paste();
+                self.host
+                    .flash("Esc を使えないため連続貼り付けを開始できません。");
+                return;
+            }
+            self.stack.progress = Some(self.stack.items.len() - n);
+        } else {
+            self.stack.waiting = self.sender.pending;
+        }
         self.stack.anchor = target.anchor();
-        self.sender.target = Some(target);
-        self.sender.pending = (self.sender.pending + 1).min(n);
-        self.stack.waiting = self.sender.pending;
         if unsafe { SetTimer(self.host.owner, STEP, 25, None) } == 0 {
             self.stop_paste();
             self.host.flash("貼り付けを開始できません。");
@@ -248,8 +292,7 @@ impl App {
             return;
         };
         if self.session.is_some() || self.recording.is_some() || Target::current() != Some(target) {
-            self.stop_paste();
-            self.host.flash("貼り付け先が変わったため止めました。");
+            self.interrupted();
             return;
         }
         let key = self.sender.key.map_or(VK_V, |k| k.vk as u16);
@@ -277,6 +320,9 @@ impl App {
         self.stack.advance(i, now);
         self.sender.sent_at = Some(now);
         self.sender.pending -= 1;
+        if self.sender.batch {
+            self.stack.progress = Some(self.stack.items.len() - self.stack.remaining());
+        }
         self.stack.waiting = 0;
         if self.sender.pending == 0 {
             self.stop_paste();
@@ -293,7 +339,8 @@ impl App {
             return false;
         }
         match m.message {
-            WM_HOTKEY if m.wParam == KEY as usize => self.request_paste(),
+            WM_HOTKEY if m.wParam == STOP as usize && self.sender.batch => self.interrupted(),
+            WM_HOTKEY if m.wParam == KEY as usize => self.request_paste(false),
             WM_TIMER if m.wParam == STEP => self.step_paste(),
             _ => return false,
         }
@@ -324,6 +371,34 @@ mod tests {
                 (VK_CONTROL, KEYEVENTF_KEYUP)
             ]
         );
+    }
+    #[test]
+    fn interruption_keeps_next_and_does_not_redirect_queued_pastes() {
+        let mut q = Stack::default();
+        let t = Instant::now();
+        for i in 0..5 {
+            q.add(vec![i], t);
+        }
+        let a = Target {
+            window: null_mut(),
+            focus: null_mut(),
+            pid: 4,
+        };
+        let b = Target { pid: 5, ..a };
+        let mut s = Sender::default();
+        assert!(s.queue(a, q.remaining(), true));
+        for i in 0..3 {
+            q.advance(i, t);
+        }
+        assert!(!s.queue(b, q.remaining(), true));
+        s.reset();
+        assert_eq!(s.pending, 0);
+        assert_eq!(q.next(), Some(3));
+        assert!(s.queue(b, q.remaining(), true));
+        assert_eq!(s.pending, 2);
+        s.reset();
+        assert!(s.queue(b, q.remaining(), false));
+        assert_eq!(s.pending, 1);
     }
     #[test]
     fn ten_in_order_then_stop_and_repick() {
