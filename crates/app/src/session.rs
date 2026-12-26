@@ -23,6 +23,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_LEFT, VK_RIGHT, VK_TAB}
 pub enum Command {
     Capture(Mode),
     ScrollBy(Drive),
+    Pick,
     ReadQr,
     ReadOcr,
     Select(Tool),
@@ -443,7 +444,13 @@ impl Session {
         } else if let Some(modes) = self.mode_bar() {
             self.floating = Some(modes.paint(v));
         } else if self.region.is_some() && self.edit.is_none() && !self.hide_bar {
-            self.bar.paint(v, self.tool, self.brush, self.pending());
+            self.bar.paint(
+                v,
+                self.tool,
+                self.brush,
+                self.pending(),
+                self.aiming.map(|_| Command::Pick),
+            );
             self.floating = Some(self.bar.bounds);
         }
         if let Some(r) = self.region
@@ -461,7 +468,8 @@ impl Session {
                     .is_some_and(|other| intersection(rect, other).is_some())
                 && !cursor.is_some_and(|p| selection::expand(rect, 6).contains(p))
             {
-                self.actions.paint(v, self.tool, self.brush, self.pending());
+                self.actions
+                    .paint(v, self.tool, self.brush, self.pending(), None);
                 self.action_damage = Some(rect);
             }
         }
@@ -578,11 +586,32 @@ impl Session {
         Action::Grab
     }
     pub fn command(&mut self, command: Command) -> Action {
+        if command == Command::Pick {
+            if self.edit.is_some()
+                || self.paused
+                || self.reader.is_some()
+                || self.pending()
+                || self.dragging()
+                || self.modes.as_ref().is_some_and(|m| m.mode != Mode::Region)
+            {
+                return Action::Wait;
+            }
+            let mut p = windows_sys::Win32::Foundation::POINT::default();
+            unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p);
+            }
+            self.aiming = Some(
+                self.full()
+                    .clamp(Point(p.x - self.bounds.x, p.y - self.bounds.y)),
+            );
+            return Action::Refresh;
+        }
         if self.region.is_none() || self.dragging() || self.reader.is_some() {
             return Action::Wait;
         }
+        self.aiming = None;
         match command {
-            Command::Capture(_) | Command::ScrollBy(_) => return Action::Wait,
+            Command::Pick | Command::Capture(_) | Command::ScrollBy(_) => return Action::Wait,
             Command::ReadQr | Command::ReadOcr
                 if self.edit.is_some() || self.pending() || self.paused =>
             {

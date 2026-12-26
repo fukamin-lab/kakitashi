@@ -944,6 +944,9 @@ impl App {
                 }
                 s.up(p)
             }
+            WM_KEYDOWN if key == VK_I && !ctrl && !shift && msg.lParam & (1 << 30) == 0 => {
+                s.command(Command::Pick)
+            }
             WM_KEYDOWN
                 if !ctrl && s.region.is_none() && matches!(key, VK_TAB | VK_LEFT | VK_RIGHT) =>
             {

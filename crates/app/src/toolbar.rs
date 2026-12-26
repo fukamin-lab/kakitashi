@@ -18,7 +18,7 @@ const ACCENT: u32 = 0xd66f2f;
 const WHITE: u32 = 0xffffff;
 
 // The first swatch anchors the four adjacent buttons as a single layout group.
-const ORDER: [Command; 13] = [
+const ORDER: [Command; 14] = [
     Select(Tool::Pen),
     Select(Tool::Arrow),
     Select(Tool::Box),
@@ -28,6 +28,7 @@ const ORDER: [Command; 13] = [
     Select(Tool::Erase),
     ReadQr,
     ReadOcr,
+    Pick,
     Swatch(Brush::PALETTE[0]),
     Width,
     Undo,
@@ -50,6 +51,7 @@ fn label(command: Command, pending: bool, width: &str) -> &str {
         Select(Tool::Erase) => "消す",
         ReadQr => "QR",
         ReadOcr => "OCR",
+        Pick => "スポイト",
         Width => width,
         Undo => "戻す",
         Redo => "やり直す",
@@ -326,9 +328,16 @@ impl Toolbar {
         Point(r.x + r.w / 2, r.y + r.h / 2)
     }
 
-    pub fn paint(&self, v: &Surface, tool: Tool, brush: Brush, pending: bool) {
+    pub fn paint(
+        &self,
+        v: &Surface,
+        tool: Tool,
+        brush: Brush,
+        pending: bool,
+        inspect: Option<Command>,
+    ) {
         self.draw(v, pending, brush.width(), |c| {
-            c == Select(tool) || c == Swatch(brush.rgb())
+            c == inspect.unwrap_or(Select(tool)) || c == Swatch(brush.rgb())
         });
     }
 
@@ -466,6 +475,10 @@ fn glyph(v: &Surface, command: Command, Point(x, y): Point, dpi: i32, width: i32
             },
             WHITE,
         ),
+        Pick => {
+            line(&[(2, 18), (4, 13), (14, 3), (17, 6), (7, 16), (2, 18)]);
+            line(&[(10, 4), (16, 10)]);
+        }
         ReadOcr => {
             for (x, dx) in [(2, 4), (18, -4)] {
                 for (y, dy) in [(2, 4), (18, -4)] {
@@ -668,7 +681,7 @@ mod tests {
             ] {
                 panel.anchor_on(&v, screen, region, dpi);
                 let bar = Toolbar::avoiding(&v, screen, region, dpi, panel.bounds);
-                assert_eq!(bar.items.len(), 16, "{screen:?} {region:?}");
+                assert_eq!(bar.items.len(), 17, "{screen:?} {region:?}");
                 assert_eq!(intersection(bar.bounds, panel.bounds), None);
                 assert_eq!(intersection(bar.bounds, screen), Some(bar.bounds));
                 assert_eq!(intersection(panel.bounds, screen), Some(panel.bounds));
@@ -692,7 +705,7 @@ mod tests {
             let screen = Rect { x: 0, y: 0, w, h };
             let bar = Toolbar::layout(&v, screen, screen, dpi);
             assert_eq!(intersection(screen, bar.bounds), Some(bar.bounds));
-            assert_eq!(bar.items.len(), 16);
+            assert_eq!(bar.items.len(), 17);
             assert!(bar.hit(Point(bar.bounds.x, bar.bounds.y)).is_none());
             for &(c, b) in &bar.items {
                 assert_eq!(intersection(b, bar.bounds), Some(b));
@@ -700,7 +713,7 @@ mod tests {
             }
             let row = Brush::PALETTE.map(|rgb| bar.center(Swatch(rgb)));
             assert!(row.windows(2).all(|p| p[0].0 < p[1].0 && p[0].1 == p[1].1));
-            bar.paint(&v, Tool::Pen, Brush::default(), false);
+            bar.paint(&v, Tool::Pen, Brush::default(), false, None);
         }
     }
 }

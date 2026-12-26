@@ -408,3 +408,21 @@ fn pick_is_a_preview_with_pixel_nudging_and_no_mark() {
         Action::Cancel(End::Escape)
     ));
 }
+
+#[test]
+fn standalone_picker_returns_to_selection_or_editor() {
+    let mut s = session();
+    assert!(matches!(s.command(Command::Pick), Action::Refresh));
+    assert!(s.aiming.is_some());
+    s.escape(false, false);
+    assert!(matches!(s.command(Command::Reselect), Action::Reselect));
+    s.command(Command::Pick);
+    s.down(null_mut(), Point(120, 120), false);
+    s.paint();
+    assert!(s.reader.is_some() && s.region.is_none());
+    s.reader = None;
+    assert!(matches!(
+        s.down(null_mut(), Point(30, 40), false),
+        Action::Grab
+    ));
+}
