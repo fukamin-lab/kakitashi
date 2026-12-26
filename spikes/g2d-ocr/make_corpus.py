@@ -5,7 +5,7 @@
 """
 import random, sys, unicodedata
 
-rng = random.Random(20261221)
+rng = random.Random(int(sys.argv[2]) if len(sys.argv)>2 else 20261221)
 
 UI = """ファイル 編集 表示 挿入 書式 ツール ヘルプ 新規作成 開く 上書き保存 名前を付けて保存 印刷 閉じる 元に戻す やり直し
 切り取り コピー 貼り付け すべて選択 検索 置換 拡大 縮小 全画面表示 設定 詳細設定 キャンセル 適用 はい いいえ 続行

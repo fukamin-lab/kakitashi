@@ -379,7 +379,7 @@ fn cmd_info(out: &Path) {
     print!("{}", fs::read_to_string(&p).unwrap());
 }
 
-fn cmd_run(corpus: &Path, out: &Path) {
+fn cmd_run(corpus: &Path, out: &Path, baseline: bool) {
     set_pmv2();
     unsafe {
         let _ = RoInitialize(RO_INIT_MULTITHREADED);
@@ -397,7 +397,7 @@ fn cmd_run(corpus: &Path, out: &Path) {
     let timing = out.join("g2d-timing.tsv");
     let _ = fs::remove_file(&timing);
     append_line(&timing, &format!("cond\tchunk\tw\th\tocr_ms\tlines_truth\tlines_ocr\t({})", local_now())).unwrap();
-    for c in conditions() {
+    for c in conditions().into_iter().filter(|c| !baseline || c.upscale == 1) {
         let lines = &by_cat[c.cat];
         // 画像の高さが MaxImageDimension を超えないよう、行を分ける（拡大後も超えないように）
         let mut chunk = 0;
@@ -447,6 +447,7 @@ fn cmd_run(corpus: &Path, out: &Path) {
         fs::write(res_dir.join(format!("{}.ocr.txt", c.id)), ocr_all).unwrap();
         println!("{} done ({} chunks)", c.id, chunk);
     }
+    if baseline { return; }
     // ---- 大きい画像の扱い：記事の本文を k 回並べた縦長の画像。k=2 は 2600 px 超・MaxImageDimension 以下、k=5 は MaxImageDimension 超
     let big = out.join("g2d-big.tsv");
     let _ = fs::remove_file(&big);
@@ -519,10 +520,13 @@ fn cmd_run(corpus: &Path, out: &Path) {
     println!("big done");
 }
 
+mod prep;
+mod retest;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     match a.get(1).map(|s| s.as_str()) {
-        Some("run") => cmd_run(&PathBuf::from(&a[2]), &PathBuf::from(&a[3])),
+        Some("run" | "w0") => cmd_run(&PathBuf::from(&a[2]), &PathBuf::from(&a[3]), a[1] == "w0"),
+        Some("w1" | "w2" | "extra" | "time") => retest::run(&a),
         Some("info") => cmd_info(&PathBuf::from(&a[2])),
         _ => eprintln!("usage: g2d-ocr run <corpus.tsv> <outdir> | info <outdir>"),
     }
