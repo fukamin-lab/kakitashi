@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import urllib.request
+import uuid
 
 ROOT = Path("crates/ocr-pp")
 PACK = ROOT / "pack.txt"
@@ -55,19 +56,42 @@ def publish(root, version, files):
     items = dict(files, **{"files.txt": index})
     final = root / version
     root.mkdir(parents=True, exist_ok=True)
-    stage = final if final.exists() else Path(tempfile.mkdtemp(prefix=".stage-", dir=root))
-    if stage != final:
-        for name, data in items.items():
-            dst = stage / name
-            dst.parent.mkdir(exist_ok=True)
-            dst.write_bytes(data)
-    if {p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file()} != items.keys():
-        raise ValueError("unexpected or missing file")
+    def intact(folder):
+        names = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+        return names == items.keys() and all(
+            (folder / name).read_bytes() == data for name, data in items.items()
+        )
+
+    if final.exists() and intact(final):
+        return final
+    stage = Path(tempfile.mkdtemp(prefix=version+".tmp-", dir=root))
     for name, data in items.items():
-        if (stage / name).read_bytes() != data:
-            raise ValueError(f"pack mismatch: {name}")
-    if stage != final:
+        dst = stage / name
+        dst.parent.mkdir(exist_ok=True)
+        dst.write_bytes(data)
+    if not intact(stage):
+        raise ValueError("incomplete staging folder")
+    backup = None
+    if final.exists():
+        # Preserve a damaged version. Never replace an in-use executable.
+        exe = final / EXE
+        if exe.is_file() and os.name == "nt":
+            import ctypes
+            kernel = ctypes.windll.kernel32
+            create = kernel.CreateFileW
+            create.restype = ctypes.c_void_p
+            handle = create(str(exe), 0x40000000, 0, None, 3, 0, None)
+            if handle == ctypes.c_void_p(-1).value:
+                raise PermissionError("PP helper is in use or read-only")
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+        backup = root / (version + ".damaged-" + uuid.uuid4().hex)
+        final.rename(backup)
+    try:
         stage.rename(final)
+    except OSError:
+        if backup is not None and not final.exists():
+            backup.rename(final)
+        raise
     return final
 
 

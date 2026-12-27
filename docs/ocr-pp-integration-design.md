@@ -1,5 +1,7 @@
 # 2 エンジンの OCR の設計（標準 OCR ＋ PP-OCRv6 small）
 
+> 2026-12-27 実装追記。以下は設計時点の見積もりと未確認事項。現状は [P2-1 の関門](spikes/ocr-pp-gate.md)、[P2-2 の実測](spikes/ocr-pp-helper.md)、[P3〜P5 の検証](spikes/ocr-pp-verification.md)、[更新手順](ocr-pp-pack.md) を参照。PP-D3 は未採用、PP-D9 は4K 1枚まで。
+
 - 作成：2026-12-26 JST、claude-code（設計役。製品コードは書いていない。実装は別セッション）
 - **改訂：2026-12-27 JST。本人決定「PP-D5 は B」により、推論エンジンを ONNX Runtime（以下 ORT）から純 Rust の rten 0.28.0 に替えた。**
   - MPL の部品は持ち込まない。ORT の入手方法（PP-D4）は不要になった。根拠は [ライセンス調査](ocr-pp-license-investigation.md)
