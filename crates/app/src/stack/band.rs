@@ -69,6 +69,40 @@ pub(crate) enum Button {
     Page(bool),
     Expand,
 }
+struct Timing {
+    active: Instant,
+    ignore_until: Instant,
+}
+impl Timing {
+    fn new(now: Instant) -> Self {
+        Self {
+            active: now,
+            ignore_until: now,
+        }
+    }
+    fn compact(
+        &mut self,
+        now: Instant,
+        was_small: bool,
+        over: bool,
+        wake: bool,
+        busy: bool,
+        guard: Duration,
+    ) -> bool {
+        if wake || busy || (over && !was_small) {
+            self.active = now;
+        }
+        let small = now.saturating_duration_since(self.active) >= Duration::from_secs(5);
+        if was_small && !small {
+            self.ignore_until = now + guard;
+        }
+        small
+    }
+    fn accepts_down(&self, now: Instant) -> bool {
+        now >= self.ignore_until
+    }
+}
+
 pub(crate) struct Band {
     hwnd: HWND,
     view: Option<Box<Surface>>,
@@ -80,7 +114,7 @@ pub(crate) struct Band {
     first: Option<usize>,
     anchor: (usize, Option<usize>, Option<usize>),
     wheel: i32,
-    active: Instant,
+    timing: Timing,
     small: bool,
     area: Rect,
     dpi: i32,
@@ -186,7 +220,7 @@ impl Band {
                 first: None,
                 anchor: (0, None, None),
                 wheel: 0,
-                active: Instant::now(),
+                timing: Timing::new(Instant::now()),
                 area: Rect::default(),
                 dpi: 0,
             })
@@ -229,14 +263,15 @@ impl Band {
         } else {
             None
         };
-        if wake || over {
-            self.active = now;
-        }
-        let small = q.waiting == 0
-            && !q.manage
-            && !q.confirm
-            && q.progress.is_none()
-            && now.duration_since(self.active) >= Duration::from_secs(5);
+        let busy = q.waiting > 0 || q.manage || q.confirm || q.progress.is_some();
+        let small = self.timing.compact(
+            now,
+            self.small,
+            over,
+            wake,
+            busy,
+            Duration::from_millis(unsafe { GetDoubleClickTime() }.into()),
+        );
         let anchor = (q.items.len(), q.next(), q.manage.then_some(q.selected));
         let first = if self.anchor != anchor {
             None
@@ -348,9 +383,9 @@ impl Canvas {
         } else {
             0
         };
-        let w = left + d(if self.small { 44 } else { 104 });
+        let w = left + d(104);
         let h = if self.small {
-            d(64)
+            d(if next.is_some() { 99 } else { 64 })
         } else {
             d(list.height.max(if q.manage || q.confirm { 326 } else { 0 }))
         };
@@ -453,9 +488,25 @@ impl Canvas {
                 }
             }
         };
+        if self.small && self.hover == Some(Button::Expand) {
+            v.fill(Rect { x: 0, y: 0, w, h }, HOVER);
+        }
+        let bar = card(32, 4);
+        v.fill(bar, SEPARATOR);
+        let filled = bar.w * (n - q.remaining()) as i32 / n as i32;
+        if filled > 0 {
+            v.fill(Rect { w: filled, ..bar }, NEXT);
+        }
         if self.small {
-            label(d(6), d(8), &n.to_string());
-            label(d(6), d(34), if q.remaining() == 0 { "✓" } else { "枚" });
+            if let Some(i) = next {
+                center(strip(8, 20), &head, INK, &format!("次 {} / {n}", i + 1));
+                let slot = card(44, 47);
+                v.fill(slot, CARD);
+                image(i, slot);
+            } else {
+                center(strip(8, 20), &head, INK, "貼り終わり");
+                center(strip(40, 16), &small, MUTED, "押すと開く");
+            }
             hits.borrow_mut()
                 .push((Rect { x: 0, y: 0, w, h }, Button::Expand));
         } else {
@@ -473,12 +524,6 @@ impl Canvas {
                 "貼り終わり".into()
             };
             center(strip(8, 20), &head, INK, &caption);
-            let bar = card(32, 4);
-            v.fill(bar, SEPARATOR);
-            let filled = bar.w * (n - q.remaining()) as i32 / n as i32;
-            if filled > 0 {
-                v.fill(Rect { w: filled, ..bar }, NEXT);
-            }
             if !q.previous.is_empty() {
                 button(44, Button::Join, &format!("前の {} 枚", q.previous.len()));
             }
@@ -626,7 +671,7 @@ impl Canvas {
             }
         }
 
-        if !self.small {
+        {
             frame(&v, Rect { x: 0, y: 0, w, h }, d(1), BORDER);
         }
         Some(Frame {
@@ -739,7 +784,7 @@ impl App {
             (msg.lParam >> 16) as i16 as i32,
         ));
         if msg.message == WM_LBUTTONDOWN {
-            b.pressed = hit;
+            b.pressed = hit.filter(|_| b.timing.accepts_down(Instant::now()));
             return true;
         }
         if let Some(action) = b.pressed.take().filter(|a| Some(*a) == hit) {
@@ -1015,6 +1060,49 @@ mod preview {
             Some(0)
         );
         assert_eq!(preview_index(item, Duration::from_secs(4), false), None);
+    }
+    #[test]
+    fn compact_timing_and_double_click_guard() {
+        let base = Instant::now();
+        let at = |ms| base + Duration::from_millis(ms);
+        let guard = Duration::from_millis(500);
+        let mut t = Timing::new(base);
+        assert!(!t.compact(at(4999), false, false, false, false, guard));
+        assert!(t.compact(at(5000), false, false, false, false, guard));
+        assert!(t.compact(at(7100), true, true, false, false, guard));
+        assert_eq!(t.active, base);
+        assert!(!t.compact(at(7200), true, true, true, false, guard));
+        assert!(!t.accepts_down(at(7699)));
+        assert!(t.accepts_down(at(7700)));
+        assert!(!t.compact(at(12200), false, true, false, false, guard));
+        assert!(t.compact(at(17200), false, false, false, false, guard));
+        assert!(!t.compact(at(18000), true, false, true, false, guard));
+        assert!(!t.accepts_down(at(18001)));
+        assert!(!t.compact(at(25000), false, false, false, true, guard));
+    }
+    #[test]
+    fn compact_shows_next_or_done_with_only_expand_action() {
+        let mut c = canvas(96);
+        c.small = true;
+        let mut q = shots(5);
+        q.items[0].sent = true;
+        q.pick(3);
+        let render = |q: &Stack| c.render(q, "").unwrap();
+        let f = render(&q);
+        assert_eq!(f.view.size(), (104, 99));
+        assert!(matches!(f.hits.as_slice(), [(_, Button::Expand)]));
+        let mut timing = Timing::new(Instant::now());
+        let now = Instant::now();
+        timing.compact(now, true, true, true, false, Duration::from_millis(500));
+        if timing.accepts_down(now + Duration::from_millis(100)) {
+            q.pick(0);
+        }
+        assert!(q.items[0].sent);
+        assert_eq!(q.next(), Some(3));
+        q.blur = true;
+        assert_ne!(f.view.pixels(), render(&q).view.pixels());
+        q.items.iter_mut().for_each(|s| s.sent = true);
+        assert_eq!(render(&q).view.size(), (104, 64));
     }
     #[test]
     fn labels_fit_at_each_scale() {
