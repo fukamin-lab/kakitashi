@@ -10,6 +10,14 @@ use windows_sys::Win32::{
     UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
 };
 
+const BASE: u32 = 0x30241b;
+const INK: u32 = 0xffffff;
+const HOVER: u32 = 0x90552b;
+const CONTROL: u32 = 0x514133;
+const NEXT: u32 = 0xffb568;
+const BORDER: u32 = 0x796550;
+const CARD: u32 = 0x402f20;
+const SELECTED: u32 = 0x00bbff;
 #[link(name = "dwmapi")]
 unsafe extern "system" {
     fn DwmFlush() -> i32;
@@ -216,10 +224,61 @@ impl Band {
         self.paint(q);
     }
     fn paint(&mut self, q: &Stack) {
+        let mut buf = [0u16; 256];
+        let len = if self.hover == Some(Button::All) {
+            unsafe { GetWindowTextW(GetForegroundWindow(), buf.as_mut_ptr(), 256) as usize }
+        } else {
+            0
+        };
+        let canvas = Canvas {
+            dpi: self.dpi,
+            area: self.area,
+            hover: self.hover,
+            small: self.small,
+        };
+        let Some(Frame { view: v, hits }) =
+            canvas.render(q, &String::from_utf16_lossy(&buf[..len]))
+        else {
+            return;
+        };
+        let (w, h) = v.size();
+        self.hits = hits;
+        unsafe {
+            SetWindowLongPtrW(
+                self.hwnd,
+                GWLP_USERDATA,
+                v.as_ref() as *const Surface as isize,
+            );
+            self.view = Some(v);
+            SetWindowPos(
+                self.hwnd,
+                HWND_TOPMOST,
+                self.area.x + self.area.w - w,
+                self.area.y + (self.area.h - h) / 2,
+                w,
+                h,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+            InvalidateRect(self.hwnd, null_mut(), 0);
+        }
+    }
+}
+struct Frame {
+    view: Box<Surface>,
+    hits: Vec<(Rect, Button)>,
+}
+struct Canvas {
+    dpi: i32,
+    area: Rect,
+    hover: Option<Button>,
+    small: bool,
+}
+impl Canvas {
+    fn render(&self, q: &Stack, title: &str) -> Option<Frame> {
         let d = |n| px(n, self.dpi);
         let n = q.items.len();
         if n < 2 {
-            return;
+            return None;
         }
         let next = if q.manage {
             q.selected
@@ -245,12 +304,10 @@ impl Band {
         } else {
             (d(194) + visible.len() as i32 * d(69)).min(self.area.h)
         };
-        let Some(v) = Surface::new(w, h).map(Box::new) else {
-            return;
-        };
-        v.fill(Rect { x: 0, y: 0, w, h }, 0x30241b);
+        let v = Box::new(Surface::new(w, h)?);
+        v.fill(Rect { x: 0, y: 0, w, h }, BASE);
         let font = Font::new(d(13));
-        let label = |x, y, t: &str| v.label(Point(x, y), &font, 0xffffff, t);
+        let label = |x, y, t: &str| v.label(Point(x, y), &font, INK, t);
         let hits = std::cell::RefCell::new(vec![]);
         let button = |y, cmd, caption: &str| {
             let r = Rect {
@@ -262,9 +319,9 @@ impl Band {
             v.fill(
                 r,
                 if Some(cmd) == self.hover {
-                    0x90552b
+                    HOVER
                 } else {
-                    0x514133
+                    CONTROL
                 },
             );
             label(r.x + d(3), y + d(6), caption);
@@ -336,17 +393,10 @@ impl Band {
                     w: d(94),
                     h: d(65),
                 };
-                v.fill(
-                    r,
-                    if q.next() == Some(i) {
-                        0xffb568
-                    } else {
-                        0x796550
-                    },
-                );
+                v.fill(r, if q.next() == Some(i) { NEXT } else { BORDER });
                 v.fill(
                     crate::selection::expand(r, -d(if q.next() == Some(i) { 3 } else { 1 })),
-                    0x402f20,
+                    CARD,
                 );
                 if q.manage && q.selected == i {
                     v.fill(
@@ -356,7 +406,7 @@ impl Band {
                             w: d(5),
                             h: r.h,
                         },
-                        0x00bbff,
+                        SELECTED,
                     );
                 }
                 let suffix = if q.manage && i == q.selected {
@@ -404,7 +454,7 @@ impl Band {
                         w: d(104),
                         h: h - y,
                     },
-                    0x30241b,
+                    BASE,
                 );
                 hits.borrow_mut()
                     .retain(|(_, a)| matches!(a, Button::Pick(_) | Button::Join));
@@ -418,9 +468,9 @@ impl Band {
                     v.fill(
                         r,
                         if Some(cmd) == self.hover {
-                            0x90552b
+                            HOVER
                         } else {
-                            0x514133
+                            CONTROL
                         },
                     );
                     label(r.x + d(6), r.y + d(6), t);
@@ -456,10 +506,6 @@ impl Band {
                 button(y, Button::Manage, "… 整理");
                 button(y + d(35), Button::Clear, "片づける");
                 if tip {
-                    let mut buf = [0u16; 256];
-                    let n = unsafe { GetWindowTextW(GetForegroundWindow(), buf.as_mut_ptr(), 256) }
-                        as usize;
-                    let title = String::from_utf16_lossy(&buf[..n]);
                     label(d(6), d(12), "貼り付け先");
                     for (j, line) in title
                         .chars()
@@ -488,25 +534,11 @@ impl Band {
                 }
             }
         }
-        self.hits = hits.into_inner();
-        unsafe {
-            SetWindowLongPtrW(
-                self.hwnd,
-                GWLP_USERDATA,
-                v.as_ref() as *const Surface as isize,
-            );
-            self.view = Some(v);
-            SetWindowPos(
-                self.hwnd,
-                HWND_TOPMOST,
-                self.area.x + self.area.w - w,
-                self.area.y + (self.area.h - h) / 2,
-                w,
-                h,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
-            );
-            InvalidateRect(self.hwnd, null_mut(), 0);
-        }
+
+        Some(Frame {
+            view: v,
+            hits: hits.into_inner(),
+        })
     }
 }
 const BAND_TIMER: usize = 71;
@@ -770,5 +802,196 @@ fn live_stack_band() {
         }
         assert!(b.hide());
         assert_eq!(IsWindowVisible(b.hwnd), 0);
+    }
+}
+
+#[cfg(test)]
+mod preview {
+    use super::*;
+    use kakitashi_platform::clipboard::Clipboard;
+
+    fn canvas(dpi: i32) -> Canvas {
+        Canvas {
+            dpi,
+            area: Rect {
+                x: 0,
+                y: 0,
+                w: px(1280, dpi),
+                h: px(720, dpi),
+            },
+            hover: None,
+            small: false,
+        }
+    }
+    fn shots(n: usize) -> Stack {
+        let mut q = Stack::default();
+        for i in 0..n {
+            let v = Surface::new(320, 180).unwrap();
+            v.fill(
+                Rect {
+                    x: 0,
+                    y: 0,
+                    w: 320,
+                    h: 180,
+                },
+                0x996633 + i as u32 * 0x040301,
+            );
+            v.fill(
+                Rect {
+                    x: 0,
+                    y: 0,
+                    w: 100,
+                    h: 180,
+                },
+                NEXT,
+            );
+            v.label(
+                Point(115, 42),
+                &Font::semibold(68),
+                INK,
+                &(i + 1).to_string(),
+            );
+            q.add(Clipboard::image(&v).unwrap().1, Instant::now());
+        }
+        q
+    }
+    #[test]
+    fn labels_fit_at_each_scale() {
+        let v = Surface::new(400, 200).unwrap();
+        for dpi in [96, 120, 144, 168, 192] {
+            let d = |n| px(n, dpi);
+            let head = Font::semibold(d(14));
+            unsafe {
+                let dc = CreateCompatibleDC(null_mut());
+                let old = SelectObject(dc, head.handle());
+                let mut face = [0u16; 64];
+                let len = GetTextFaceW(dc, 64, face.as_mut_ptr());
+                let mut tm = TEXTMETRICW::default();
+                GetTextMetricsW(dc, &mut tm);
+                SelectObject(dc, old);
+                DeleteDC(dc);
+                assert!(len > 0);
+                println!(
+                    "dpi={dpi} face={} weight={}",
+                    String::from_utf16_lossy(&face[..len as usize]).trim_end_matches(char::from(0)),
+                    tm.tmWeight
+                );
+                assert!(tm.tmWeight <= 600);
+            }
+            for (font, width, labels) in [
+                (
+                    head,
+                    88,
+                    &[
+                        "貼付中 20/20",
+                        "離すと 20 枚",
+                        "次 20 / 20",
+                        "残りを貼る",
+                        "貼り終わり",
+                    ][..],
+                ),
+                (
+                    Font::new(d(12)),
+                    88,
+                    &["▼ 下に 18 枚", "▲ 上に 18 枚", "押すと開く"],
+                ),
+                (
+                    Font::new(d(14)),
+                    168,
+                    &[
+                        "次にする",
+                        "1 枚を削除",
+                        "元に戻す",
+                        "撮った順にする",
+                        "新しい順にする",
+                        "ぼかしを解除",
+                        "ぼかす",
+                        "すべて片づける…",
+                        "閉じる",
+                        "やめる",
+                        "20 枚を消す",
+                    ],
+                ),
+                (
+                    Font::new(d(14)),
+                    82,
+                    &["↑ 前へ", "↓ 後へ", "片づける", "最初から", "整理…"],
+                ),
+            ] {
+                for label in labels {
+                    let size = v.measure(&font, label);
+                    assert!(
+                        size.0 <= d(width) && size.1 <= d(24),
+                        "{label} dpi={dpi} actual={size:?} limit={}",
+                        d(width)
+                    );
+                }
+            }
+        }
+    }
+    #[test]
+    #[ignore = "render synthetic PNGs without creating a window or writing to the clipboard"]
+    fn stack_previews() {
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/stack-previews");
+        std::fs::create_dir_all(&dir).unwrap();
+        for dpi in [96, 120, 144, 168, 192] {
+            for state in [
+                "two",
+                "five",
+                "twelve",
+                "twenty",
+                "join",
+                "partial",
+                "waiting",
+                "batch",
+                "done",
+                "manage",
+                "confirm",
+                "small",
+                "blur",
+                "small-done",
+                "peek",
+                "target",
+            ] {
+                let mut c = canvas(dpi);
+                let mut q = shots(match state {
+                    "two" => 2,
+                    "twelve" => 12,
+                    "twenty" | "batch" | "waiting" => 20,
+                    _ => 5,
+                });
+                if !matches!(state, "two" | "five" | "join" | "waiting") {
+                    q.items[0].sent = true;
+                }
+                match state {
+                    "join" => q.previous.push(q.items.pop().unwrap()),
+                    "waiting" => q.waiting = 20,
+                    "batch" => q.progress = Some(1),
+                    "manage" => {
+                        q.manage = true;
+                        q.selected = 2
+                    }
+                    "confirm" => q.confirm = true,
+                    "small" | "blur" => {
+                        c.small = true;
+                        q.blur = state == "blur"
+                    }
+                    "done" | "small-done" => {
+                        c.small = state == "small-done";
+                        q.items.iter_mut().for_each(|s| s.sent = true)
+                    }
+                    "peek" => c.hover = Some(Button::Pick(1)),
+                    "target" => c.hover = Some(Button::All),
+                    _ => {}
+                }
+                let f = c.render(&q, "合成テストの貼り付け先").unwrap();
+                std::fs::write(
+                    dir.join(format!("{state}-{dpi}.png")),
+                    Clipboard::image(&f.view).unwrap().1,
+                )
+                .unwrap();
+            }
+        }
     }
 }

@@ -12,13 +12,19 @@ use windows_sys::Win32::{
 pub struct Font(HFONT);
 impl Font {
     pub fn new(px: i32) -> Self {
+        Self::face(px, "Yu Gothic UI", 400)
+    }
+    pub fn semibold(px: i32) -> Self {
+        Self::face(px, "Yu Gothic UI Semibold", 600)
+    }
+    fn face(px: i32, name: &str, weight: i32) -> Self {
         unsafe {
             Self(CreateFontW(
                 -px,
                 0,
                 0,
                 0,
-                400,
+                weight,
                 0,
                 0,
                 0,
@@ -27,7 +33,7 @@ impl Font {
                 0,
                 CLEARTYPE_QUALITY as _,
                 0,
-                wide("Yu Gothic UI").as_ptr(),
+                wide(name).as_ptr(),
             ))
         }
     }
