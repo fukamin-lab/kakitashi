@@ -33,6 +33,9 @@ pub(super) struct Stack {
     blur: bool,
     selected: usize,
     manage: bool,
+    undo: Option<manage::Deleted>,
+    newest_first: bool,
+    focus: Option<band::Button>,
     confirm: bool,
 }
 
@@ -57,12 +60,18 @@ impl Stack {
         }
     }
     fn join(&mut self) {
+        if self.manage {
+            self.selected += self.previous.len();
+        }
+        self.newest_first = false;
         self.previous.append(&mut self.items);
         self.items = std::mem::take(&mut self.previous);
         self.chosen = None;
     }
     fn expire(&mut self, now: Instant) {
-        if !self.items.is_empty()
+        if !self.manage
+            && !self.confirm
+            && !self.items.is_empty()
             && self.remaining() == 0
             && self.last.is_some_and(|t| now.duration_since(t) >= GAP)
         {
@@ -73,8 +82,12 @@ impl Stack {
         }
     }
     pub(crate) fn visible(&self, now: Instant) -> bool {
-        self.items.len() >= 2
-            && (self.remaining() > 0 || self.last.is_some_and(|t| now.duration_since(t) < GAP))
+        self.manage && self.undo.is_some()
+            || self.items.len() >= 2
+                && (self.manage
+                    || self.confirm
+                    || self.remaining() > 0
+                    || self.last.is_some_and(|t| now.duration_since(t) < GAP))
     }
 
     fn remaining(&self) -> usize {
@@ -146,6 +159,7 @@ impl Stack {
             };
             self.items.remove(i);
         }
+        self.newest_first = false;
         self.serial += 1;
         self.items.push(Shot {
             // The encoder grows geometrically. Keep only the finished bytes.

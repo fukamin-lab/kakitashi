@@ -60,6 +60,8 @@ pub(crate) enum Button {
     Close,
     Move(isize),
     Remove,
+    SetNext,
+    Undo,
     Newest,
     Blur,
     Clear,
@@ -142,7 +144,7 @@ fn preview_index(hover: Option<Button>, elapsed: Duration, allowed: bool) -> Opt
         _ => None,
     }
 }
-fn work_area(anchor: Point) -> Option<(Rect, i32)> {
+fn work_area(anchor: Point, organizing: bool) -> Option<(Rect, i32)> {
     unsafe {
         let mon = MonitorFromPoint(
             POINT {
@@ -169,7 +171,9 @@ fn work_area(anchor: Point) -> Option<(Rect, i32)> {
             h: r.bottom - r.top,
         };
         let mut dpi = (dpi as i32).clamp(48, 480);
-        while dpi > 24 && (px(360, dpi) > area.h || px(320, dpi) > area.w) {
+        while dpi > 24
+            && (px(if organizing { 486 } else { 360 }, dpi) > area.h || px(320, dpi) > area.w)
+        {
             dpi -= 4;
         }
         Some((area, dpi))
@@ -246,7 +250,7 @@ impl Band {
             .map(|(_, b)| *b)
     }
     pub(super) fn update(&mut self, q: &Stack, now: Instant, wake: bool) {
-        let Some((area, dpi)) = work_area(q.anchor) else {
+        let Some((area, dpi)) = work_area(q.anchor, q.manage || q.confirm) else {
             return;
         };
         if wake {
@@ -359,6 +363,79 @@ struct Frame {
     view: Box<Surface>,
     hits: Vec<(Rect, Button)>,
 }
+impl Stack {
+    fn controls(&self) -> Vec<Button> {
+        use Button::*;
+        if self.confirm {
+            return vec![No, Yes];
+        }
+        let mut cmds = vec![SetNext, Move(-1), Move(1)];
+        if self.items.len() > 1 {
+            cmds.push(Remove);
+        }
+        if self.undo.is_some() {
+            cmds.push(Undo);
+        }
+        cmds.extend([Newest, Blur, Clear, Close]);
+        cmds
+    }
+    fn focused(&self) -> Button {
+        self.focus.unwrap_or(if self.confirm {
+            Button::No
+        } else {
+            Button::SetNext
+        })
+    }
+    fn organizer_key(&mut self, key: u16, ctrl: bool, shift: bool, repeat: bool) -> Option<Button> {
+        use Button::*;
+        if repeat && !matches!(key, VK_UP | VK_DOWN | VK_PRIOR | VK_NEXT | VK_TAB) {
+            return None;
+        }
+        Some(match key {
+            VK_ESCAPE => {
+                if self.confirm {
+                    No
+                } else {
+                    Close
+                }
+            }
+            VK_TAB => {
+                let buttons = self.controls();
+                let index = buttons
+                    .iter()
+                    .position(|&b| b == self.focused())
+                    .unwrap_or(0);
+                let offset = if shift { buttons.len() - 1 } else { 1 };
+                self.focus = Some(buttons[(index + offset) % buttons.len()]);
+                Expand
+            }
+            VK_RETURN | VK_SPACE => self.focused(),
+            _ if self.confirm => return None,
+            VK_UP | VK_DOWN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT => {
+                let delta = match key {
+                    VK_UP => -1,
+                    VK_DOWN => 1,
+                    VK_HOME => -(LIMIT as isize),
+                    VK_END => LIMIT as isize,
+                    VK_PRIOR => -4,
+                    _ => 4,
+                };
+                self.shift(delta, ctrl && matches!(key, VK_UP | VK_DOWN));
+                Expand
+            }
+            VK_DELETE if self.items.len() > 1 => Remove,
+            VK_Z if ctrl && self.undo.is_some() => Undo,
+            VK_N => Newest,
+            VK_B => Blur,
+            VK_C if !ctrl => Clear,
+            _ => return None,
+        })
+    }
+    fn confirm_clear(&mut self) {
+        self.confirm = true;
+        self.focus = Some(Button::No);
+    }
+}
 struct Canvas {
     first: Option<usize>,
     peek: Option<usize>,
@@ -371,7 +448,7 @@ impl Canvas {
     fn render(&self, q: &Stack, title: &str) -> Option<Frame> {
         let d = |n| px(n, self.dpi);
         let n = q.items.len();
-        if n < 2 {
+        if n < 2 && !(q.manage && q.undo.is_some()) {
             return None;
         }
         let next = q.next();
@@ -387,7 +464,13 @@ impl Canvas {
         let h = if self.small {
             d(if next.is_some() { 99 } else { 64 })
         } else {
-            d(list.height.max(if q.manage || q.confirm { 326 } else { 0 }))
+            d(list.height.max(if q.confirm {
+                180
+            } else if q.manage {
+                if q.undo.is_some() { 486 } else { 434 }
+            } else {
+                0
+            }))
         };
         let v = Box::new(Surface::new(w, h)?);
         v.fill(Rect { x: 0, y: 0, w, h }, BASE);
@@ -593,41 +676,157 @@ impl Canvas {
             }
             let y = list.footer;
             if q.confirm || q.manage {
-                let option = |row, cmd, t: &str| {
-                    let r = Rect {
-                        x: d(9),
-                        y: d(39) + row * d(35),
-                        w: left - d(20),
-                        h: d(31),
+                let pane = |y, height| Rect {
+                    x: d(8),
+                    y: d(y),
+                    w: left - d(17),
+                    h: d(y + height) - d(y),
+                };
+                v.fill(
+                    Rect {
+                        x: left - d(1),
+                        y: 0,
+                        w: d(1),
+                        h,
+                    },
+                    SEPARATOR,
+                );
+                let option = |r: Rect, cmd: Button, text: &str, key: &str| {
+                    let enabled = cmd != Button::Remove || n > 1;
+                    let primary = cmd == Button::SetNext;
+                    let danger = matches!(cmd, Button::Yes | Button::Clear);
+                    let over = enabled && self.hover == Some(cmd);
+                    if primary {
+                        v.fill(r, if over { ACCENT_HOVER } else { ACCENT });
+                    } else if over {
+                        v.fill(r, HOVER);
+                    }
+                    if enabled {
+                        hits.borrow_mut().push((r, cmd));
+                        if q.focused() == cmd {
+                            frame(&v, r, d(2), INK);
+                        }
+                    }
+                    let color = if danger {
+                        DANGER
+                    } else if enabled {
+                        INK
+                    } else {
+                        BORDER
                     };
-                    v.fill(r, if Some(cmd) == self.hover { HOVER } else { CARD });
-                    label(r.x + d(6), r.y + d(6), t);
-                    hits.borrow_mut().push((r, cmd));
+                    if key.is_empty() {
+                        center(r, &body, color, text);
+                    } else {
+                        let size = v.measure(&body, text);
+                        v.label(
+                            Point(r.x + d(8), r.y + (r.h - size.1) / 2),
+                            &body,
+                            color,
+                            text,
+                        );
+                        let size = v.measure(&small, key);
+                        v.label(
+                            Point(r.x + r.w - d(8) - size.0, r.y + (r.h - size.1) / 2),
+                            &small,
+                            if primary { INK } else { MUTED },
+                            key,
+                        );
+                    }
                 };
                 if q.confirm {
                     hits.borrow_mut().clear();
-                    label(d(9), d(9), &format!("{} 枚を消しますか", q.count()));
-                    option(0, Button::Yes, "消す");
-                    option(1, Button::No, "やめる");
-                    label(d(9), d(119), "履歴の画像は残ります");
-                } else {
-                    label(d(9), d(9), "撮影スタックを整理");
-                    option(0, Button::Move(-1), "上へ   Ctrl+↑");
-                    option(1, Button::Move(1), "下へ   Ctrl+↓");
-                    option(2, Button::Remove, "1 枚を削除   Del");
-                    option(3, Button::Newest, "新しい順   N");
+                    center(
+                        pane(8, 24),
+                        &head,
+                        INK,
+                        &format!("{} 枚を片づけますか", q.count()),
+                    );
+                    center(pane(36, 18), &small, MUTED, "スタックから消えます。");
+                    center(
+                        pane(54, 18),
+                        &small,
+                        MUTED,
+                        "履歴に保存した画像は残ります。",
+                    );
+                    option(pane(84, 32), Button::No, "やめる", "");
                     option(
-                        4,
+                        pane(120, 32),
+                        Button::Yes,
+                        &format!("{} 枚を消す", q.count()),
+                        "",
+                    );
+                } else {
+                    let i = q.selected;
+                    let suffix = if q.items[i].sent {
+                        "（貼り済み）"
+                    } else if next == Some(i) {
+                        "（次）"
+                    } else {
+                        ""
+                    };
+                    center(
+                        pane(8, 20),
+                        &head,
+                        INK,
+                        &format!("{} / {n} を選択{suffix}", i + 1),
+                    );
+                    let slot = pane(32, 104);
+                    v.fill(slot, CARD);
+                    image(i, slot);
+                    option(pane(144, 32), Button::SetNext, "次にする", "Enter");
+                    let row = pane(180, 32);
+                    let half = (row.w - d(4)) / 2;
+                    option(Rect { w: half, ..row }, Button::Move(-1), "↑ 前へ", "");
+                    option(
+                        Rect {
+                            x: row.x + row.w - half,
+                            w: half,
+                            ..row
+                        },
+                        Button::Move(1),
+                        "↓ 後へ",
+                        "",
+                    );
+                    option(pane(212, 32), Button::Remove, "1 枚を削除", "Del");
+                    let y = if let Some(deleted) = &q.undo {
+                        center(
+                            pane(244, 20),
+                            &small,
+                            MUTED,
+                            &format!("{} 枚目を削除しました", deleted.index + 1),
+                        );
+                        option(pane(264, 32), Button::Undo, "元に戻す", "Ctrl+Z");
+                        308
+                    } else {
+                        256
+                    };
+                    v.fill(pane(y - 6, 1), SEPARATOR);
+                    option(
+                        pane(y, 32),
+                        Button::Newest,
+                        if q.newest_first {
+                            "撮った順にする"
+                        } else {
+                            "新しい順にする"
+                        },
+                        "N",
+                    );
+                    option(
+                        pane(y + 32, 32),
                         Button::Blur,
                         if q.blur {
-                            "ぼかしを解除   B"
+                            "ぼかしを解除"
                         } else {
-                            "ぼかす   B"
+                            "ぼかす"
                         },
+                        "B",
                     );
-                    option(5, Button::Clear, "片づける   C");
-                    option(6, Button::Close, "閉じる   Esc");
-                    label(d(8), d(288), "↑↓ 選択　✓ 操作を送信");
+                    v.fill(pane(y + 70, 1), SEPARATOR);
+                    option(pane(y + 76, 32), Button::Clear, "すべて片づける…", "C");
+                    option(pane(y + 108, 32), Button::Close, "閉じる", "Esc");
+                    if q.remaining() < n {
+                        center(pane(y + 146, 20), &small, MUTED, "✓ は貼る操作を送った印");
+                    }
                 }
             } else {
                 if q.progress.is_some() {
@@ -732,31 +931,17 @@ impl App {
         if unsafe { IsWindowVisible(b.hwnd) == 0 } {
             return true;
         }
-        if msg.message == WM_KEYDOWN && self.stack.manage {
+        if msg.message == WM_KEYDOWN && (self.stack.manage || self.stack.confirm) {
             let ctrl = unsafe { GetKeyState(VK_CONTROL as _) < 0 };
-            let key = msg.wParam as u16;
-            let cmd = if self.stack.confirm {
-                match key {
-                    VK_ESCAPE => Button::No,
-                    VK_RETURN if msg.lParam & (1 << 30) == 0 => Button::Yes,
-                    _ => return true,
-                }
-            } else {
-                match key {
-                    VK_UP | VK_DOWN => {
-                        let delta = if key == VK_UP { -1 } else { 1 };
-                        self.stack.shift(delta, ctrl);
-                        Button::Expand
-                    }
-                    VK_ESCAPE => Button::Close,
-                    VK_DELETE if msg.lParam & (1 << 30) == 0 => Button::Remove,
-                    VK_N => Button::Newest,
-                    VK_B if msg.lParam & (1 << 30) == 0 => Button::Blur,
-                    VK_C if !ctrl => Button::Clear,
-                    _ => return true,
-                }
-            };
-            self.stack_action(cmd);
+            let shift = unsafe { GetKeyState(VK_SHIFT as _) < 0 };
+            if let Some(action) = self.stack.organizer_key(
+                msg.wParam as u16,
+                ctrl,
+                shift,
+                msg.lParam & (1 << 30) != 0,
+            ) {
+                self.stack_action(action);
+            }
             return true;
         }
         if msg.message == WM_MOUSEWHEEL
@@ -805,15 +990,36 @@ impl App {
                 return;
             }
             Button::Move(delta) => self.stack.shift(delta, true),
-            Button::Remove => self.stack.remove_selected(),
-            Button::Newest => {
-                self.stack.items.sort_by_key(|s| std::cmp::Reverse(s.id));
-                self.stack.chosen = None;
-                self.stack.selected = 0;
+            Button::SetNext => {
+                self.stack.pick(self.stack.selected);
+                self.dismiss_management();
+                return;
             }
+            Button::Remove => {
+                self.stack.remove_selected();
+                self.stack.focus = Some(Button::Undo);
+            }
+            Button::Undo => {
+                self.stack.restore();
+                self.stack.focus = None;
+            }
+            Button::Newest => self.stack.toggle_order(),
             Button::Blur => self.stack.blur = !self.stack.blur,
-            Button::Clear => self.stack.confirm = true,
-            Button::No => self.stack.confirm = false,
+            Button::Clear => {
+                if !self.stack.manage {
+                    self.open_tools(true);
+                    return;
+                }
+                self.stack.confirm_clear();
+            }
+            Button::No => {
+                if !self.stack.manage {
+                    self.dismiss_management();
+                    return;
+                }
+                self.stack.confirm = false;
+                self.stack.focus = None;
+            }
             Button::Yes => {
                 self.stack.clear();
                 self.sync_band();
@@ -838,7 +1044,7 @@ impl App {
             }
             Button::Expand => {}
         }
-        if self.stack.items.len() < 2 {
+        if self.stack.items.len() < 2 && self.stack.undo.is_none() {
             self.stack.manage = false;
             self.sync_band();
             return;
@@ -848,9 +1054,13 @@ impl App {
         }
     }
     pub(crate) fn manage_stack(&mut self) {
+        self.open_tools(false);
+    }
+    fn open_tools(&mut self, confirm: bool) {
         if let Some(b) = &mut self.band {
-            self.stack.manage = true;
-            self.stack.confirm = false;
+            self.stack.manage = !confirm;
+            self.stack.confirm = confirm;
+            self.stack.focus = None;
             self.stack.selected = self.stack.next().unwrap_or(0);
             unsafe {
                 SetWindowLongW(
@@ -860,6 +1070,12 @@ impl App {
                 );
                 b.update(&self.stack, Instant::now(), true);
                 SetForegroundWindow(b.hwnd);
+                if GetForegroundWindow() != b.hwnd {
+                    self.dismiss_management();
+                    self.host
+                        .flash("前面にできませんでした。トレイから整理を開いてください。");
+                    return;
+                }
                 SetFocus(b.hwnd);
             }
         }
@@ -868,8 +1084,7 @@ impl App {
         if !self.stack.manage && !self.stack.confirm {
             return;
         }
-        self.stack.manage = false;
-        self.stack.confirm = false;
+        self.stack.close_organizer();
         if let Some(b) = &mut self.band {
             unsafe {
                 SetWindowLongW(
@@ -1105,6 +1320,54 @@ mod preview {
         assert_eq!(render(&q).view.size(), (104, 64));
     }
     #[test]
+    fn organizer_navigation_cancellation_and_undo() {
+        let mut q = shots(12);
+        q.manage = true;
+        let key = |s: &mut Stack, k| s.organizer_key(k, false, false, false);
+        assert!(matches!(key(&mut q, VK_RETURN), Some(Button::SetNext)));
+        key(&mut q, VK_END);
+        assert_eq!(q.selected, 11);
+        key(&mut q, VK_PRIOR);
+        assert_eq!(q.selected, 7);
+        key(&mut q, VK_HOME);
+        key(&mut q, VK_NEXT);
+        assert_eq!(q.selected, 4);
+        key(&mut q, VK_TAB);
+        assert!(matches!(key(&mut q, VK_SPACE), Some(Button::Move(-1))));
+        q.organizer_key(VK_TAB, false, true, false);
+        assert!(matches!(key(&mut q, VK_C), Some(Button::Clear)));
+        q.confirm_clear();
+        assert!(matches!(key(&mut q, VK_RETURN), Some(Button::No)));
+        assert_eq!(q.items.len(), 12);
+        key(&mut q, VK_TAB);
+        assert!(matches!(key(&mut q, VK_SPACE), Some(Button::Yes)));
+        q.confirm = false;
+        assert!(matches!(key(&mut q, VK_DELETE), Some(Button::Remove)));
+        q.remove_selected();
+        assert!(q.organizer_key(VK_DELETE, false, false, true).is_none());
+        assert_eq!(q.items.len(), 11);
+        assert!(matches!(
+            q.organizer_key(VK_Z, true, false, false),
+            Some(Button::Undo)
+        ));
+    }
+    #[test]
+    fn last_card_keeps_undo_reachable_at_every_scale() {
+        let mut q = shots(2);
+        q.manage = true;
+        q.items[1].sent = true;
+        q.remove_selected();
+        for dpi in [96, 120, 144, 168, 192, 216] {
+            let c = canvas(dpi);
+            let f = c.render(&q, "").unwrap();
+            assert!(f.hits.iter().any(|(_, a)| *a == Button::Undo));
+            assert!(!f.hits.iter().any(|(_, a)| *a == Button::Remove));
+            for (r, _) in f.hits {
+                assert!(r.y + r.h <= f.view.size().1 && r.x + r.w <= f.view.size().0);
+            }
+        }
+    }
+    #[test]
     fn labels_fit_at_each_scale() {
         let v = Surface::new(400, 200).unwrap();
         for dpi in [96, 120, 144, 168, 192] {
@@ -1196,6 +1459,7 @@ mod preview {
                 "batch",
                 "done",
                 "manage",
+                "undo",
                 "confirm",
                 "small",
                 "blur",
@@ -1217,6 +1481,12 @@ mod preview {
                     "join" => q.previous.push(q.items.pop().unwrap()),
                     "waiting" => q.waiting = 20,
                     "batch" => q.progress = Some(1),
+                    "undo" => {
+                        q.manage = true;
+                        q.selected = 2;
+                        q.remove_selected();
+                        q.focus = Some(Button::Undo);
+                    }
                     "manage" => {
                         q.manage = true;
                         q.selected = 2

@@ -259,7 +259,11 @@ impl App {
         self.redraw_stack();
     }
     pub(super) fn request_paste(&mut self, all: bool) {
-        if self.sender.batch || self.stack.manage || self.stack.confirm {
+        if self.stack.manage || self.stack.confirm {
+            self.host.flash("整理を閉じてから貼ってください");
+            return;
+        }
+        if self.sender.batch {
             return;
         }
 
@@ -269,7 +273,7 @@ impl App {
         let n = self.stack.remaining();
         if n == 0 {
             self.host.flash(if self.stack.items.is_empty() {
-                "貼る画像がありません"
+                "貼る画像がありません。撮影してコピーすると、ここにたまります"
             } else {
                 "すべて貼りました"
             });
