@@ -2,6 +2,7 @@
 //! One channel per panel. An old notification can only poll the current
 //! receiver, never deliver data to a newer capture or a second search.
 mod panel;
+mod pp;
 mod probe;
 mod text;
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -42,6 +43,8 @@ pub enum Status {
     Empty,
     Language,
     Unreadable,
+    Pack,
+    TooLarge,
     Timeout,
     Error,
     Busy,
@@ -154,6 +157,7 @@ impl Job {
                 vec![p]
             }
         };
+        let progress = panel.pp.running.then(|| panel.pp.progress.clone());
         let (tx, rx) = mpsc::sync_channel(1);
         let slot = Arc::new(slot::Slot::default());
         let process = slot.clone();
@@ -167,7 +171,11 @@ impl Job {
                         .run(&planes, region)
                         .map(Output::Qr)
                         .map_err(|_| Status::Error),
-                    Kind::Ocr => process.recognize(&planes[0]).map(Output::Text),
+                    Kind::Ocr => match progress {
+                        Some(p) => process.pp(&planes[0], &p),
+                        None => process.recognize(&planes[0]),
+                    }
+                    .map(Output::Text),
                 };
                 process.cancel();
                 drop(worker);
@@ -185,6 +193,7 @@ pub struct Panel {
     kind: Kind,
     limit: Duration,
     tiles: usize,
+    pp: pp::State,
     recognized: Option<String>,
     sample: Option<probe::Sample>,
     whole: bool,
@@ -203,6 +212,7 @@ impl Panel {
             kind,
             limit: LIMIT,
             tiles: 0,
+            pp: pp::State::default(),
             recognized: None,
             whole,
             sample: None,
@@ -261,6 +271,38 @@ impl Panel {
     fn finish(&mut self, outcome: Result<Output, Status>) -> Event {
         self.job = None;
         self.pressed = None;
+        if self.pp.running {
+            self.pp.running = false;
+            self.pp.active = false;
+            let status = match outcome {
+                Ok(Output::Text(text)) if !text.trim().is_empty() => {
+                    self.pp.result = Some(text);
+                    self.pp.active = true;
+                    Status::Found
+                }
+                Ok(_) => Status::Empty,
+                Err(e) => e,
+            };
+            self.pp.disabled = matches!(status, Status::Empty | Status::Pack | Status::TooLarge);
+            self.message = match status {
+                Status::Empty => "コード・文章向けの読み取りでは、文字が見つかりませんでした。",
+                Status::Pack => {
+                    "必要なファイルがないか壊れています。Kakitashi を入れ直してください。"
+                }
+                Status::TooLarge => "範囲が大きすぎます。狭めて試してください。",
+                Status::Timeout => {
+                    "時間がかかりすぎたため中断しました。範囲を狭めて試してください。"
+                }
+                Status::Cancelled | Status::Found => "",
+                Status::Busy => "前の読み取りを終了中です。少し待ってからお試しください。",
+                _ => "コード・文章向けの読み取りに失敗しました。",
+            };
+            return Event::PpFinished {
+                elapsed_ms: self.started.elapsed().as_millis(),
+                status,
+                phase: self.pp.progress.phase(),
+            };
+        }
         let status = match outcome {
             Ok(Output::Text(text)) => {
                 let empty = text.is_empty();
@@ -314,7 +356,9 @@ impl Panel {
     }
     fn poll(&mut self) -> Option<Event> {
         let job = self.job.as_ref()?;
-        let result = if self.started.elapsed() >= self.limit {
+        let result = if (self.pp.running && self.pp.progress.expired(self.started))
+            || (!self.pp.running && self.started.elapsed() >= self.limit)
+        {
             Err(Status::Timeout)
         } else {
             match job.rx.try_recv() {
@@ -382,6 +426,52 @@ impl App {
         }
         self.action(Action::Refresh);
     }
+    fn start_pp(&mut self) {
+        let Some(s) = self.session.as_mut() else {
+            return;
+        };
+        let Some(mut panel) = s.reader.take() else {
+            return;
+        };
+        if panel.kind != Kind::Ocr
+            || panel.job.is_some()
+            || panel.copy.is_some()
+            || panel.pp.disabled
+            || panel.pp.result.is_some()
+        {
+            s.reader = Some(panel);
+            return;
+        }
+        panel.pp = pp::State {
+            running: true,
+            ..Default::default()
+        };
+        panel.started = Instant::now();
+        panel.buttons.clear();
+        panel.pressed = None;
+        panel.message = "";
+        let launch = if unsafe { SetTimer(self.host.owner, TIMER, 30, None) } == 0 {
+            Err(Status::Error)
+        } else {
+            Job::launch(s, &mut panel, self.host.owner)
+        };
+        let mut event = None;
+        match launch {
+            Ok(job) => panel.job = Some(job),
+            Err(e) => {
+                unsafe {
+                    KillTimer(self.host.owner, TIMER);
+                }
+                event = Some(panel.finish(Err(e)));
+            }
+        }
+        s.reader = Some(panel);
+        self.record(Event::PpStart, None);
+        if let Some(e) = event {
+            self.record(e, None);
+        }
+        self.action(Action::Refresh);
+    }
     pub(super) fn poll_reader(&mut self) {
         let Some(panel) = self.session.as_mut().and_then(|s| s.reader.as_mut()) else {
             unsafe {
@@ -400,6 +490,9 @@ impl App {
                 KillTimer(self.host.owner, TIMER);
             }
             self.record(event, None);
+            self.action(Action::Refresh);
+        } else if panel.pp.running && panel.pp.shown != panel.pp.progress.get() {
+            panel.pp.shown = panel.pp.progress.get();
             self.action(Action::Refresh);
         }
     }

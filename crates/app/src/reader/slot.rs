@@ -32,8 +32,35 @@ impl Slot {
             .parent()
             .unwrap()
             .join("kakitashi.exe");
-        let mut child = Command::new(exe)
-            .arg(arg)
+        self.exchange_with(&exe, Some(arg), false, send, read)
+    }
+    pub(super) fn exchange_with<T>(
+        &self,
+        exe: &std::path::Path,
+        arg: Option<&str>,
+        keep: bool,
+        send: impl FnOnce(&mut ChildStdin) -> io::Result<()>,
+        read: impl FnOnce(&mut io::BufReader<ChildStdout>) -> io::Result<T>,
+    ) -> io::Result<T> {
+        if self.0.lock().unwrap().0 {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
+        let mut command = Command::new(exe);
+        command.args(arg);
+        if keep {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+            for (key, _) in std::env::vars_os() {
+                if key
+                    .to_string_lossy()
+                    .to_ascii_uppercase()
+                    .starts_with("RTEN_")
+                {
+                    command.env_remove(key);
+                }
+            }
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -49,11 +76,17 @@ impl Slot {
             state.1 = Some(child);
         }
         send(&mut input)?;
-        drop(input);
+        let _parent_lifetime = keep.then_some(input);
         let result = read(&mut io::BufReader::new(output))?;
         // A complete reply is the last thing the child writes. Let it exit
         // normally. Keep cancellation available until the last byte arrived.
-        self.0.lock().unwrap().1.take();
+        let child = self.0.lock().unwrap().1.take();
+        if keep && let Some(mut child) = child {
+            // No process may remain holding the input pipe after the final reply.
+            drop(_parent_lifetime);
+            let _ = child.kill();
+            let _ = child.wait();
+        }
         Ok(result)
     }
 }

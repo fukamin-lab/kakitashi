@@ -91,6 +91,12 @@ pub enum Event {
     },
     InspectClosed,
     InspectCopyFailed,
+    PpStart,
+    PpFinished {
+        elapsed_ms: u128,
+        status: crate::reader::Status,
+        phase: &'static str,
+    },
     OcrClosed,
     OcrCopyFailed,
     OcrOpenFailed,
@@ -203,6 +209,13 @@ impl Trace {
             Event::ShowActivated(trigger) => {
                 format!("event=ShowActivated end=- trigger={trigger:?}")
             }
+            Event::PpFinished {
+                elapsed_ms,
+                status,
+                phase,
+            } => format!(
+                "event=PpFinished end=- elapsed_ms={elapsed_ms} status={status:?} phase={phase}"
+            ),
             Event::OcrStart { whole, tiles } => format!(
                 "event=OcrStart end=- whole={} tiles={tiles}",
                 u8::from(whole)
