@@ -88,6 +88,13 @@ fn main() {
 // Compile against the installed Windows SDK; no downloaded bindings or codecs.
 fn recording() {
     println!("cargo::rerun-if-changed=record");
+    let arm = env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64");
+    let native = env::var("HOST").unwrap().starts_with("aarch64");
+    let (component, vcvars) = match (arm, native) {
+        (true, true) => ("Microsoft.VisualStudio.Component.VC.Tools.ARM64", "vcvarsarm64.bat"),
+        (true, false) => ("Microsoft.VisualStudio.Component.VC.Tools.ARM64", "vcvarsamd64_arm64.bat"),
+        (false, _) => ("Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "vcvars64.bat"),
+    };
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let vswhere = PathBuf::from(env::var_os("ProgramFiles(x86)").unwrap())
         .join("Microsoft Visual Studio/Installer/vswhere.exe");
@@ -97,15 +104,15 @@ fn recording() {
             "-products",
             "*",
             "-requires",
-            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+            component,
             "-property",
             "installationPath",
         ])
         .output()
         .expect("Visual Studio Build Tools");
     let vc = PathBuf::from(String::from_utf8_lossy(&result.stdout).trim())
-        .join("VC/Auxiliary/Build/vcvars64.bat");
-    assert!(vc.is_file(), "MSVC x64 build tools required");
+        .join("VC/Auxiliary/Build").join(vcvars);
+    assert!(vc.is_file(), "MSVC {component} required");
     let obj = out.join("record.obj");
     let status = Command::new("cmd.exe")
         .args(["/d", "/c", "record\\compile.cmd"])
