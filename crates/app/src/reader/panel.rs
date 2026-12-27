@@ -9,6 +9,7 @@ use kakitashi_platform::gfx::{Font, Surface};
 const INK: u32 = 0xffffff;
 const BASE: u32 = 0x30241b;
 const BORDER: u32 = 0x907c6b;
+const SEPARATOR: u32 = 0x57473a;
 const ACCENT: u32 = 0xd66f2f;
 const MAX_ITEMS: usize = 5;
 
@@ -48,6 +49,7 @@ struct Layout {
     height: i32,
     dpi: i32,
     labels: Vec<(Point, String)>,
+    notice_divider: Option<Rect>,
     buttons: Vec<(Rect, Button, &'static str)>,
 }
 impl Layout {
@@ -57,6 +59,7 @@ impl Layout {
             height: px(16, dpi),
             dpi,
             labels: vec![],
+            notice_divider: None,
             buttons: vec![],
         }
     }
@@ -180,6 +183,16 @@ impl Layout {
                 if waiting {
                     footer.push((Button::Copy(0), "標準の結果をコピー"));
                 } else {
+                    // T4: center a rule in the gap, separate from the recognized text.
+                    let gap = px(12, dpi);
+                    let thickness = px(1, dpi);
+                    layout.notice_divider = Some(Rect {
+                        x: px(16, dpi),
+                        y: layout.height + (gap - thickness) / 2,
+                        w: width,
+                        h: thickness,
+                    });
+                    layout.height += gap;
                     layout.lines(wrap(
                         "読み違いがあります。使う前に確かめてください。",
                         width,
@@ -365,6 +378,11 @@ impl Panel {
         }
         v.fill(area, BORDER);
         v.fill(expand(area, -d(1)), BASE);
+        if let Some(mut rule) = layout.notice_divider {
+            rule.x += area.x;
+            rule.y += area.y;
+            v.fill(rule, SEPARATOR);
+        }
         for (p, line) in layout.labels {
             v.label(p.offset(area.x, area.y), &font, INK, &line);
         }
@@ -484,6 +502,44 @@ mod pp_tests {
                     b.contains(&Button::Reread),
                     !matches!(reason, Status::Empty | Status::Pack | Status::TooLarge)
                 );
+            }
+        }
+    }
+    #[test]
+    fn notice_divider_follows_the_visible_ocr_result_without_changing_copy() {
+        let standard = "標準\r\n----------------";
+        let pp_text = "コード\n  a-b\n最終行";
+        for dpi in [96, 120, 192] {
+            let layout =
+                |p: &Panel| Layout::build(p, dpi, |s| s.chars().count() as i32 * px(14, dpi), true);
+            let mut p = Panel::new(Kind::Ocr, false);
+            assert!(layout(&p).notice_divider.is_none());
+            p.finish(Ok(Output::Text(standard.into())));
+            let check = |p: &Panel, expected: &str| {
+                let l = layout(p);
+                let rule = l.notice_divider.unwrap();
+                let warning = l
+                    .labels
+                    .iter()
+                    .position(|(_, s)| s.starts_with("読み違い"))
+                    .unwrap();
+                let (last, line) = &l.labels[warning - 1];
+                assert_eq!(line, expected.lines().last().unwrap());
+                let bottom = last.1 + px(20, dpi);
+                let top = l.labels[warning].0.1;
+                assert_eq!(top - bottom, px(12, dpi));
+                assert!(bottom < rule.y && rule.y + rule.h < top);
+                assert_eq!(rule.h, px(1, dpi));
+                assert_eq!((rule.x, rule.w), (last.0, l.width - 2 * last.0));
+                assert_eq!(p.text(0), Some(expected));
+            };
+            check(&p, standard);
+            p.pp.running = true;
+            assert!(layout(&p).notice_divider.is_none());
+            p.finish(Ok(Output::Text(pp_text.into())));
+            for expected in [pp_text, standard, pp_text] {
+                check(&p, expected);
+                p.switch_result();
             }
         }
     }
