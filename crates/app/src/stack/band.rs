@@ -12,12 +12,15 @@ use windows_sys::Win32::{
 
 const BASE: u32 = 0x30241b;
 const INK: u32 = 0xffffff;
-const HOVER: u32 = 0x90552b;
-const CONTROL: u32 = 0x514133;
+const MUTED: u32 = 0xcec3b9;
+const HOVER: u32 = 0x433428;
+const ACCENT: u32 = 0xd66f2f;
+const ACCENT_HOVER: u32 = 0xbf6228;
 const NEXT: u32 = 0xffb568;
-const BORDER: u32 = 0x796550;
+const BORDER: u32 = 0x907c6b;
 const CARD: u32 = 0x402f20;
-const SELECTED: u32 = 0x00bbff;
+const SEPARATOR: u32 = 0x57473a;
+const DANGER: u32 = 0x949cff;
 #[link(name = "dwmapi")]
 unsafe extern "system" {
     fn DwmFlush() -> i32;
@@ -63,6 +66,7 @@ pub(crate) enum Button {
     Yes,
     No,
     Join,
+    Page(bool),
     Expand,
 }
 pub(crate) struct Band {
@@ -71,6 +75,11 @@ pub(crate) struct Band {
     hits: Vec<(Rect, Button)>,
     pressed: Option<Button>,
     hover: Option<Button>,
+    hovered_since: Instant,
+    peek: Option<usize>,
+    first: Option<usize>,
+    anchor: (usize, Option<usize>, Option<usize>),
+    wheel: i32,
     active: Instant,
     small: bool,
     area: Rect,
@@ -83,10 +92,21 @@ impl Drop for Band {
         }
     }
 }
-fn range(len: usize, next: usize, slots: usize) -> std::ops::Range<usize> {
-    let n = slots.max(1).min(len);
-    let first = next.saturating_sub(n / 2).min(len - n);
-    first..first + n
+fn page(q: &Stack, first: Option<usize>, area: Rect, dpi: i32) -> layout::Layout {
+    layout::arrange(
+        &q.items.iter().map(|s| s.sent).collect::<Vec<_>>(),
+        q.next(),
+        q.manage.then_some(q.selected),
+        first,
+        !q.previous.is_empty(),
+        area.h * 96 / dpi,
+    )
+}
+fn preview_index(hover: Option<Button>, elapsed: Duration, allowed: bool) -> Option<usize> {
+    match hover {
+        Some(Button::Pick(i)) if allowed && elapsed >= Duration::from_millis(300) => Some(i),
+        _ => None,
+    }
 }
 fn work_area(anchor: Point) -> Option<(Rect, i32)> {
     unsafe {
@@ -161,6 +181,11 @@ impl Band {
                 pressed: None,
                 hover: None,
                 small: false,
+                hovered_since: Instant::now(),
+                peek: None,
+                first: None,
+                anchor: (0, None, None),
+                wheel: 0,
                 active: Instant::now(),
                 area: Rect::default(),
                 dpi: 0,
@@ -170,6 +195,8 @@ impl Band {
     pub(crate) fn hide(&mut self) -> bool {
         self.pressed = None;
         self.hover = None;
+        self.peek = None;
+        self.first = None;
         unsafe {
             if IsWindowVisible(self.hwnd) == 0 {
                 return true;
@@ -210,13 +237,33 @@ impl Band {
             && !q.confirm
             && q.progress.is_none()
             && now.duration_since(self.active) >= Duration::from_secs(5);
+        let anchor = (q.items.len(), q.next(), q.manage.then_some(q.selected));
+        let first = if self.anchor != anchor {
+            None
+        } else {
+            self.first
+        };
+        if wake || self.hover != hover || self.anchor != anchor {
+            self.hovered_since = now;
+        }
+        let peek = preview_index(
+            hover,
+            now.saturating_duration_since(self.hovered_since),
+            !small && !q.manage && !q.confirm && q.progress.is_none() && q.waiting == 0,
+        );
         if !wake
+            && self.anchor == anchor
+            && self.peek == peek
+            && self.first == first
             && hover != Some(Button::All)
             && (self.area, self.dpi, self.hover, self.small) == (area, dpi, hover, small)
             && unsafe { IsWindowVisible(self.hwnd) != 0 }
         {
             return;
         }
+        self.anchor = anchor;
+        self.first = first;
+        self.peek = peek;
         self.area = area;
         self.dpi = dpi;
         self.hover = hover;
@@ -231,6 +278,8 @@ impl Band {
             0
         };
         let canvas = Canvas {
+            first: self.first,
+            peek: self.peek,
             dpi: self.dpi,
             area: self.area,
             hover: self.hover,
@@ -263,11 +312,21 @@ impl Band {
         }
     }
 }
+fn frame(v: &Surface, r: Rect, t: i32, color: u32) {
+    for x in [r.x, r.x + r.w - t] {
+        v.fill(Rect { x, w: t, ..r }, color);
+    }
+    for y in [r.y, r.y + r.h - t] {
+        v.fill(Rect { y, h: t, ..r }, color);
+    }
+}
 struct Frame {
     view: Box<Surface>,
     hits: Vec<(Rect, Button)>,
 }
 struct Canvas {
+    first: Option<usize>,
+    peek: Option<usize>,
     dpi: i32,
     area: Rect,
     hover: Option<Button>,
@@ -280,19 +339,10 @@ impl Canvas {
         if n < 2 {
             return None;
         }
-        let next = if q.manage {
-            q.selected
-        } else {
-            q.next().unwrap_or(n - 1)
-        };
-        let slots = ((self.area.h - d(206)) / d(69)).max(1) as usize;
-        let visible = range(n, next, slots);
-        let more = n - visible.len();
-        let peek = match self.hover {
-            Some(Button::Pick(i)) if !self.small => Some(i),
-            _ => None,
-        };
-        let tip = self.hover == Some(Button::All) && !self.small;
+        let next = q.next();
+        let list = page(q, self.first, self.area, self.dpi);
+        let peek = self.peek;
+        let tip = self.hover == Some(Button::All) && !self.small && !q.manage && !q.confirm;
         let left = if q.manage || q.confirm || tip || peek.is_some() {
             d(202)
         } else {
@@ -302,29 +352,65 @@ impl Canvas {
         let h = if self.small {
             d(64)
         } else {
-            (d(194) + visible.len() as i32 * d(69)).min(self.area.h)
+            d(list.height.max(if q.manage || q.confirm { 326 } else { 0 }))
         };
         let v = Box::new(Surface::new(w, h)?);
         v.fill(Rect { x: 0, y: 0, w, h }, BASE);
         let font = Font::new(d(13));
         let label = |x, y, t: &str| v.label(Point(x, y), &font, INK, t);
+        let head = Font::semibold(d(14));
+        let body = Font::new(d(14));
+        let small = Font::new(d(12));
+        let center = |r: Rect, f: &Font, color, t: &str| {
+            let Point(tw, th) = v.measure(f, t);
+            v.label(
+                Point(r.x + (r.w - tw) / 2, r.y + (r.h - th) / 2),
+                f,
+                color,
+                t,
+            );
+        };
+        let strip = |y, height| Rect {
+            x: left,
+            y: d(y),
+            w: w - left,
+            h: d(y + height) - d(y),
+        };
+        let card = |y, height| Rect {
+            x: left + d(8),
+            w: w - left - 2 * d(8),
+            ..strip(y, height)
+        };
         let hits = std::cell::RefCell::new(vec![]);
         let button = |y, cmd, caption: &str| {
-            let r = Rect {
-                x: left + d(4),
-                y,
-                w: d(96),
-                h: d(31),
-            };
-            v.fill(
+            let more = matches!(cmd, Button::Page(_));
+            let height = if more { 24 } else { 32 };
+            let r = strip(y, height);
+            let over = Some(cmd) == self.hover;
+            let primary = cmd == Button::All;
+            if primary {
+                v.fill(card(y, height), if over { ACCENT_HOVER } else { ACCENT });
+            } else if over {
+                v.fill(r, HOVER);
+            }
+            center(
                 r,
-                if Some(cmd) == self.hover {
-                    HOVER
+                if primary {
+                    &head
+                } else if more {
+                    &small
                 } else {
-                    CONTROL
+                    &body
                 },
+                if more {
+                    MUTED
+                } else if cmd == Button::Clear {
+                    DANGER
+                } else {
+                    INK
+                },
+                caption,
             );
-            label(r.x + d(3), y + d(6), caption);
             hits.borrow_mut().push((r, cmd));
         };
         let image = |i: usize, r: Rect| {
@@ -377,87 +463,91 @@ impl Canvas {
                 format!("貼付中 {done}/{n}")
             } else if q.waiting > 0 {
                 format!("離すと {} 枚", q.waiting)
-            } else if q.remaining() == 0 {
-                format!("{n} 枚 貼り終わり")
-            } else if q.remaining() != n || next != 0 {
-                format!("次 {} / {n}", next + 1)
-            } else {
-                format!("{n} 枚")
-            };
-            label(left + d(7), d(8), &caption);
-            let mut y = d(34);
-            for i in visible {
-                let r = Rect {
-                    x: left + d(5),
-                    y,
-                    w: d(94),
-                    h: d(65),
-                };
-                v.fill(r, if q.next() == Some(i) { NEXT } else { BORDER });
-                v.fill(
-                    crate::selection::expand(r, -d(if q.next() == Some(i) { 3 } else { 1 })),
-                    CARD,
-                );
-                if q.manage && q.selected == i {
-                    v.fill(
-                        Rect {
-                            x: r.x,
-                            y: r.y,
-                            w: d(5),
-                            h: r.h,
-                        },
-                        SELECTED,
-                    );
-                }
-                let suffix = if q.manage && i == q.selected {
-                    " 選択"
-                } else if q.items[i].sent {
-                    " ✓"
-                } else if i == next {
-                    " 次"
+            } else if let Some(i) = next {
+                if i == 0 && q.remaining() == n {
+                    format!("{n} 枚")
                 } else {
-                    ""
-                };
-                label(r.x + d(6), y + d(3), &format!("{}{suffix}", i + 1));
-                image(
-                    i,
-                    Rect {
-                        x: r.x + d(5),
-                        y: y + d(19),
-                        w: r.w - d(10),
-                        h: d(42),
-                    },
-                );
-                hits.borrow_mut().push((r, Button::Pick(i)));
-                y += d(69);
-            }
-            if more > 0 {
-                label(left + d(8), y, &format!("ほか {more} 枚"));
-            }
-            y += d(20);
-            if !q.previous.is_empty() {
-                button(y, Button::Join, &format!("前の {} 枚", q.previous.len()));
-            }
-            y += d(35);
-            if q.remaining() == 0 {
-                button(y, Button::Restart, "最初から貼る");
-            } else if q.progress.is_some() {
-                label(left + d(7), y, "Esc で停止");
+                    format!("次 {} / {n}", i + 1)
+                }
             } else {
-                button(y, Button::All, "残りを全部貼る");
+                "貼り終わり".into()
+            };
+            center(strip(8, 20), &head, INK, &caption);
+            let bar = card(32, 4);
+            v.fill(bar, SEPARATOR);
+            let filled = bar.w * (n - q.remaining()) as i32 / n as i32;
+            if filled > 0 {
+                v.fill(Rect { w: filled, ..bar }, NEXT);
             }
-            if q.confirm || q.manage {
-                v.fill(
-                    Rect {
-                        x: left,
-                        y,
-                        w: d(104),
-                        h: h - y,
-                    },
-                    BASE,
+            if !q.previous.is_empty() {
+                button(44, Button::Join, &format!("前の {} 枚", q.previous.len()));
+            }
+            if list.above > 0 {
+                button(
+                    list.rows[0].y - 28,
+                    Button::Page(false),
+                    &format!("▲ 上に {} 枚", list.above),
                 );
-                hits.borrow_mut()
-                    .retain(|(_, a)| matches!(a, Button::Pick(_) | Button::Join));
+            }
+            for row in &list.rows {
+                let i = row.index;
+                let y = row.y;
+                let r = card(y, row.height);
+                let hit = strip(y, row.height);
+                let cmd = Button::Pick(i);
+                if self.hover == Some(cmd) {
+                    v.fill(hit, HOVER);
+                }
+                if Some(i) == next {
+                    v.fill(r, NEXT);
+                    center(card(y + 2, 24), &head, BASE, &format!("{}　次", i + 1));
+                    let slot = Rect {
+                        x: r.x + d(3),
+                        w: r.w - 2 * d(3),
+                        ..card(y + 27, 50)
+                    };
+                    v.fill(slot, CARD);
+                    image(i, slot);
+                } else if q.items[i].sent {
+                    center(
+                        Rect { w: d(40), ..r },
+                        &small,
+                        MUTED,
+                        &format!("✓ {}", i + 1),
+                    );
+                    image(
+                        i,
+                        Rect {
+                            x: r.x + d(44),
+                            w: d(39),
+                            ..card(y + 1, 22)
+                        },
+                    );
+                } else {
+                    v.fill(r, CARD);
+                    image(i, r);
+                    let chip = Rect {
+                        w: d(24),
+                        h: d(18),
+                        ..r
+                    };
+                    v.fill(chip, BASE);
+                    center(chip, &small, INK, &(i + 1).to_string());
+                }
+                if q.manage && i == q.selected {
+                    frame(&v, crate::selection::expand(r, d(2)), d(2), INK);
+                }
+                hits.borrow_mut().push((hit, cmd));
+            }
+            if list.below > 0 {
+                button(
+                    list.footer - 28,
+                    Button::Page(true),
+                    &format!("▼ 下に {} 枚", list.below),
+                );
+            }
+            let y = list.footer;
+            if q.confirm || q.manage {
                 let option = |row, cmd, t: &str| {
                     let r = Rect {
                         x: d(9),
@@ -465,14 +555,7 @@ impl Canvas {
                         w: left - d(20),
                         h: d(31),
                     };
-                    v.fill(
-                        r,
-                        if Some(cmd) == self.hover {
-                            HOVER
-                        } else {
-                            CONTROL
-                        },
-                    );
+                    v.fill(r, if Some(cmd) == self.hover { HOVER } else { CARD });
                     label(r.x + d(6), r.y + d(6), t);
                     hits.borrow_mut().push((r, cmd));
                 };
@@ -502,9 +585,17 @@ impl Canvas {
                     label(d(8), d(288), "↑↓ 選択　✓ 操作を送信");
                 }
             } else {
-                y += d(35);
-                button(y, Button::Manage, "… 整理");
-                button(y + d(35), Button::Clear, "片づける");
+                if q.progress.is_some() {
+                    center(strip(y, 32), &small, INK, "Esc で停止");
+                } else if next.is_none() {
+                    button(y, Button::Restart, "最初から");
+                    button(y + 36, Button::Clear, "片づける");
+                    button(y + 72, Button::Manage, "整理…");
+                } else {
+                    button(y, Button::All, "残りを貼る");
+                    v.fill(card(y + 39, 1), SEPARATOR);
+                    button(y + 48, Button::Manage, "整理…");
+                }
                 if tip {
                     label(d(6), d(12), "貼り付け先");
                     for (j, line) in title
@@ -535,6 +626,9 @@ impl Canvas {
             }
         }
 
+        if !self.small {
+            frame(&v, Rect { x: 0, y: 0, w, h }, d(1), BORDER);
+        }
         Some(Frame {
             view: v,
             hits: hits.into_inner(),
@@ -620,6 +714,19 @@ impl App {
             self.stack_action(cmd);
             return true;
         }
+        if msg.message == WM_MOUSEWHEEL
+            && !b.small
+            && self.sender.pending == 0
+            && !self.stack.confirm
+        {
+            b.wheel += (msg.wParam >> 16) as i16 as i32;
+            let ticks = b.wheel / 120;
+            b.wheel %= 120;
+            for _ in 0..ticks.unsigned_abs() {
+                self.stack_action(Button::Page(ticks < 0));
+            }
+            return true;
+        }
         if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
             return false;
         }
@@ -679,6 +786,11 @@ impl App {
                     shot.sent = false;
                 }
             }
+            Button::Page(down) => {
+                if let Some(b) = &mut self.band {
+                    b.first = Some(page(&self.stack, b.first, b.area, b.dpi).scroll(down));
+                }
+            }
             Button::Expand => {}
         }
         if self.stack.items.len() < 2 {
@@ -728,16 +840,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn visible_slots_always_include_next() {
-        for i in 0..20 {
-            for slots in 1..21 {
-                let r = range(20, i, slots);
-                assert!(r.contains(&i));
-                assert_eq!(r.len(), slots);
-            }
-        }
-    }
     #[test]
     fn second_shot_exposes_band_and_previous_requires_click() {
         let t = Instant::now();
@@ -812,6 +914,8 @@ mod preview {
 
     fn canvas(dpi: i32) -> Canvas {
         Canvas {
+            first: None,
+            peek: None,
             dpi,
             area: Rect {
                 x: 0,
@@ -854,6 +958,63 @@ mod preview {
             q.add(Clipboard::image(&v).unwrap().1, Instant::now());
         }
         q
+    }
+    #[test]
+    fn strip_actions_cover_right_edge_and_follow_state() {
+        let mut q = shots(12);
+        let mut c = canvas(120);
+        for stage in 0..5 {
+            q.manage = stage == 2;
+            q.selected = 4;
+            q.confirm = stage == 3;
+            if stage == 1 {
+                c.first = Some(2);
+            } else {
+                c.first = None;
+            }
+            if stage == 4 {
+                q.items.iter_mut().for_each(|s| s.sent = true);
+            }
+            let f = c.render(&q, "").unwrap();
+            let (w, h) = f.view.size();
+            assert!(h <= px(640, c.dpi));
+            for (r, b) in &f.hits {
+                assert!(r.y + r.h <= h && r.h >= px(24, c.dpi));
+                if matches!(
+                    b,
+                    Button::Pick(_)
+                        | Button::Page(_)
+                        | Button::All
+                        | Button::Manage
+                        | Button::Restart
+                ) {
+                    assert!(r.contains(Point(w - 1, r.y)));
+                }
+            }
+            let has = |b| f.hits.iter().any(|(_, a)| *a == b);
+            assert_eq!(has(Button::Clear), matches!(stage, 2 | 4));
+            assert_eq!(has(Button::All), stage < 2);
+            assert_eq!(has(Button::Restart), stage == 4);
+            assert_eq!(has(Button::Page(false)), stage == 1);
+            if q.manage {
+                assert_eq!(q.next(), Some(0));
+                for (r, b) in &f.hits {
+                    if let Button::Pick(i) = *b {
+                        assert_eq!(r.h == px(80, c.dpi), i == 0);
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn preview_delay_and_batch_suppression() {
+        let item = Some(Button::Pick(0));
+        assert_eq!(preview_index(item, Duration::from_millis(299), true), None);
+        assert_eq!(
+            preview_index(item, Duration::from_millis(300), true),
+            Some(0)
+        );
+        assert_eq!(preview_index(item, Duration::from_secs(4), false), None);
     }
     #[test]
     fn labels_fit_at_each_scale() {
@@ -981,7 +1142,7 @@ mod preview {
                         c.small = state == "small-done";
                         q.items.iter_mut().for_each(|s| s.sent = true)
                     }
-                    "peek" => c.hover = Some(Button::Pick(1)),
+                    "peek" => c.peek = Some(1),
                     "target" => c.hover = Some(Button::All),
                     _ => {}
                 }

@@ -9,6 +9,7 @@ pub(super) struct Layout {
     pub height: i32,
     pub rows: Vec<Row>,
     pub above: usize,
+    up: usize,
     pub below: usize,
     pub footer: i32,
 }
@@ -17,7 +18,7 @@ impl Layout {
         if down && self.below > 0 {
             self.above + self.rows.len().min(4)
         } else if !down {
-            self.above.saturating_sub(4)
+            self.up
         } else {
             self.above
         }
@@ -97,6 +98,9 @@ pub(super) fn arrange(
         height: footer + bottom,
         rows,
         above,
+        up: (above.saturating_sub(4)..above)
+            .find(|&i| fit(i) >= above)
+            .unwrap_or(above),
         below,
         footer,
     }
@@ -138,6 +142,13 @@ mod tests {
                                     let p = page(Some(top));
                                     assert!(p.height <= 640.min(h));
                                     assert_eq!(p.above + p.rows.len() + p.below, n);
+                                    if p.above > 0 {
+                                        let prev = page(Some(p.scroll(false)));
+                                        assert!(
+                                            prev.above < p.above
+                                                && prev.above + prev.rows.len() >= p.above
+                                        );
+                                    }
                                     assert!(
                                         p.rows.last().unwrap().y + p.rows.last().unwrap().height
                                             <= p.footer

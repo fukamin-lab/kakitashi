@@ -3,7 +3,6 @@
 use super::*;
 use kakitashi_platform::image::Image;
 pub(super) mod band;
-#[cfg(test)] // Connected to the window in U3.
 mod layout;
 pub(super) mod manage;
 pub(super) mod paste;
