@@ -108,6 +108,16 @@ impl Engine {
         Ok(y.into_data())
     }
     pub fn read(&self, img: &Image) -> Result<String, Error> {
+        self.read_progress(img, |_, _| true)
+    }
+    pub fn read_progress(
+        &self,
+        img: &Image,
+        mut progress: impl FnMut(usize, usize) -> bool,
+    ) -> Result<String, Error> {
+        if img.w == 0 || img.h == 0 || img.w.checked_mul(img.h) != Some(img.pixels.len()) {
+            return Err("size".into());
+        }
         let dim = |n: usize| ((n as f64 / 32.).round_ties_even() as usize).max(1) * 32;
         let (w, h) = (dim(img.w), dim(img.h));
         let gray = img.resize(w, h);
@@ -127,8 +137,14 @@ impl Engine {
         let mut ids: Vec<_> = (0..boxes.len()).collect();
         ids.sort_by_key(|&i| widths[i]);
         let mut lines = vec![String::new(); ids.len()];
-        for batch in ids.chunks(6) {
+        if !ids.is_empty() && !progress(0, ids.len()) {
+            return Err("pipe".into());
+        }
+        for (index, batch) in ids.chunks(6).enumerate() {
             let w = 320.max(widths[*batch.last().unwrap()]);
+            if w > 8192 {
+                return Err("line too wide".into());
+            }
             let mut data = vec![0.; batch.len() * 3 * 48 * w];
             for (j, &i) in batch.iter().enumerate() {
                 let width = widths[i];
@@ -164,8 +180,27 @@ impl Engine {
                     prev = best;
                 }
             }
+            if !progress(index * 6 + batch.len(), ids.len()) {
+                return Err("pipe".into());
+            }
         }
-        Ok(lines.join("\n"))
+        let mut text = String::new();
+        let mut row = 0;
+        for (i, line) in lines.iter().enumerate() {
+            if line.is_empty() {
+                continue;
+            }
+            if text.is_empty() {
+                row = boxes[i].y
+            } else if row.abs_diff(boxes[i].y) < 10 {
+                text.push(' ')
+            } else {
+                text.push_str("\r\n");
+                row = boxes[i].y
+            }
+            text.push_str(line);
+        }
+        Ok(text)
     }
 }
 #[test]
