@@ -1,0 +1,178 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>案 C 次の 1 枚と全体図</title><style>/* docs/ux/design-system.md C1 の暗い組。next だけは現行コードの #68B5FF（未トークン化） */
+:root{--surface:#1B2430;--card:#202F40;--hover:#283443;--pressed:#334255;--selected:#27446E;--border:#6B7C90;--separator:#3A4757;--text:#FFF;--text2:#B9C3CE;--accent:#2F6FD6;--next:#68B5FF;--focus:#FFF;--danger:#FF9C94}
+*{box-sizing:border-box}
+body{margin:0;background:#F7F8FA;color:#1B2430;font:14px/20px "Yu Gothic UI","Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+h1{font-size:28px;line-height:36px;font-weight:600;margin:0 0 8px}
+h2{font-size:20px;line-height:28px;font-weight:600;margin:48px 0 4px}
+main p{max-width:46em;margin:4px 0 12px}
+main table{border-collapse:collapse;margin:12px 0;max-width:100%}
+main th,main td{border-bottom:1px solid #C9D0D8;padding:8px 16px 8px 0;text-align:left;vertical-align:top;font-weight:400}
+main th{font-weight:600}
+main kbd{font:12px/16px "Yu Gothic UI","Segoe UI",sans-serif;border:1px solid #717D8A;border-radius:4px;padding:1px 6px;background:#fff;color:#1B2430;white-space:nowrap}
+.board{display:flex;flex-wrap:wrap;gap:32px 24px;align-items:flex-start;margin-top:16px}
+figure{margin:0}
+figcaption{margin-top:8px;max-width:330px;color:#4E5B69}
+figcaption b{color:#1B2430;font-weight:600}
+/* 画面の右端を切り取った背景。右の縁＝モニターの端 */
+.stage{position:relative;width:330px;background:#DCE1E7;border-right:3px solid #1B2430;overflow:hidden}
+.stage::before{content:"";position:absolute;inset:24px 0 24px 16px;background:#fff;border:1px solid #C9D0D8;border-right:0}
+.stage .doc{position:absolute;left:32px;top:44px;width:150px;color:#4E5B69;font-size:12px;line-height:16px}
+.win{position:absolute;right:0;top:50%;transform:translateY(-50%);background:var(--surface);color:var(--text);user-select:none}
+.win button{font:14px/20px "Yu Gothic UI","Segoe UI",sans-serif;color:var(--text);background:none;border:0;padding:0;margin:0;cursor:default;text-align:left;display:block}
+.win img{display:block;object-fit:contain;background:#0F151D}
+.win :focus-visible,.demo:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.notice{position:absolute;left:28px;right:12px;top:24px;background:var(--surface);color:#fff;border:1px solid var(--border);padding:15px}
+.primary{background:var(--accent)!important;font-weight:600!important;text-align:center!important;height:32px}
+.primary:hover{background:#2862BF!important}
+.ghost{height:32px;text-align:center!important}
+.ghost:hover{background:var(--hover)!important}
+.danger{color:var(--danger)!important}
+.bar{height:4px;background:var(--separator);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--next)}
+.c{font-size:12px;line-height:16px;color:var(--text2)}
+.s{font-weight:600}
+.live{display:grid;grid-template-columns:330px minmax(260px,1fr);gap:24px;align-items:start;margin-top:16px}
+.live .ctl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.live .ctl button{font:14px/20px "Yu Gothic UI","Segoe UI",sans-serif;border:1px solid #717D8A;background:#fff;color:#1B2430;height:32px;padding:0 12px;border-radius:4px}
+.live .ctl button.go{background:#1F5BC0;border-color:#1F5BC0;color:#fff;font-weight:600}
+.live .ctl button:focus-visible{outline:2px solid #1B2430;outline-offset:2px}
+.log{min-height:20px;font-weight:600}
+@media(max-width:700px){.live{grid-template-columns:330px}main{padding:24px 12px}}
+
+.g{width:248px;padding:8px}
+.g .hd{display:flex;justify-content:space-between;align-items:baseline}
+.g .hero{margin-top:8px;border:3px solid var(--next);background:var(--next);position:relative}
+.g .hero.look{border-color:var(--text2);background:var(--text2)}
+.g .hero .lb{height:24px;line-height:24px;padding:0 5px;color:var(--surface);font-weight:600;display:flex;justify-content:space-between}
+.g .hero .lb span+span{font-weight:400}
+.g .grid{display:grid;grid-template-columns:repeat(4,55px);gap:4px;margin-top:8px}
+.g .grid button{width:55px;height:36px;position:relative;background:#0F151D;overflow:hidden;border:1px solid var(--border)}
+.g .grid button:hover{border-color:#fff}
+.g .grid img{margin:1px -1px}
+.g .grid .no{position:absolute;left:0;top:0;min-width:18px;height:17px;padding:0 3px;background:var(--surface);font-size:12px;line-height:17px;text-align:center}
+.g .grid .sent{border-color:var(--separator)}
+.g .grid .sent img{opacity:.35}
+.g .grid .sent .no{color:var(--text2)}
+.g .grid .nx{border:3px solid var(--next)}.g .grid .nx img{margin:-1px -3px}
+.g .grid .nx .no{background:var(--next);color:var(--surface);font-weight:600}
+.g .grid .sel{outline:2px solid #fff;outline-offset:1px;z-index:1}
+.g .ft{display:grid;grid-template-columns:1fr 80px;gap:8px;margin-top:8px}
+.g .acts{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}
+.g .acts button{height:32px;padding:0 8px;display:flex;justify-content:space-between;align-items:center}
+.g .acts button:hover{background:var(--hover)}
+.g .acts .primary{grid-column:1/3}.g .acts .primary .c{color:#fff;font-weight:400}
+.g .undo{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px}
+.g .undo button{height:28px;padding:0 8px;color:var(--next);font-size:12px}
+.mini{width:88px;padding:4px}
+.mini button{width:80px}
+.mini .im{border:2px solid var(--next)}
+.mini .r{display:flex;justify-content:space-between;padding:2px 2px 0;line-height:18px}
+.cf button{width:100%;height:32px;margin-top:8px;text-align:center}
+</style></head><body><main>
+<h1>案 C　次の 1 枚と全体図</h1>
+<p>次に貼る画像を大きく見せ、その下に束の全部を 4 列で並べる。上限の 20 枚でも 5 行に収まり、スクロールも「ほか n 枚」も要らない。</p>
+<p>画面の 1 px は 100% 表示の 1 epx。幅は 248 px で、今の整理画面（306 px）より狭く、帯（104 px）より広い。黒い縦線がモニターの右端。</p>
+<h2>触れる見本</h2>
+<div class="live"><div id="live"></div><div>
+<p>12 枚のうち 2 枚を貼り終えたところ。小さな画像に乗せると上の大きな枠に映り、押すと「次」になる。</p>
+<div class="ctl"><button class="go" id="v">Win+Alt+V を 1 回</button><button id="small">5 秒後の形</button><button id="n20">20 枚にする</button><button id="reset">最初に戻す</button></div>
+<div class="log" id="log" role="status"></div>
+<p>整理中：<kbd>↑↓←→</kbd> 選択　<kbd>Enter</kbd> 次にする　<kbd>Ctrl+←→</kbd> 移動　<kbd>Del</kbd> 削除　<kbd>Ctrl+Z</kbd> 戻す　<kbd>N</kbd> 並び順　<kbd>B</kbd> ぼかす　<kbd>C</kbd> 片づける　<kbd>Esc</kbd> 閉じる</p>
+</div></div>
+<h2>状態</h2>
+<div class="board" id="b1"></div>
+<h2>変えたこと</h2>
+<table><tr><th>今</th><th>案 C</th><th>根拠</th></tr>
+<tr><td>次の画像は 74 × 42 px。拡大は乗せたときだけ</td><td>次の画像を常に 226 × 127 px で見せる</td><td>状態の見え方（Nielsen 1）</td></tr>
+<tr><td>枚数が増えると一部が隠れる</td><td>20 枚まで全部が見える</td><td>見て思い出せる（Nielsen 6）</td></tr>
+<tr><td>乗せると窓の幅が 104 から 306 px に変わる</td><td>窓の大きさを変えず、上の枠の中身だけ替える</td><td>一貫性（Nielsen 4）</td></tr>
+<tr><td>整理は別の列に 7 つのボタン</td><td>同じ窓のまま、下のボタンだけ替える</td><td>Hick、Jakob</td></tr>
+<tr><td>縮むと総数だけが残る</td><td>縮んでも次の画像と番号が残る</td><td>Nielsen 1</td></tr></table>
+<h2>引き換えになること</h2>
+<p>幅が今の帯の 2.4 倍になり、右側の文字や操作部を隠しやすい。縮んだ形も 88 × 79 px と大きい。小さな画像は 55 × 31 px で、番号と大きな枠に頼って見分ける。左右と上下の 2 方向に並ぶので、順番は縦 1 列より読み取りにくい。</p>
+</main><script>// 合成した画像だけを使う（実際の画面は入れていない）
+const HUE=['#1C67ED','#C2410C','#0F766E','#7C3AED','#B45309','#BE185D','#15803D','#475569'];
+function art(n){
+  const c=HUE[n%8],R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+  let b='',bg='#fff';
+  const k=n%7;
+  if(k==0){b=R(0,0,160,14,c)+R(0,14,34,76,'#E9ECF0');for(let i=0;i<5;i++)b+=R(42,22+i*13,60+(i*17+n*9)%50,5,'#9AA7B5')}
+  if(k==1){bg='#8A97A6';b=R(28,20,104,50,'#fff')+R(28,20,104,10,c)+R(36,38,70,5,'#5B6B7D')+R(36,47,48,5,'#9AA7B5')+R(98,56,26,9,c)}
+  if(k==2){b=R(8,8,50,6,'#5B6B7D');for(let i=0;i<8;i++){const h=12+(i*23+n*11)%50;b+=R(12+i*18,80-h,12,h,i==n%8?c:'#C9D0D8')}}
+  if(k==3){bg='#16202B';for(let i=0;i<8;i++)b+=R(10+(i%3)*8,8+i*10,40+(i*29+n*7)%70,4,i%3?'#7D8A98':c)}
+  if(k==4){b=R(0,0,160,90,'#F1F3F6')+R(56,4,48,82,'#fff')+R(56,4,48,24,c)+R(62,36,36,5,'#9AA7B5')+R(62,46,28,5,'#9AA7B5')+R(62,66,36,10,c)}
+  if(k==5){for(let i=0;i<6;i++)for(let j=0;j<5;j++)b+=R(6+j*30,6+i*14,28,12,i==0?c:(i+j+n)%4?'#E9ECF0':'#F6D9A8')}
+  if(k==6){b=R(0,0,160,46,c)+R(12,14,70,8,'#fff')+R(12,27,46,5,'#fff');for(let i=0;i<3;i++)b+=R(10+i*49,54,42,28,'#E9ECF0')}
+  return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="${bg}"/>${b}</svg>`);
+}
+const img=(n,w,h,alt='')=>`<img src="${art(n)}" width="${w}" height="${h}" alt="${alt}">`;
+const TIME=n=>{const s=14*3600+30*60+n*14+(n*n)%9;return[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')};
+const DIM=n=>['1280 × 720','642 × 388','1920 × 1080','1104 × 620'][n%4];
+// n 枚、うち先頭 sent 枚を貼り済みにした状態
+function make(n,sent=0,o={}){return{items:Array.from({length:n},(_,i)=>({id:i+1,sent:i<sent})),chosen:null,sel:0,mode:'band',...o}}
+const nextOf=s=>{let i=s.items.findIndex(x=>x.id===s.chosen&&!x.sent);return i<0?s.items.findIndex(x=>!x.sent):i};
+const left=s=>s.items.filter(x=>!x.sent).length;
+// 現行コードの Stack::advance / pick と同じ順序の決まり
+function paste(s){const i=nextOf(s);if(i<0)return-1;s.items[i].sent=true;const f=s.items.slice(i+1).find(x=>!x.sent);s.chosen=f?f.id:null;return i}
+function pick(s,i){s.items[i].sent=false;s.chosen=s.items[i].id}
+function move(s,d){const j=s.sel+d;if(j<0||j>=s.items.length)return;[s.items[j],s.items[s.sel]]=[s.items[s.sel],s.items[j]];s.sel=j;s.chosen=null}
+function drop(s){s.undo={items:s.items.slice(),chosen:s.chosen,sel:s.sel,n:s.sel+1};s.items.splice(s.sel,1);s.sel=Math.min(s.sel,s.items.length-1)}
+function undo(s){if(!s.undo)return;const u=s.undo;s.items=u.items;s.chosen=u.chosen;s.sel=u.sel;s.undo=null}
+const stage=(h,html,doc='')=>`<div class="stage" style="height:${h}px"><div class="doc">${doc}</div>${html}</div>`;
+function board(id,list){document.getElementById(id).innerHTML=list.map(([h,html,cap,doc])=>`<figure><div inert>${stage(h,html,doc)}</div><figcaption>${cap}</figcaption></figure>`).join('')}
+const notice=t=>`<div class="notice">${t}</div>`;
+
+function render(s){const N=s.items.length,n=nextOf(s),d=N-left(s),man=s.mode==='manage';if(N<2&&!man)return'';
+  if(s.mode==='small')return `<div class="win mini"><button data-act="open" data-k="open" aria-label="広げる">${n<0?'':`<span class="im" style="display:block">${img(s.items[n].id,76,43)}</span>`}<span class="r"><span class="s">${n<0?'✓ 済み':`次 ${n+1}`}</span><span class="c">/ ${N}</span></span><span class="bar" style="display:block"><i style="width:${100*d/N}%"></i></span></button></div>`;
+  const look=man?s.sel:s.look??(n<0?N-1:n),x=s.items[look],isN=look===n,bl=w=>s.blur?`<img style="filter:blur(${w}px)"`:'<img';
+  const head=s.batch?`貼付中 ${d} / ${N}`:s.wait?`離すと ${s.wait} 枚`:n<0?'貼り終わり':d||n?`次 ${n+1} / ${N}`:`${N} 枚`;
+  let h=`<div class="win g"><div class="hd"><span class="s">${head}</span><span class="c">残り ${N-d} 枚</span></div><div class="bar" style="margin-top:4px"><i style="width:${100*d/N}%"></i></div>`;
+  if(s.mode==='confirm')return h+`<div class="cf"><div class="s" style="margin-top:16px">${N} 枚を片づけますか</div><div class="c" style="margin-top:4px">スタックから消えます。履歴に保存した画像は残ります。</div><button style="border:1px solid var(--border)" data-act="back" data-k="no">やめる</button><button class="ghost danger" data-act="yes" data-k="yes">${N} 枚を消す</button></div></div>`;
+  h+=`<div class="hero${isN?'':' look'}"><div class="lb"><span>${look+1}　${isN?'次に貼る':man?'選択中':n<0?'最後の 1 枚':'見ている画像'}</span><span>${x.sent?'✓ 済み':''}</span></div><div style="overflow:hidden">${img(x.id,226,127).replace('<img',bl(12))}</div></div><div class="grid">`;
+  s.items.forEach((y,i)=>h+=`<button class="${y.sent?'sent ':''}${i===n?'nx ':''}${man&&i===s.sel?'sel':''}" data-act="pick" data-i="${i}" data-k="p${y.id}" ${i===n?'aria-current="step"':''} aria-label="${i+1} 枚目${y.sent?'、貼り済み':i===n?'、次に貼る':''}">${img(y.id,55,31).replace('<img',bl(3))}<span class="no">${y.sent?'✓ ':''}${i+1}</span></button>`);h+='</div>';
+  const b=(a,t,k,c='')=>`<button class="${c}" data-act="${a}" data-k="${a}"><span>${t}</span><span class="c">${k}</span></button>`;
+  if(s.undo)h+=`<div class="undo"><span>${s.undo.n} 枚目を削除しました</span><button data-act="undo" data-k="undo">元に戻す Ctrl+Z</button></div>`;
+  if(man)h+=`<div class="acts">${b('setnext','次にする','Enter','primary')}${b('mup','← 前へ','Ctrl')}${b('mdn','→ 後へ','Ctrl')}${b('del','削除','Del')}${b('order',s.rev?'撮った順':'新しい順','N')}${b('blur',s.blur?'ぼかし解除':'ぼかす','B')}${b('back0','閉じる','Esc')}${b('clear','すべて片づける…','C','danger')}</div>`.replace('class="danger" ','class="danger" style="grid-column:1/3" ');
+  else if(s.batch)h+='<div class="c" style="margin-top:8px;height:32px;line-height:32px">Esc で停止</div>';
+  else if(n<0)h+=`<div class="ft"><button class="ghost" data-act="restart" data-k="re">最初から</button><button class="ghost" data-act="clear" data-k="cl">片づける</button></div>`;
+  else h+=`<div class="ft"><button class="primary" data-act="all" data-k="all">残りを貼る</button><button class="ghost" data-act="manage" data-k="mg">整理…</button></div>`;
+  return h+'</div>'}
+let S;const live=document.getElementById('live'),log=t=>document.getElementById('log').textContent=t;
+function draw(focus){const k=focus||document.activeElement?.dataset?.k;live.innerHTML=stage(620,render(S),'貼り付け先の<br>アプリ');live.querySelector(`[data-k="${k}"]`)?.focus()}
+function act(a,i){
+  if(a==='pick'){if(S.mode==='manage')S.sel=i;else{pick(S,i);S.look=null;log(`次を ${i+1} 枚目にした`)}}
+  if(a==='open'||a==='back0'||a==='back')S.mode='band';
+  if(a==='manage'){S.mode='manage';S.sel=Math.max(0,nextOf(S))}
+  if(a==='setnext'){pick(S,S.sel);log(`次を ${S.sel+1} 枚目にした`);S.mode='band'}
+  if(a==='mup')move(S,-1);if(a==='mdn')move(S,1);if(a==='del'&&S.items.length>1)drop(S);if(a==='undo')undo(S);
+  if(a==='order'){S.rev=!S.rev;S.items.sort((p,q)=>S.rev?q.id-p.id:p.id-q.id);S.chosen=null;S.sel=0}
+  if(a==='blur')S.blur=!S.blur;if(a==='clear')S.mode='confirm';
+  if(a==='yes'){S.items=[];S.undo=null;S.mode='band';log('片づけた。窓は消える')}
+  if(a==='restart'){S.items.forEach(x=>x.sent=false);S.chosen=null}
+  if(a==='all'){S.batch=true;S.look=null;(function go(){if(!S.batch)return;paste(S);if(!left(S))S.batch=false;draw();if(S.batch)setTimeout(go,500)})();return}
+  draw(a==='manage'?'setnext':a==='clear'?'no':null)}
+live.onclick=e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act,+b.dataset.i)};
+live.onmouseover=e=>{if(S.mode!=='band'||S.batch)return;const b=e.target.closest('[data-act=pick]'),v=b?+b.dataset.i:null;if(v!==(S.look??null)){S.look=v;draw()}};
+live.onmouseleave=()=>{if(S.look!=null){S.look=null;draw()}};
+addEventListener('keydown',e=>{const k=e.key;if(k==='Escape'){if(S.batch){S.batch=false;log(`${S.items.length-left(S)} / ${S.items.length} で止めた`);draw()}else if(S.mode==='manage'||S.mode==='confirm')act('back');return}
+  if(S.mode!=='manage')return;const go=a=>{e.preventDefault();act(a)},D={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[k];
+  if(D){e.preventDefault();if(e.ctrlKey){if(D===1||D===-1)move(S,D)}else{const j=S.sel+D;if(j>=0&&j<S.items.length)S.sel=j}draw()}
+  else if(k==='Enter'&&(document.activeElement===document.body||document.activeElement.dataset.k==='setnext'))go('setnext');
+  else if(k==='Delete')go('del');else if(k==='z'&&e.ctrlKey)go('undo');else if(!e.ctrlKey&&{n:1,b:1,c:1}[k])go({n:'order',b:'blur',c:'clear'}[k])});
+document.getElementById('v').onclick=()=>{if(S.mode==='manage'||S.mode==='confirm'){log('整理中は貼れない。Esc で閉じてから');return}const i=paste(S);S.mode='band';S.look=null;log(i<0?(S.items.length?'すべて貼り終わっている。何も貼らない':'貼る画像がありません'):`${i+1} 枚目に Ctrl+V を送った`);draw()};
+document.getElementById('small').onclick=()=>{S.mode='small';draw()};
+document.getElementById('n20').onclick=()=>{S=make(20,2);draw()};
+document.getElementById('reset').onclick=()=>{S=make(12,2);log('');draw()};S=make(12,2);draw();
+board('b1',[
+ [430,render(make(5)),'<b>たまったところ</b>　まだ貼っていない。次は 1 枚目'],
+ [430,render(make(5,3)),'<b>貼っている途中</b>　3 枚終わり、次は 4 枚目'],
+ [430,render(make(12,4,{batch:true})),'<b>残りを貼る、の実行中</b>　大きな枠が 1 枚ずつ進む'],
+ [580,render(make(20,8)),'<b>上限の 20 枚、9 枚目が次</b>　5 行で全部が見える'],
+ [580,render(make(12,2,{mode:'manage',sel:6})),'<b>整理</b>　同じ窓のまま、ボタンだけ替わる'],
+ [580,render(make(12,2,{look:9})),'<b>乗せたとき</b>　上の枠に 10 枚目を映す。「次」は 3 枚目のまま'],
+ [430,render(make(5,5)),'<b>貼り終わり</b>　もう一度キーを押しても貼らない'],
+ [200,render(make(12,2,{mode:'small'})),'<b>5 秒後の形</b>　次の画像と番号が残る'],
+ [200,notice('貼る画像がありません。<br>撮影してコピーすると、ここにたまります。'),'<b>空のとき</b>　窓は出ない。キーを押したときだけ通知する'],
+ [260,render(make(5,2,{mode:'confirm'})),'<b>片づける前の確認</b>　フォーカスは「やめる」']]);
+</script></body></html>
