@@ -192,22 +192,31 @@ fn ocr_is_modal_and_actions_require_explicit_clicks() {
     let mut s = session();
     assert!(matches!(s.command(Command::ReadOcr), Action::ReadOcr));
     for (value, whole, expected) in [
-        ("", false, vec![Button::Whole, Button::Close]),
-        ("", true, vec![Button::Close]),
+        (
+            "",
+            false,
+            vec![Button::Whole, Button::Reread, Button::Close],
+        ),
+        ("", true, vec![Button::Reread, Button::Close]),
         (
             "file:///c:/example",
             false,
-            vec![Button::Copy(0), Button::Close],
+            vec![Button::Copy(0), Button::Reread, Button::Close],
         ),
         (
             "a\r\nhttps://example.org",
             false,
-            vec![Button::Copy(0), Button::Close],
+            vec![Button::Copy(0), Button::Reread, Button::Close],
         ),
         (
             "https://example.org",
             false,
-            vec![Button::Copy(0), Button::Open(0), Button::Close],
+            vec![
+                Button::Copy(0),
+                Button::Open(0),
+                Button::Reread,
+                Button::Close,
+            ],
         ),
     ] {
         let mut p = Panel::new(Kind::Ocr, whole);
@@ -544,4 +553,23 @@ fn history_png_bakes_mosaic_and_never_includes_the_raw_crop() {
     assert_eq!((result.w, result.h), (r.w, r.h));
     assert_ne!(&result.pixels[i..i + 3], &[0, 0, 0]);
     assert_eq!(s.source.rgb(Point(160, 170)), Some([0, 0, 0]));
+}
+
+#[test]
+fn pp_progress_paint_on_synthetic_capture() {
+    let s = session();
+    let mut p = Panel::new(Kind::Ocr, false);
+    p.finish(Ok(Output::Text("日本語と英数字 ABC 01234\r\n".repeat(60))));
+    p.paint(&s.view, s.bounds, s.region.unwrap()); // standard result is already visible
+    p.pp.running = true;
+    let mut worst = Duration::ZERO;
+    for done in (0..=60).step_by(6) {
+        p.pp.shown = pp::Stage::Reading(done, 60);
+        let t = Instant::now();
+        p.paint(&s.view, s.bounds, s.region.unwrap());
+        worst = worst.max(t.elapsed());
+        assert!(p.buttons.iter().any(|(_, b)| *b == Button::Stop));
+        assert!(p.buttons.iter().any(|(_, b)| *b == Button::Copy(0)));
+    }
+    println!("worst progress redraw {worst:?}");
 }

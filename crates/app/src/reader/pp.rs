@@ -48,6 +48,7 @@ impl Progress {
 #[derive(Default)]
 pub(super) struct State {
     pub running: bool,
+    pub original_message: &'static str,
     pub progress: Progress,
     pub shown: Stage,
     pub result: Option<String>,

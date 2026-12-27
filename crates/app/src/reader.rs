@@ -50,8 +50,11 @@ pub enum Status {
     Busy,
     Cancelled,
 }
-#[derive(Copy, Clone, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum Button {
+    Reread,
+    Stop,
+    Switch,
     Close,
     Whole,
     Copy(usize),
@@ -237,7 +240,11 @@ impl Panel {
     fn input(&mut self, msg: &MSG, p: Point) -> Option<Button> {
         match msg.message {
             WM_KEYDOWN if msg.wParam == VK_ESCAPE as usize && msg.lParam & (1 << 30) == 0 => {
-                Some(Button::Close)
+                Some(if self.pp.running {
+                    Button::Stop
+                } else {
+                    Button::Close
+                })
             }
             WM_LBUTTONDOWN => {
                 self.pressed = self.hit(p);
@@ -247,15 +254,28 @@ impl Panel {
             _ => None,
         }
     }
+    fn switch_result(&mut self) {
+        self.pp.active = !self.pp.active;
+        self.message = if self.pp.active {
+            ""
+        } else {
+            self.pp.original_message
+        };
+        self.buttons.clear();
+        self.pressed = None;
+    }
     fn text(&self, index: usize) -> Option<&str> {
         if let Some(s) = &self.sample {
             return s.values.get(index).map(String::as_str);
         }
         if self.kind == Kind::Ocr {
-            return self
-                .recognized
-                .as_deref()
-                .filter(|s| index == 0 && !s.is_empty());
+            return (if self.pp.active {
+                &self.pp.result
+            } else {
+                &self.recognized
+            })
+            .as_deref()
+            .filter(|s| index == 0 && !s.is_empty());
         }
         match &self.results.as_ref()?.codes.get(index)?.data {
             Payload::Text(s) => Some(s),
@@ -273,6 +293,7 @@ impl Panel {
         self.pressed = None;
         if self.pp.running {
             self.pp.running = false;
+            self.buttons.clear();
             self.pp.active = false;
             let status = match outcome {
                 Ok(Output::Text(text)) if !text.trim().is_empty() => {
@@ -293,7 +314,8 @@ impl Panel {
                 Status::Timeout => {
                     "時間がかかりすぎたため中断しました。範囲を狭めて試してください。"
                 }
-                Status::Cancelled | Status::Found => "",
+                Status::Cancelled => self.pp.original_message,
+                Status::Found => "",
                 Status::Busy => "前の読み取りを終了中です。少し待ってからお試しください。",
                 _ => "コード・文章向けの読み取りに失敗しました。",
             };
@@ -303,6 +325,8 @@ impl Panel {
                 phase: self.pp.progress.phase(),
             };
         }
+        self.buttons.clear();
+        self.pp.disabled = matches!(&outcome, Err(Status::Busy));
         let status = match outcome {
             Ok(Output::Text(text)) => {
                 let empty = text.is_empty();
@@ -444,6 +468,7 @@ impl App {
         }
         panel.pp = pp::State {
             running: true,
+            original_message: panel.message,
             ..Default::default()
         };
         panel.started = Instant::now();
@@ -585,7 +610,31 @@ impl App {
     }
     fn click_reader(&mut self, button: Button) {
         let panel = self.session.as_mut().unwrap().reader.as_mut().unwrap();
+        if panel.pp.running {
+            let copy = button == Button::Copy(0) && panel.text(0).is_some();
+            if !copy && !matches!(button, Button::Stop | Button::Close) {
+                return;
+            }
+            unsafe {
+                KillTimer(self.host.owner, TIMER);
+            }
+            let event = panel.finish(Err(Status::Cancelled));
+            self.record(event, None);
+            self.action(Action::Refresh);
+            if copy {
+                self.click_reader(Button::Copy(0));
+            }
+            return;
+        }
         match button {
+            Button::Reread => self.start_pp(),
+            Button::Stop => (),
+            Button::Switch => {
+                if panel.pp.result.is_some() {
+                    panel.switch_result();
+                    self.action(Action::Refresh);
+                }
+            }
             Button::Close => {
                 self.drop_reader();
                 self.action(Action::Refresh);

@@ -112,32 +112,113 @@ impl Layout {
         let mut layout = Self::new(dpi);
         let width = layout.width - 2 * px(16, dpi);
         if panel.kind == super::Kind::Ocr {
-            let title = if panel.job.is_some() {
-                "文字の読み取り　読み取り中…".into()
-            } else if let Some(text) = panel.text(0) {
-                format!("文字の読み取り　{} 行", text.lines().count())
+            let waiting = panel.pp.running;
+            let active = panel.pp.active;
+            let mut footer = vec![];
+            let standard_busy = panel.job.is_some() && !waiting;
+            let title = if waiting {
+                "文字の読み取り（標準）".into()
+            } else if standard_busy {
+                "文字の読み取り（標準）　読み取り中…".into()
             } else {
-                "文字の読み取り".into()
+                let engine = if active {
+                    "コード・文章向け"
+                } else {
+                    "標準"
+                };
+                let suffix = panel
+                    .text(0)
+                    .map(|t| format!("　{} 行", t.lines().count()))
+                    .unwrap_or_default();
+                format!("文字の読み取り（{engine}）{suffix}")
             };
             layout.lines(vec![title]);
             layout.lines(wrap(panel.message, width, usize::MAX, &measure));
-            let mut footer = vec![];
+            if waiting {
+                let line = match panel.pp.shown {
+                    super::pp::Stage::Preparing => "準備しています".into(),
+                    super::pp::Stage::Detecting => "文字の場所を探しています".into(),
+                    super::pp::Stage::Reading(done, total) => format!("{done} / {total} か所"),
+                };
+                layout.lines(vec![format!("コード・文章向けに読み直し中　{line}")]);
+                layout.lines(vec!["別のアプリに移ると読み取りを中止します。".into()]);
+            }
             if let Some(text) = panel.text(0) {
-                layout.lines(wrap(&text.replace("\r\n", "\n"), width, 12, &measure));
-                layout.lines(wrap(
-                    "読み違いがあります。使う前に確かめてください。",
-                    width,
-                    usize::MAX,
-                    &measure,
-                ));
-                layout.actions(panel, 0, text, width, &measure);
-                if panel.copy.is_some() {
-                    layout.lines(vec!["コピー待機中…".into()]);
+                if waiting {
+                    // Bound the preview cost even for an 8 MiB standard result.
+                    // Copy still refers to the complete unmodified string.
+                    let mut lines = Vec::new();
+                    let mut input = text.chars().take(256).collect::<String>();
+                    if input.len() < text.len() {
+                        input.push('…');
+                    }
+                    for raw in input.lines() {
+                        let visible: String = raw
+                            .chars()
+                            .map(|c| if decode::invisible(c) { '�' } else { c })
+                            .collect();
+                        if measure(&visible) <= width {
+                            lines.push(visible);
+                        } else {
+                            lines.extend(wrap(&visible, width, 4, &measure));
+                        }
+                        if lines.len() >= 4 {
+                            lines.truncate(4);
+                            lines.push("…".into());
+                            break;
+                        }
+                    }
+                    layout.lines(lines);
+                } else {
+                    layout.lines(wrap(
+                        &text.replace("\r\n", "\n"),
+                        width,
+                        if single { 4 } else { 12 },
+                        &measure,
+                    ));
                 }
-            } else if !panel.whole && panel.recognized.as_deref() == Some("") {
+                if waiting {
+                    footer.push((Button::Copy(0), "標準の結果をコピー"));
+                } else {
+                    layout.lines(wrap(
+                        "読み違いがあります。使う前に確かめてください。",
+                        width,
+                        usize::MAX,
+                        &measure,
+                    ));
+                    if active {
+                        layout.lines(wrap(
+                            "行頭の字下げは再現しません。「ー」が「-」になることがあります。",
+                            width,
+                            usize::MAX,
+                            &measure,
+                        ));
+                    }
+                    layout.actions(panel, 0, text, width, &measure);
+                }
+            } else if !waiting && !panel.whole && panel.recognized.as_deref() == Some("") {
                 footer.push((Button::Whole, "この画面全体から読む"));
             }
-            footer.push((Button::Close, "閉じる"));
+            if waiting {
+                footer.push((Button::Stop, "中止"));
+            } else {
+                if panel.copy.is_some() {
+                    layout.lines(vec!["コピー待機中…".into()]);
+                } else if panel.pp.result.is_some() {
+                    footer.push((
+                        Button::Switch,
+                        if active {
+                            "標準の結果を見る"
+                        } else {
+                            "コード・文章向けの結果を見る"
+                        },
+                    ));
+                } else if !standard_busy && !panel.pp.disabled {
+                    layout.lines(wrap("メニューやボタンは標準が得意。読み直しは数秒〜数十秒、4K では1分以上かかることがあります。",width,usize::MAX,&measure));
+                    footer.push((Button::Reread, "コード・文章向けに読み直す"));
+                }
+                footer.push((Button::Close, "閉じる"));
+            }
             layout.row(&footer, &measure);
             layout.height += px(16, dpi);
             return layout;
@@ -336,5 +417,100 @@ mod tests {
                 .iter()
                 .any(|(_, s)| s == "開く先：example.org")
         );
+    }
+}
+
+#[cfg(test)]
+mod pp_tests {
+    use super::super::{Kind, Output, Status, pp};
+    use super::*;
+    fn buttons(panel: &Panel, dpi: i32) -> Vec<Button> {
+        let m = |s: &str| s.chars().count() as i32 * px(14, dpi);
+        let layout = Layout::build(panel, dpi, m, false);
+        for (r, _, label) in &layout.buttons {
+            assert!(r.w >= m(label) && r.x + r.w <= layout.width && r.y + r.h <= layout.height);
+        }
+        for (p, line) in &layout.labels {
+            assert!(p.0 + m(line) <= layout.width, "{line}");
+        }
+        layout.buttons.into_iter().map(|(_, b, _)| b).collect()
+    }
+    #[test]
+    fn explicit_only_and_always_starts_standard() {
+        for result in [
+            Err(Status::Language),
+            Err(Status::Timeout),
+            Err(Status::Error),
+            Ok(Output::Text(String::new())),
+        ] {
+            let mut p = Panel::new(Kind::Ocr, false);
+            p.finish(result);
+            assert!(buttons(&p, 96).contains(&Button::Reread));
+            assert!(!p.pp.running && !p.pp.active && p.job.is_none());
+        }
+        let mut p = Panel::new(Kind::Ocr, false);
+        p.finish(Err(Status::Busy));
+        assert!(!buttons(&p, 96).contains(&Button::Reread));
+    }
+    #[test]
+    fn failures_leave_the_standard_result_and_copy_target() {
+        for dpi in [96, 120] {
+            for reason in [
+                Status::Empty,
+                Status::Cancelled,
+                Status::Error,
+                Status::Timeout,
+                Status::TooLarge,
+                Status::Pack,
+                Status::Busy,
+            ] {
+                let mut p = Panel::new(Kind::Ocr, false);
+                p.finish(Ok(Output::Text("標準".into())));
+                p.pp.running = true;
+                p.pp.shown = pp::Stage::Reading(12, 60);
+                assert_eq!(buttons(&p, dpi), vec![Button::Copy(0), Button::Stop]);
+                let msg = super::super::MSG {
+                    message: super::super::WM_KEYDOWN,
+                    wParam: super::super::VK_ESCAPE as usize,
+                    ..Default::default()
+                };
+                assert_eq!(p.input(&msg, Point(0, 0)), Some(Button::Stop));
+                p.finish(Err(reason));
+                assert_eq!(p.input(&msg, Point(0, 0)), Some(Button::Close));
+                assert_eq!(p.text(0), Some("標準"));
+                let b = buttons(&p, dpi);
+                assert!(b.contains(&Button::Copy(0)));
+                assert_eq!(
+                    b.contains(&Button::Reread),
+                    !matches!(reason, Status::Empty | Status::Pack | Status::TooLarge)
+                );
+            }
+        }
+    }
+    #[test]
+    fn switch_changes_text_and_open_target_together() {
+        let mut p = Panel::new(Kind::Ocr, false);
+        p.finish(Ok(Output::Text("https://example.org/".into())));
+        p.pp.running = true;
+        p.finish(Ok(Output::Text("https://example.net/".into())));
+        for (active, host) in [
+            (true, "example.net"),
+            (false, "example.org"),
+            (true, "example.net"),
+        ] {
+            assert_eq!(p.pp.active, active);
+            assert!(p.text(0).unwrap().contains(host));
+            let layout = Layout::build(&p, 120, |s| s.chars().count() as i32 * 17, false);
+            assert!(
+                layout
+                    .labels
+                    .iter()
+                    .any(|(_, s)| s == &format!("開く先：{host}"))
+            );
+            assert!(buttons(&p, 120).contains(&Button::Switch));
+            assert!(p.job.is_none());
+            p.switch_result();
+        }
+        assert!(!Panel::new(Kind::Ocr, false).pp.active);
     }
 }
