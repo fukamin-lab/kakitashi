@@ -26,37 +26,22 @@ impl Layout {
 }
 
 pub(super) fn arrange(
-    sent: &[bool],
+    n: usize,
     next: Option<usize>,
     selected: Option<usize>,
     first: Option<usize>,
     previous: bool,
     available: i32,
 ) -> Layout {
-    let n = sent.len();
     let top = if previous { 80 } else { 48 };
-    let bottom = if selected.is_some() {
-        8
-    } else if next.is_none() {
-        116
-    } else {
-        84
-    };
+    let bottom = if selected.is_some() { 8 } else { 84 };
     let limit = available.min(640);
-    let height = |i: usize| {
-        if Some(i) == next {
-            80
-        } else if sent[i] {
-            24
-        } else {
-            51
-        }
-    };
+    const HEIGHT: i32 = 51;
     let fit = |start: usize| {
         let mut y = top + if start > 0 { 28 } else { 0 };
         let mut end = start;
         while end < n {
-            let edge = y + height(end) + 4;
+            let edge = y + HEIGHT + 4;
             if edge + bottom + if end + 1 < n { 28 } else { 0 } > limit {
                 break;
             }
@@ -86,7 +71,7 @@ pub(super) fn arrange(
             let row = Row {
                 index,
                 y,
-                height: height(index),
+                height: HEIGHT,
             };
             y += row.height + 4;
             row
@@ -114,23 +99,11 @@ mod tests {
         for n in 2..=20 {
             for pos in 0..=n {
                 let next = (pos < n).then_some(pos);
-                for variant in 0..3 {
-                    let sent: Vec<_> = (0..n)
-                        .map(|i| {
-                            next.is_none()
-                                || i != pos
-                                    && match variant {
-                                        0 => false,
-                                        1 => i < pos,
-                                        _ => i % 2 == 0,
-                                    }
-                        })
-                        .collect();
+                {
                     for selected in [None, Some(n - 1 - pos.min(n - 1))] {
                         for previous in [false, true] {
                             for h in [360, 486, 640, 1040] {
-                                let page =
-                                    |start| arrange(&sent, next, selected, start, previous, h);
+                                let page = |start| arrange(n, next, selected, start, previous, h);
                                 let auto = page(None);
                                 assert!(
                                     auto.rows.iter().any(|r| r.index

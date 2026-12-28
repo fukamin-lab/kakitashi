@@ -55,9 +55,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(Debug))]
 pub(crate) enum Button {
-    Pick(usize),
+    Pick(u64),
     All,
-    Restart,
+    Fold,
     Manage,
     Close,
     Move(isize),
@@ -84,23 +84,22 @@ impl Timing {
             ignore_until: now,
         }
     }
-    fn compact(
-        &mut self,
-        now: Instant,
-        was_small: bool,
-        over: bool,
-        wake: bool,
-        busy: bool,
-        guard: Duration,
-    ) -> bool {
-        if wake || busy || (over && !was_small) {
+    fn expand(&mut self, now: Instant, guard: Duration) {
+        self.active = now;
+        self.ignore_until = now + guard;
+    }
+    fn compact(&mut self, now: Instant, was_small: bool, over: bool, q: &Stack) -> bool {
+        if q.manage || q.confirm {
+            self.active = now;
+            return false;
+        }
+        if q.progress.is_some() || was_small {
+            return true;
+        }
+        if over {
             self.active = now;
         }
-        let small = now.saturating_duration_since(self.active) >= Duration::from_secs(5);
-        if was_small && !small {
-            self.ignore_until = now + guard;
-        }
-        small
+        now.saturating_duration_since(self.active) >= Duration::from_secs(5)
     }
     fn accepts_down(&self, now: Instant) -> bool {
         now >= self.ignore_until
@@ -114,9 +113,13 @@ pub(crate) struct Band {
     pressed: Option<Button>,
     hover: Option<Button>,
     hovered_since: Instant,
-    peek: Option<usize>,
+    peek: Option<u64>,
     first: Option<usize>,
     anchor: (usize, Option<usize>, Option<usize>),
+    rows: Vec<u64>,
+    ages: Vec<Option<u8>>,
+    monitor: Follow,
+
     wheel: i32,
     timing: Timing,
     small: bool,
@@ -130,10 +133,10 @@ impl Drop for Band {
         }
     }
 }
-fn page(q: &Stack, first: Option<usize>, area: Rect, dpi: i32) -> layout::Layout {
+fn page(q: &Stack, n: usize, first: Option<usize>, area: Rect, dpi: i32) -> layout::Layout {
     layout::arrange(
-        &q.items.iter().map(|s| s.sent.is_some()).collect::<Vec<_>>(),
-        q.next(),
+        n,
+        Some(0),
         q.manage.then_some(q.selected),
         first,
         !q.previous.is_empty(),
@@ -146,7 +149,7 @@ fn preview_index(
     elapsed: Duration,
     allowed: bool,
     open: bool,
-) -> Option<usize> {
+) -> Option<u64> {
     match hover {
         Some(Button::Pick(i)) if allowed && (open || elapsed >= Duration::from_millis(300)) => {
             Some(i)
@@ -155,7 +158,7 @@ fn preview_index(
     }
 }
 // Keep the last image across the narrow gaps between cards, for hover only.
-fn gap_hover(hits: &[(Rect, Button)], p: Point, peek: Option<usize>) -> Option<Button> {
+fn gap_hover(hits: &[(Rect, Button)], p: Point, peek: Option<u64>) -> Option<Button> {
     let i = peek?;
     let mut cards = hits.iter().filter(|(_, b)| matches!(b, Button::Pick(_)));
     let first = cards.next()?.0;
@@ -166,6 +169,75 @@ fn gap_hover(hits: &[(Rect, Button)], p: Point, peek: Option<usize>) -> Option<B
     }
     .contains(p)
     .then_some(Button::Pick(i))
+}
+#[derive(Default)]
+struct Follow {
+    candidate: Option<Point>,
+    current: Option<Point>,
+}
+impl Follow {
+    fn sample(&mut self, next: Option<Point>) -> bool {
+        let moved = next.is_some() && self.candidate == next && self.current != next;
+        if moved {
+            self.current = next;
+        }
+        self.candidate = next;
+        moved
+    }
+}
+fn foreground_monitor() -> Option<Point> {
+    unsafe {
+        let h = GetForegroundWindow();
+        let mut pid = 0;
+        if h.is_null()
+            || h == GetShellWindow()
+            || h == GetDesktopWindow()
+            || GetWindowThreadProcessId(h, &mut pid) == 0
+            || pid == std::process::id()
+        {
+            return None;
+        }
+        let mut buf = [0u16; 64];
+        let len = GetClassNameW(h, buf.as_mut_ptr(), 64);
+        if matches!(
+            String::from_utf16_lossy(&buf[..len as usize]).as_str(),
+            "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
+        ) {
+            return None;
+        }
+        let mon = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as _,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(mon, &mut info) == 0 {
+            return None;
+        }
+        let r = info.rcWork;
+        Some(Point((r.left + r.right) / 2, (r.top + r.bottom) / 2))
+    }
+}
+fn position(area: Rect, w: i32, h: i32) -> Point {
+    Point(area.x + area.w - w, area.y + (area.h - h) / 2)
+}
+fn rows_for(q: &Stack, old: &[u64], hold: bool) -> Vec<u64> {
+    // Keep only IDs in empty slots; expired PNGs and thumbnails are dropped.
+    let ids: Vec<_> = q.items.iter().map(|s| s.id).collect();
+    if hold
+        && old.len() > ids.len()
+        && old
+            .iter()
+            .filter(|id| ids.contains(id))
+            .copied()
+            .eq(ids.iter().copied())
+    {
+        old.to_vec()
+    } else {
+        ids
+    }
+}
+fn age(sent: Option<Instant>, now: Instant) -> Option<u8> {
+    sent.map(|t| now.saturating_duration_since(t).as_secs().min(9) as u8)
 }
 fn work_area(anchor: Point, organizing: bool) -> Option<(Rect, i32)> {
     unsafe {
@@ -241,7 +313,10 @@ impl Band {
                 hits: vec![],
                 pressed: None,
                 hover: None,
-                small: false,
+                small: true,
+                rows: vec![],
+                ages: vec![],
+                monitor: Follow::default(),
                 hovered_since: Instant::now(),
                 peek: None,
                 first: None,
@@ -254,6 +329,8 @@ impl Band {
         }
     }
     pub(crate) fn hide(&mut self) -> bool {
+        self.small = true;
+        self.rows.clear();
         self.pressed = None;
         self.hover = None;
         self.peek = None;
@@ -273,9 +350,6 @@ impl Band {
             .map(|(_, b)| *b)
     }
     pub(super) fn update(&mut self, q: &Stack, now: Instant, wake: bool) {
-        let Some((area, dpi)) = work_area(q.anchor, q.manage || q.confirm) else {
-            return;
-        };
         if wake {
             self.pressed = None;
         }
@@ -291,17 +365,30 @@ impl Band {
         } else {
             None
         };
-        let busy = !q.waiting.is_empty() || q.manage || q.confirm || q.progress.is_some();
-        let small = self.timing.compact(
-            now,
-            self.small,
-            over,
-            wake,
-            busy,
-            Duration::from_millis(unsafe { GetDoubleClickTime() }.into()),
-        );
+        let locked = over
+            || self.pressed.is_some()
+            || !q.waiting.is_empty()
+            || q.manage
+            || q.confirm
+            || q.progress.is_some();
+        if locked {
+            self.monitor.sample(None);
+        }
+        if !wake && !locked && self.monitor.sample(foreground_monitor()) {
+            self.peek = None;
+            self.first = None;
+        }
+        let Some((area, dpi)) = work_area(
+            self.monitor.current.unwrap_or(q.anchor),
+            q.manage || q.confirm,
+        ) else {
+            return;
+        };
+        let small = self.timing.compact(now, self.small, over, q);
+        let rows = rows_for(q, &self.rows, !small && over && !q.manage && !q.confirm);
+        let ages: Vec<_> = q.items.iter().map(|s| age(s.sent, now)).collect();
         let anchor = (q.items.len(), q.next(), q.manage.then_some(q.selected));
-        let first = if self.anchor != anchor {
+        let first = if small || (q.manage && self.anchor != anchor) {
             None
         } else {
             self.first
@@ -316,6 +403,8 @@ impl Band {
             self.peek.is_some(),
         );
         if !wake
+            && self.rows == rows
+            && self.ages == ages
             && self.anchor == anchor
             && self.peek == peek
             && self.first == first
@@ -325,6 +414,8 @@ impl Band {
         {
             return;
         }
+        self.rows = rows;
+        self.ages = ages;
         self.anchor = anchor;
         self.first = first;
         self.peek = peek;
@@ -343,6 +434,8 @@ impl Band {
         };
         let canvas = Canvas {
             first: self.first,
+            rows: self.rows.clone(),
+            now: Instant::now(),
             peek: self.peek,
             dpi: self.dpi,
             area: self.area,
@@ -363,8 +456,7 @@ impl Band {
                 v.as_ref() as *const Surface as isize,
             );
             self.view = Some(v);
-            let x = self.area.x + self.area.w - w;
-            let y = self.area.y + (self.area.h - h) / 2;
+            let Point(x, y) = position(self.area, w, h);
             let visible = IsWindowVisible(self.hwnd) != 0;
             let mut r = RECT::default();
             if !visible
@@ -387,6 +479,16 @@ impl Band {
                 );
             }
             InvalidateRect(self.hwnd, null_mut(), 0);
+        }
+    }
+}
+fn dim(img: &mut Image, age: Option<u8>) {
+    if let Some(seconds) = age {
+        let opacity = 65 - 5 * u16::from(seconds);
+        for pixel in img.pixels.as_chunks_mut::<4>().0 {
+            for (c, bg) in pixel[..3].iter_mut().zip([48u16, 36, 27]) {
+                *c = ((u16::from(*c) * opacity + bg * (100 - opacity)) / 100) as u8;
+            }
         }
     }
 }
@@ -480,8 +582,10 @@ impl Stack {
     }
 }
 struct Canvas {
+    rows: Vec<u64>,
+    now: Instant,
     first: Option<usize>,
-    peek: Option<usize>,
+    peek: Option<u64>,
     dpi: i32,
     area: Rect,
     hover: Option<Button>,
@@ -495,7 +599,8 @@ impl Canvas {
             return None;
         }
         let next = q.next();
-        let list = page(q, self.first, self.area, self.dpi);
+        let rows = rows_for(q, &self.rows, true);
+        let list = page(q, rows.len(), self.first, self.area, self.dpi);
         let peek = self.peek;
         let tip = self.hover == Some(Button::All) && !self.small && !q.manage && !q.confirm;
         let left = if q.manage || q.confirm || tip || peek.is_some() {
@@ -505,7 +610,13 @@ impl Canvas {
         };
         let w = left + d(104);
         let h = if self.small {
-            d(if next.is_some() { 99 } else { 64 })
+            d(if q.progress.is_some() {
+                119
+            } else if next.is_some() {
+                99
+            } else {
+                64
+            })
         } else if list.above > 0 || list.below > 0 {
             // Different pages fit different numbers of cards. Keep the band anchored.
             d(640).min(self.area.h)
@@ -577,10 +688,11 @@ impl Canvas {
             );
             hits.borrow_mut().push((r, cmd));
         };
-        let image = |i: usize, r: Rect| {
+        let image = |i: usize, r: Rect, fade: Option<u8>| {
             if let Some(img) = q.items[i].thumbnail() {
                 if q.blur {
-                    let tiny = img.fit(7, 5);
+                    let mut tiny = img.fit(7, 5);
+                    dim(&mut tiny, fade);
                     let zoom = (r.w / tiny.w).min(r.h / tiny.h).max(1);
                     if let Some(s) = Surface::new(tiny.w, tiny.h) {
                         s.load(&tiny.pixels);
@@ -601,7 +713,8 @@ impl Canvas {
                     }
                     return;
                 }
-                let fitted = img.fit(r.w, r.h);
+                let mut fitted = img.fit(r.w, r.h);
+                dim(&mut fitted, fade);
                 if let Some(s) = Surface::new(fitted.w, fitted.h) {
                     s.load(&fitted.pixels);
                     v.copy(
@@ -620,39 +733,45 @@ impl Canvas {
         if self.small && self.hover == Some(Button::Expand) {
             v.fill(Rect { x: 0, y: 0, w, h }, HOVER);
         }
-        let bar = card(32, 4);
-        v.fill(bar, SEPARATOR);
-        let filled = bar.w * (n - q.remaining()) as i32 / n.max(1) as i32;
-        if filled > 0 {
-            v.fill(Rect { w: filled, ..bar }, NEXT);
-        }
+        let caption = if let Some((done, total)) = q.progress {
+            let bar = card(32, 4);
+            v.fill(bar, SEPARATOR);
+            v.fill(
+                Rect {
+                    w: bar.w * done as i32 / total.max(1) as i32,
+                    ..bar
+                },
+                NEXT,
+            );
+            format!("貼付中 {done}/{total}")
+        } else if next.is_some() {
+            format!("あと {} 枚", q.remaining())
+        } else if !q.previous.is_empty() {
+            "前の束あり".into()
+        } else {
+            "貼り終わり".into()
+        };
+        center(strip(8, 20), &head, INK, &caption);
         if self.small {
             if let Some(i) = next {
-                center(strip(8, 20), &head, INK, &format!("次 {} / {n}", i + 1));
-                let slot = card(44, 47);
+                let slot = card(40, 51);
                 v.fill(slot, CARD);
-                image(i, slot);
+                image(i, slot, None);
+                frame(&v, slot, d(2), NEXT);
             } else {
-                center(strip(8, 20), &head, INK, "貼り終わり");
                 center(strip(40, 16), &small, MUTED, "押すと開く");
             }
-            hits.borrow_mut()
-                .push((Rect { x: 0, y: 0, w, h }, Button::Expand));
-        } else {
-            let caption = if let Some((done, total)) = q.progress {
-                format!("貼付中 {done}/{total}")
-            } else if !q.waiting.is_empty() {
-                format!("離すと {} 枚", q.waiting.len())
-            } else if let Some(i) = next {
-                if i == 0 && q.remaining() == n {
-                    format!("{n} 枚")
-                } else {
-                    format!("次 {} / {n}", i + 1)
-                }
+            if q.progress.is_some() {
+                center(strip(96, 18), &small, INK, "Esc で停止");
             } else {
-                "貼り終わり".into()
-            };
-            center(strip(8, 20), &head, INK, &caption);
+                hits.borrow_mut()
+                    .push((Rect { x: 0, y: 0, w, h }, Button::Expand));
+            }
+        } else {
+            if !q.manage && !q.confirm {
+                hits.borrow_mut().push((strip(2, 32), Button::Fold));
+            }
+            v.fill(card(37, 1), SEPARATOR);
             if !q.previous.is_empty() {
                 button(44, Button::Join, &format!("前の {} 枚", q.previous.len()));
             }
@@ -664,49 +783,43 @@ impl Canvas {
                 );
             }
             for row in &list.rows {
-                let i = row.index;
+                let id = rows[row.index];
+                let Some(i) = q.items.iter().position(|s| s.id == id) else {
+                    continue;
+                };
                 let y = row.y;
                 let r = card(y, row.height);
                 let hit = strip(y, row.height);
-                let cmd = Button::Pick(i);
+                let cmd = Button::Pick(id);
                 if self.hover == Some(cmd) {
                     v.fill(hit, HOVER);
                 }
-                if Some(i) == next {
-                    v.fill(r, NEXT);
-                    center(card(y + 2, 24), &head, BASE, &format!("{}　次", i + 1));
-                    let slot = Rect {
-                        x: r.x + d(3),
-                        w: r.w - 2 * d(3),
-                        ..card(y + 27, 50)
-                    };
-                    v.fill(slot, CARD);
-                    image(i, slot);
-                } else if q.items[i].sent.is_some() {
-                    center(
-                        Rect { w: d(40), ..r },
-                        &small,
-                        MUTED,
-                        &format!("✓ {}", i + 1),
-                    );
-                    image(
-                        i,
-                        Rect {
-                            x: r.x + d(44),
-                            w: d(39),
-                            ..card(y + 1, 22)
-                        },
-                    );
+                v.fill(r, CARD);
+                let sent = age(q.items[i].sent, self.now);
+                image(i, r, sent);
+                let (width, text) = if q.waiting.contains(&id) {
+                    (40, "待ち".into())
+                } else if sent.is_some() {
+                    (62, "✓ 貼った".into())
                 } else {
-                    v.fill(r, CARD);
-                    image(i, r);
-                    let chip = Rect {
-                        w: d(24),
-                        h: d(18),
-                        ..r
-                    };
-                    v.fill(chip, BASE);
-                    center(chip, &small, INK, &(i + 1).to_string());
+                    (
+                        24,
+                        q.items[..=i]
+                            .iter()
+                            .filter(|s| s.sent.is_none())
+                            .count()
+                            .to_string(),
+                    )
+                };
+                let chip = Rect {
+                    w: d(width),
+                    h: d(18),
+                    ..r
+                };
+                v.fill(chip, BASE);
+                center(chip, &small, INK, &text);
+                if next == Some(i) {
+                    frame(&v, r, d(2), NEXT);
                 }
                 if q.manage && i == q.selected {
                     frame(&v, crate::selection::expand(r, d(2)), d(2), INK);
@@ -819,7 +932,7 @@ impl Canvas {
                         );
                         let slot = pane(32, 104);
                         v.fill(slot, CARD);
-                        image(i, slot);
+                        image(i, slot, None);
                         option(pane(144, 32), Button::SetNext, "次にする", "Enter");
                         let row = pane(180, 32);
                         let half = (row.w - d(4)) / 2;
@@ -877,17 +990,10 @@ impl Canvas {
                     }
                 }
             } else {
-                if q.progress.is_some() {
-                    center(strip(y, 32), &small, INK, "Esc で停止");
-                } else if next.is_none() {
-                    button(y, Button::Restart, "最初から");
-                    button(y + 36, Button::Clear, "片づける");
-                    button(y + 72, Button::Manage, "整理…");
-                } else {
+                if next.is_some() {
                     button(y, Button::All, PASTE_ALL_LABEL);
-                    v.fill(card(y + 39, 1), SEPARATOR);
-                    button(y + 48, Button::Manage, "整理…");
                 }
+                button(y + 40, Button::Manage, "整理…");
                 if tip {
                     label(d(6), d(12), "貼り付け先");
                     for (j, line) in title
@@ -904,7 +1010,7 @@ impl Canvas {
                         );
                     }
                 }
-                if let Some(i) = peek.filter(|&i| i < n) {
+                if let Some(i) = peek.and_then(|id| q.items.iter().position(|s| s.id == id)) {
                     image(
                         i,
                         Rect {
@@ -913,6 +1019,7 @@ impl Canvas {
                             w: left - d(8),
                             h: h - d(12),
                         },
+                        None,
                     );
                 }
             }
@@ -930,14 +1037,17 @@ impl Canvas {
 const BAND_TIMER: usize = 71;
 impl App {
     pub(crate) fn sync_band(&mut self) {
+        self.stack.expire(Instant::now());
         if self.session.is_some() || self.recording.is_some() {
             if let Some(b) = &mut self.band {
                 b.hide();
             }
             return;
         }
-        self.stack.expire(Instant::now());
         if !self.stack.visible(Instant::now()) {
+            if self.stack.manage || self.stack.confirm {
+                self.stack.close_organizer();
+            }
             if self.band.take().is_some() {
                 unsafe {
                     KillTimer(self.host.owner, BAND_TIMER);
@@ -1027,7 +1137,12 @@ impl App {
     }
     fn stack_action(&mut self, action: Button) {
         match action {
-            Button::Pick(i) => self.stack.selected = i,
+            Button::Pick(id) => {
+                let Some(i) = self.stack.items.iter().position(|s| s.id == id) else {
+                    return;
+                };
+                self.stack.selected = i;
+            }
             Button::Manage => {
                 self.manage_stack();
                 return;
@@ -1078,17 +1193,28 @@ impl App {
                 self.request_paste(true);
                 return;
             }
-            Button::Restart => {
-                for shot in &mut self.stack.items {
-                    shot.sent = None;
+            Button::Fold => {
+                if let Some(b) = &mut self.band {
+                    b.small = true;
                 }
             }
             Button::Page(down) => {
                 if let Some(b) = &mut self.band {
-                    b.first = Some(page(&self.stack, b.first, b.area, b.dpi).scroll(down));
+                    b.first =
+                        Some(page(&self.stack, b.rows.len(), b.first, b.area, b.dpi).scroll(down));
                 }
             }
-            Button::Expand => {}
+            Button::Expand => {
+                if let Some(b) = &mut self.band
+                    && b.small
+                {
+                    b.small = false;
+                    b.timing.expand(
+                        Instant::now(),
+                        Duration::from_millis(unsafe { GetDoubleClickTime() }.into()),
+                    );
+                }
+            }
         }
         if !self.stack.visible(Instant::now()) {
             self.stack.manage = false;
@@ -1142,6 +1268,7 @@ impl App {
                     (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST) as i32,
                 );
             }
+            b.small = true;
             b.hide();
         }
     }
@@ -1223,6 +1350,8 @@ mod preview {
 
     fn canvas(dpi: i32) -> Canvas {
         Canvas {
+            rows: vec![],
+            now: Instant::now(),
             first: None,
             peek: None,
             dpi,
@@ -1293,25 +1422,21 @@ mod preview {
                 assert!(r.y + r.h <= h && r.h >= px(24, c.dpi));
                 if matches!(
                     b,
-                    Button::Pick(_)
-                        | Button::Page(_)
-                        | Button::All
-                        | Button::Manage
-                        | Button::Restart
+                    Button::Pick(_) | Button::Page(_) | Button::All | Button::Manage
                 ) {
                     assert!(r.contains(Point(w - 1, r.y)));
                 }
             }
             let has = |b| f.hits.iter().any(|(_, a)| *a == b);
-            assert_eq!(has(Button::Clear), matches!(stage, 2 | 4));
+            assert_eq!(has(Button::Clear), stage == 2);
             assert_eq!(has(Button::All), stage < 2);
-            assert_eq!(has(Button::Restart), stage == 4);
+            assert_eq!(has(Button::Fold), !q.manage && !q.confirm);
             assert_eq!(has(Button::Page(false)), stage == 1);
             if q.manage {
                 assert_eq!(q.next(), Some(0));
                 for (r, b) in &f.hits {
-                    if let Button::Pick(i) = *b {
-                        assert_eq!(r.h == px(80, c.dpi), i == 0);
+                    if let Button::Pick(_) = *b {
+                        assert!((r.h - px(51, c.dpi)).abs() <= 1);
                     }
                 }
             }
@@ -1321,15 +1446,15 @@ mod preview {
     fn switching_cards_keeps_the_open_preview_in_place() {
         let mut q = shots(5);
         let mut c = canvas(96);
-        c.peek = Some(0);
+        c.peek = Some(1);
         let initial = c.render(&q, "").unwrap();
         let size = initial.view.size();
         assert_eq!(size.0, 306);
-        for i in [1, 3, 0] {
+        for i in [2, 4, 1] {
             c.hover = Some(Button::Pick(i));
             for click in [false, true] {
                 if click {
-                    q.selected = i;
+                    q.selected = i as usize - 1;
                 }
                 // Both moving to another card and clicking reset the hover clock.
                 c.peek = preview_index(c.hover, Duration::ZERO, true, c.peek.is_some());
@@ -1341,17 +1466,17 @@ mod preview {
     #[test]
     fn gaps_keep_only_an_existing_preview_and_are_not_click_targets() {
         let mut c = canvas(120);
-        c.peek = Some(0);
+        c.peek = Some(1);
         let f = c.render(&shots(5), "").unwrap();
         let r = f
             .hits
             .iter()
-            .find(|(_, b)| *b == Button::Pick(0))
+            .find(|(_, b)| *b == Button::Pick(1))
             .unwrap()
             .0;
         let gap = Point(r.x, r.y + r.h + 1);
         assert!(!f.hits.iter().any(|(rect, _)| rect.contains(gap)));
-        assert_eq!(gap_hover(&f.hits, gap, c.peek), Some(Button::Pick(0)));
+        assert_eq!(gap_hover(&f.hits, gap, c.peek), Some(Button::Pick(1)));
         assert_eq!(gap_hover(&f.hits, gap, None), None);
         assert_eq!(gap_hover(&f.hits, Point(r.x, r.y - 1), c.peek), None);
         assert_eq!(gap_hover(&f.hits, Point(r.x - 1, gap.1), c.peek), None);
@@ -1362,14 +1487,14 @@ mod preview {
         let mut c = canvas(120);
         for manage in [false, true] {
             q.manage = manage;
-            c.peek = (!manage).then_some(0);
+            c.peek = (!manage).then_some(1);
             let size = c.render(&q, "").unwrap().view.size();
             for i in [5, 8, 11, 0] {
                 if manage {
                     q.selected = i;
                 } else {
                     q.selected = i;
-                    c.peek = Some(i);
+                    c.peek = Some(q.items[i].id);
                 }
                 assert_eq!(c.render(&q, "").unwrap().view.size(), size);
             }
@@ -1377,14 +1502,14 @@ mod preview {
     }
     #[test]
     fn preview_delay_and_batch_suppression() {
-        let item = Some(Button::Pick(0));
+        let item = Some(Button::Pick(1));
         assert_eq!(
             preview_index(item, Duration::from_millis(299), true, false),
             None
         );
         assert_eq!(
             preview_index(item, Duration::from_millis(300), true, false),
-            Some(0)
+            Some(1)
         );
         assert_eq!(
             preview_index(item, Duration::from_secs(4), false, true),
@@ -1394,22 +1519,75 @@ mod preview {
     }
     #[test]
     fn compact_timing_and_double_click_guard() {
-        let base = Instant::now();
-        let at = |ms| base + Duration::from_millis(ms);
-        let guard = Duration::from_millis(500);
-        let mut t = Timing::new(base);
-        assert!(!t.compact(at(4999), false, false, false, false, guard));
-        assert!(t.compact(at(5000), false, false, false, false, guard));
-        assert!(t.compact(at(7100), true, true, false, false, guard));
-        assert_eq!(t.active, base);
-        assert!(!t.compact(at(7200), true, true, true, false, guard));
-        assert!(!t.accepts_down(at(7699)));
-        assert!(t.accepts_down(at(7700)));
-        assert!(!t.compact(at(12200), false, true, false, false, guard));
-        assert!(t.compact(at(17200), false, false, false, false, guard));
-        assert!(!t.compact(at(18000), true, false, true, false, guard));
-        assert!(!t.accepts_down(at(18001)));
-        assert!(!t.compact(at(25000), false, false, false, true, guard));
+        let t = Instant::now();
+        let mut timer = Timing::new(t);
+        let mut q = shots(2);
+        assert!(timer.compact(t, true, true, &q));
+        q.advance(0, t);
+        assert!(timer.compact(t, true, false, &q));
+        timer.expand(t, Duration::from_millis(500));
+        assert!(!timer.accepts_down(t + Duration::from_millis(499)));
+        assert!(timer.accepts_down(t + Duration::from_millis(500)));
+        assert!(!timer.compact(t + Duration::from_secs(6), false, true, &q));
+        assert!(!timer.compact(t + Duration::from_secs(10), false, false, &q));
+        assert!(timer.compact(t + Duration::from_secs(11), false, false, &q));
+        q.progress = Some((1, 2));
+        assert!(timer.compact(t, false, true, &q));
+    }
+    #[test]
+    fn monitor_follow_and_work_area_edges() {
+        let mut follow = Follow::default();
+        for x in [-1920, 0] {
+            let point = Some(Point(x + 960, 540));
+            assert!(!follow.sample(point));
+            assert!(!follow.sample(None));
+            assert!(!follow.sample(point));
+            assert!(follow.sample(point));
+            assert!(!follow.sample(point));
+            for dpi in [96, 120, 144, 168, 192] {
+                let area = Rect {
+                    x,
+                    y: -80,
+                    w: 1920,
+                    h: 1040,
+                };
+                let w = px(104, dpi);
+                for logical in [64, 99, 119] {
+                    let h = px(logical, dpi);
+                    let Point(left, top) = position(area, w, h);
+                    assert_eq!(left + w, x + 1920);
+                    assert!((top * 2 + h - 880).abs() <= 1);
+                }
+            }
+        }
+    }
+    #[test]
+    fn sending_and_expiring_hold_card_locations_until_pointer_leaves() {
+        let mut q = shots(5);
+        let t = Instant::now();
+        for dpi in [96, 120, 144, 168, 192] {
+            let mut c = canvas(dpi);
+            c.rows = rows_for(&q, &[], false);
+            let bounds = |c: &Canvas, q: &Stack| {
+                c.render(q, "")
+                    .unwrap()
+                    .hits
+                    .into_iter()
+                    .filter(|(_, b)| matches!(b, Button::Pick(_)))
+                    .collect::<Vec<_>>()
+            };
+            let old = bounds(&c, &q);
+            q.advance(1, t);
+            assert_eq!(old, bounds(&c, &q));
+            assert_eq!(age(q.items[1].sent, t + Duration::from_secs(3)), Some(3));
+            q.expire(t + FADE);
+            let left = bounds(&c, &q);
+            assert_eq!(left[1..], old[2..]);
+            assert_eq!(left.len(), 4);
+            c.rows = rows_for(&q, &c.rows, false);
+            assert_eq!(bounds(&c, &q)[1].0, old[1].0);
+            q = shots(5);
+        }
     }
     #[test]
     fn compact_shows_next_or_done_with_only_expand_action() {
@@ -1424,12 +1602,15 @@ mod preview {
         assert!(matches!(f.hits.as_slice(), [(_, Button::Expand)]));
         let mut timing = Timing::new(Instant::now());
         let now = Instant::now();
-        timing.compact(now, true, true, true, false, Duration::from_millis(500));
+        timing.expand(now, Duration::from_millis(500));
         if timing.accepts_down(now + Duration::from_millis(100)) {
             q.move_to_top(0);
         }
         assert!(q.items[0].sent.is_some());
         assert_eq!(q.next(), Some(1));
+        q.progress = Some((1, 4));
+        assert_eq!(render(&q).view.size(), (104, 119));
+        q.progress = None;
         q.blur = true;
         assert_ne!(f.view.pixels(), render(&q).view.pixels());
         q.items
@@ -1516,8 +1697,8 @@ mod preview {
                     88,
                     &[
                         "貼付中 20/20",
-                        "離すと 20 枚",
-                        "次 20 / 20",
+                        "あと 20 枚",
+                        "前の束あり",
                         PASTE_ALL_LABEL,
                         "貼り終わり",
                     ][..],
@@ -1525,7 +1706,13 @@ mod preview {
                 (
                     Font::new(d(12)),
                     88,
-                    &["▼ 下に 18 枚", "▲ 上に 18 枚", "押すと開く"],
+                    &[
+                        "▼ 下に 18 枚",
+                        "▲ 上に 18 枚",
+                        "押すと開く",
+                        "Esc で停止",
+                        "✓ 貼った",
+                    ],
                 ),
                 (
                     Font::new(d(14)),
@@ -1600,7 +1787,10 @@ mod preview {
                 match state {
                     "join" => q.previous.push(q.items.pop().unwrap()),
                     "waiting" => q.waiting = (1..=20).collect(),
-                    "batch" => q.progress = Some((1, 5)),
+                    "batch" => {
+                        q.progress = Some((1, 5));
+                        c.small = true;
+                    }
                     "undo" => {
                         q.manage = true;
                         q.selected = 2;
