@@ -81,7 +81,7 @@ function strip(s,L,x,y,h){const n=s.items.length,nx=nextOf(s),done=s.items.filte
   if(D&&D.zone==='in'&&D.slot!==D.i&&D.slot!==D.i+1){const k=L.rows.find(q=>q.i===D.slot),z=L.rows.at(-1);r+=`<div class="line" data-line style="${at(1,(k?k.y-4:z.y+z.h)-1,100,4)}"></div>`}
   let f=L.foot-1;if(s.undo){r+=`<div class="c" style="${at(0,f,102,16)}">${s.undo.i+1} 枚目を削除</div><button data-a="undo" class="out" style="${at(7,f+18,88,32)}">元に戻す</button>`;f+=56}
   if(nx<0)r+=`<button data-a="restart" style="${at(0,f,102,32)}">最初から</button><button class="dan" style="${at(0,f+36,102,32)}">片づける</button><button style="${at(0,f+72,102,32)}">整理…</button>`;
-  else r+=`<button class="pri" style="${at(7,f,88,32)}">残りを貼る</button><div style="${at(7,f+39,88,1)};background:var(--separator)"></div><button style="${at(0,f+48,102,32)}">整理…</button>`;
+  else r+=`<button class="pri" style="${at(7,f,88,32)}">全て貼る</button><div style="${at(7,f+39,88,1)};background:var(--separator)"></div><button style="${at(0,f+48,102,32)}">整理…</button>`;
   return `<div class="win" data-strip style="${at(x,y,104,h)}">${r}</div>`}
 function pane(s,L,x,y,H){const P=s.pane;if(!P||s.drag)return'';const i=s.items.findIndex(q=>q.id===P.id);if(i<0)return'';const q=s.items[i],row=L.rows.find(r=>r.i===i),c=P.c??(y+(row?row.y+row.h/2:L.h/2));P.c=c;
   const w=P.pin?416:202,h=P.pin?305:121,t=Math.max(8,Math.min(c-h/2,H-h-8)),box=b=>`<div class="win" data-pane style="${at(x-w,t,w,h)}">${b}</div>`;
