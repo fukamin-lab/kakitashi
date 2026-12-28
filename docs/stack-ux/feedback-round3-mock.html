@@ -1,0 +1,142 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>小窓とダブルクリックで貼る</title><style>
+/* 配色は docs/ux/design-system.md の暗い組。寸法は 100% 表示の epx */
+:root{--surface:#1B2430;--card:#202F40;--hover:#283443;--border:#6B7C90;--separator:#3A4757;--text:#FFF;--text2:#B9C3CE;--accent:#2F6FD6;--next:#68B5FF;--danger:#FF9C94}
+*{box-sizing:border-box}
+body{margin:0;background:#F7F8FA;color:#1B2430;font:14px/20px "Yu Gothic UI","Segoe UI",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:32px 24px 64px}
+h1{font-size:28px;line-height:36px;font-weight:600;margin:0 0 8px}h2{font-size:20px;line-height:28px;font-weight:600;margin:40px 0 4px}
+main p{max-width:48em;margin:4px 0 12px}
+.scroll{overflow-x:auto}
+.stage{position:relative;background:#DCE1E7;border-right:3px solid #1B2430;overflow:hidden;flex:none}
+.app{position:absolute;inset:24px 0 24px 16px;background:#fff;border:1px solid #C9D0D8;border-right:0;color:#4E5B69;padding:20px;font-size:12px;line-height:20px}
+.board{display:flex;flex-wrap:wrap;gap:32px 24px;margin-top:16px}figure{margin:0}figcaption{margin-top:8px;max-width:560px;color:#4E5B69}figcaption b{color:#1B2430}
+.win{position:absolute;background:var(--surface);color:var(--text);border:1px solid var(--border);user-select:none;touch-action:none}
+.win>*{position:absolute;box-sizing:border-box}
+.win button{font:14px/20px "Yu Gothic UI","Segoe UI",sans-serif;color:var(--text);background:none;border:0;padding:0;text-align:center;cursor:default}
+.win button:hover{background:var(--hover)}
+.win img{display:block;object-fit:contain;pointer-events:none;background:var(--card)}
+.s{font-weight:600!important;text-align:center;white-space:nowrap}.c{font-size:12px!important;line-height:16px!important;color:var(--text2)!important;text-align:center;white-space:nowrap}
+.pri{background:var(--accent)!important;font-weight:600!important}.out{border:1px solid var(--border)!important}
+.dan{color:var(--danger)!important}
+.nx{background:var(--next)!important;color:var(--surface)!important;font-weight:600}
+.chip{position:absolute;left:0;top:0;width:24px;height:18px;background:var(--surface);font-size:12px;line-height:18px}
+.on{outline:2px solid #fff;outline-offset:0}
+.hole{border:1px dashed var(--border)!important;font-size:12px!important;color:var(--text2)!important;display:flex;align-items:center;justify-content:center}
+.hole.dan{color:var(--danger)!important;border-color:var(--danger)!important}
+.line{background:#fff}
+.tag{position:absolute;width:106px;background:var(--surface);border:1px solid var(--border);color:#fff;padding:8px;pointer-events:none;z-index:5}
+.tag.del{border:2px solid var(--danger);padding:7px}.tag .c{margin-top:4px}
+.cur{position:absolute;width:12px;height:18px;z-index:6;pointer-events:none}
+.guide{position:absolute;top:0;bottom:0;width:32px;background:repeating-linear-gradient(135deg,#1B243026 0 4px,transparent 4px 8px);border-left:1px dashed #1B2430}
+.fade{background:var(--surface)!important}.app img{display:inline-block;margin:4px 8px 4px 0;border:1px solid #C9D0D8}
+.field{border:1px solid #717D8A;min-height:120px;margin-top:8px;padding:8px;width:330px}.field.f{outline:2px solid #1F5BC0}
+.log{min-height:20px;font-weight:600;margin:8px 0}
+.ctl button{font:14px/20px "Yu Gothic UI",sans-serif;height:32px;padding:0 12px;border:1px solid #717D8A;background:#fff;color:#1B2430;border-radius:4px;margin:0 8px 8px 0}
+.ctl button:focus-visible{outline:2px solid #1B2430;outline-offset:2px}
+</style></head><body><main>
+<h1>小窓とダブルクリックで貼る</h1>
+<p>新しい使い方の見本。画像はすべて合成。詳しい決まりは <a href="feedback-round3-design.md">設計</a> にある。</p>
+<h2>触れる見本</h2>
+<p>右端の小窓を押すと画像が出る。1 回押すと左に大きく出て、ダブルクリックすると入力欄に貼る。貼った画像は薄くなり、10 秒で消える。ポインターを外して 5 秒たつと小窓に戻る。</p>
+<div class="ctl"><button id="r5">5 枚</button><button id="r12">12 枚</button><button id="r2">2 枚</button><button id="v">Win+Alt+V の代わり</button><button id="f">入力欄の選択を外す・戻す</button></div>
+<div class="log" id="log" role="status"></div>
+<div class="scroll"><div class="stage" id="live" style="width:900px;height:680px"></div></div>
+<h2>小窓</h2><div class="board" id="b0"></div>
+<h2>押す、貼る</h2><div class="board" id="b1"></div>
+<h2>並べ替えと削除</h2><div class="board" id="b2"></div>
+</main><script>
+const HUE=['#1C67ED','#C2410C','#0F766E','#7C3AED','#B45309','#BE185D','#15803D','#475569'];
+function art(n){
+  const c=HUE[n%8],R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+  let b='',bg='#fff';
+  const k=n%7;
+  if(k==0){b=R(0,0,160,14,c)+R(0,14,34,76,'#E9ECF0');for(let i=0;i<5;i++)b+=R(42,22+i*13,60+(i*17+n*9)%50,5,'#9AA7B5')}
+  if(k==1){bg='#8A97A6';b=R(28,20,104,50,'#fff')+R(28,20,104,10,c)+R(36,38,70,5,'#5B6B7D')+R(36,47,48,5,'#9AA7B5')+R(98,56,26,9,c)}
+  if(k==2){b=R(8,8,50,6,'#5B6B7D');for(let i=0;i<8;i++){const h=12+(i*23+n*11)%50;b+=R(12+i*18,80-h,12,h,i==n%8?c:'#C9D0D8')}}
+  if(k==3){bg='#16202B';for(let i=0;i<8;i++)b+=R(10+(i%3)*8,8+i*10,40+(i*29+n*7)%70,4,i%3?'#7D8A98':c)}
+  if(k==4){b=R(0,0,160,90,'#F1F3F6')+R(56,4,48,82,'#fff')+R(56,4,48,24,c)+R(62,36,36,5,'#9AA7B5')+R(62,46,28,5,'#9AA7B5')+R(62,66,36,10,c)}
+  if(k==5){for(let i=0;i<6;i++)for(let j=0;j<5;j++)b+=R(6+j*30,6+i*14,28,12,i==0?c:(i+j+n)%4?'#E9ECF0':'#F6D9A8')}
+  if(k==6){b=R(0,0,160,46,c)+R(12,14,70,8,'#fff')+R(12,27,46,5,'#fff');for(let i=0;i<3;i++)b+=R(10+i*49,54,42,28,'#E9ECF0')}
+  return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="${bg}"/>${b}</svg>`);
+}
+const img=(n,w,h,alt='')=>`<img src="${art(n)}" width="${w}" height="${h}" alt="${alt}">`;
+
+
+const LIFE=10000,SHRINK=5000,DBL=500,SHOW=250,now=()=>performance.now();
+const make=(n,o={})=>({items:Array.from({length:n},(_,i)=>({id:i+1})),small:true,first:0,sel:null,pane:null,drag:null,batch:null,...o});
+const wait=q=>!q.sent&&!q.del&&!q.gone,rest=s=>s.items.filter(wait),nextOf=s=>s.items.findIndex(wait);
+// どの行も高さ 51。貼っても、次が変わっても、位置は動かない
+function arrange(s,lim){const n=s.items.length,fit=a=>{let y=48+(a?28:0),e=a;while(e<n){const g=y+55;if(g+84+(e+1<n?28:0)>lim)break;y=g;e++}return e};
+  let last=n-1;while(last>0&&fit(last-1)===n)last--;const a=Math.min(s.first,last),e=fit(a);let y=48+(a?28:0);const rows=[];for(let i=a;i<e;i++){rows.push({i,y,h:51});y+=55}
+  const foot=y+(e<n?28:0);return{rows,above:a,below:n-e,foot,h:a||e<n?lim:foot+84}}
+const at=(x,y,w,h)=>`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+const op=q=>q.at0??Math.max(.15,.6-.45*Math.floor((now()-q.sent)/1000)/10);
+function mini(s,x,y,h){const r=rest(s),b=s.batch;
+  return `<div class="win" data-mini style="${at(x,y,104,h)}"><button data-a="open" style="${at(0,0,102,h-2)}"></button><div class="s" style="${at(0,7,102,20)};pointer-events:none">${b?`貼付中 ${b.done}/${b.total}`:r.length?`あと ${r.length} 枚`:'貼り終わり'}</div>${r.length?`<div style="${at(7,31,88,51)};pointer-events:none;border:3px solid var(--next)">${img(r[0].id,82,45)}</div>`:`<div class="c" style="${at(0,35,102,16)};pointer-events:none">押すと開く</div>`}${b?`<div class="c" style="${at(0,90,102,16)};pointer-events:none">Esc で停止</div>`:''}</div>`}
+function strip(s,L,x,y,h){const nx=nextOf(s),D=s.drag;let k=0;const no=s.items.map(q=>wait(q)?++k:0);
+  let r=`<button class="s" data-a="fold" title="しまう" style="${at(0,3,102,28)}">${k?`あと ${k} 枚`:'貼り終わり'}</button><div style="${at(7,37,88,1)};background:var(--separator)"></div>`;
+  if(L.above)r+=`<button class="c" data-a="up" style="${at(0,L.rows[0].y-29,102,24)}">▲ 上に ${L.above} 枚</button>`;
+  for(const{i,y,h}of L.rows){const q=s.items[i],b=`data-a="card" data-i="${i}"`,Y=y-1,on=s.sel===q.id?' on':'';
+    if(q.gone)continue;
+    if(q.del)r+=`<button class="hole" data-a="undo" style="${at(7,Y,88,h)}">元に戻す</button>`;
+    else if(D&&D.i===i)r+=`<div class="hole ${D.zone==='del'?'dan':''}" style="${at(7,Y,88,h)}">${D.zone==='del'?'削除':D.zone==='back'?'元の場所':no[i]}</div>`;
+    else if(q.sent)r+=`<button class="fade${on}" ${b} style="${at(7,Y,88,h)}"><span style="display:block;opacity:${op(q)}">${img(q.id,88,51)}</span><span class="chip" style="width:58px">✓ 貼った</span></button>`;
+    else r+=`<button class="${on}" ${b} style="${at(7,Y,88,h)}">${img(q.id,88,51)}<span class="chip" ${i===nx?'style="width:44px;background:var(--next);color:var(--surface);font-weight:600"':''}>${no[i]}${i===nx?' 次':''}</span>${i===nx?'<span style="position:absolute;inset:0;border:3px solid var(--next)"></span>':''}</button>`}
+  if(L.below)r+=`<button class="c" data-a="down" style="${at(0,L.foot-29,102,24)}">▼ 下に ${L.below} 枚</button>`;
+  if(D&&D.zone==='in'&&D.slot!==D.i&&D.slot!==D.i+1){const t=L.rows.find(q=>q.i===D.slot),z=L.rows.at(-1);r+=`<div class="line" data-line style="${at(1,(t?t.y-4:z.y+z.h)-1,100,4)}"></div>`}
+  const f=L.foot-1;r+=(k?`<button class="pri" data-a="all" style="${at(7,f,88,32)}">全て貼る</button>`:'')+`<div style="${at(7,f+39,88,1)};background:var(--separator)"></div><button style="${at(0,f+48,102,32)}">整理…</button>`;
+  return `<div class="win" data-strip style="${at(x,y,104,h)}">${r}</div>`}
+function pane(s,L,x,y,H){const P=s.pane;if(!P||s.drag)return'';const i=s.items.findIndex(q=>q.id===P.id),q=s.items[i];if(!q||q.gone||q.del)return'';const row=L.rows.find(r=>r.i===i),c=P.c??=y+(row?row.y+25:L.h/2);
+  const h=337,w=416,t=Math.max(8,Math.min(c-h/2,H-h-8)),b=(a,l,j,n,c='out')=>`<button class="${c}" data-a="${a}" style="${at(7+j*(400+8)/n,296,(400+8)/n-8,32)}">${l}</button>`;
+  return `<div class="win" data-pane style="${at(x-w,t,w,h)}"><div class="s" style="${at(7,5,400,20)}">${q.sent?'貼った画像。もうすぐ消えます':i===nextOf(s)?'次の画像':'選んだ画像'}</div><div style="${at(7,31,400,225)}">${img(q.id,400,225)}</div><div class="c" style="${at(7,267,400,16)}">貼り付け先　${s.noTarget?'入力欄を選んでください':'メモ - 無題'}</div>${q.sent?b('paste','もう一度貼る',0,3)+b('keep','残す',1,3)+b('close','閉じる',2,3,''):b('paste','貼る',0,2)+b('close','閉じる',1,2,'')}</div>`}
+const cur=(x,y)=>`<svg class="cur" style="left:${x}px;top:${y}px" viewBox="0 0 12 18"><path d="M0 0v15l4-3 2 5 2-1-2-5h5z" fill="#fff" stroke="#1B2430"/></svg>`;
+function draw(s,W,H,o={}){if(!s.items.length)return'';const x=W-104,D=s.drag;
+  if(s.small){const h=s.batch?119:rest(s).length?99:64;return mini(s,x,Math.round((H-h)/2),h)+(o.at?cur(...o.at):'')}
+  const L=D?.L??arrange(s,Math.min(640,H)),y=D?.y0??Math.round((H-L.h)/2);s._={L,x,y};
+  let r=strip(s,L,x,y,L.h)+pane(s,L,x,y,H);
+  if(D){const q=s.items[D.i],t=D.zone==='del'?'離すと削除':D.zone==='back'?'離すと元のまま':'';r+=`<div class="tag ${D.zone==='del'?'del':''}" style="left:${D.x-118}px;top:${D.y+12}px">${img(q.id,88,50)}${t?`<div class="c ${D.zone==='del'?'dan':''}">${t}</div>`:''}</div>`;if(o.cursor)r+=cur(D.x,D.y)}
+  else if(o.at)r+=cur(...o.at);return r}
+const app=(p=[],f=1)=>`<div class="app">貼り付け先のアプリ<div class="field ${f?'f':''}">${p.map(i=>img(i,64,36)).join('')}${f?'|':''}</div></div>`;
+const fig=(s,o,c,p)=>`<figure><div inert><div class="stage" style="width:560px;height:460px">${app(p)}${draw(s,560,460,o)}</div></div><figcaption>${c}</figcaption></figure>`;
+{const S=o=>make(5,{small:false,...o});let s;
+ b0.innerHTML=fig(make(5),{at:[510,240]},'<b>ふだん</b>　最前面の画面の右端、上下中央。残りの枚数と、次に貼る画像')+fig((()=>{const s=make(12,{batch:{done:3,total:12}});s.items.slice(0,3).forEach(q=>q.sent=1);return s})(),{},'<b>全て貼る、の実行中</b>　小窓に戻し、貼り付け先を隠さない',[1,2,3])+
+  (()=>{s=make(1);s.items[0].sent=1;return fig(s,{},'<b>最後の 1 枚を貼った後</b>　10 秒で消える。その間は開いて貼り直せる',[1])})();
+ b1.innerHTML=fig(S(),{at:[500,175]},'<b>小窓を押した</b>　画像が並ぶ。直後のクリックは無視する')+fig(S({sel:3,pane:{id:3}}),{at:[500,250]},'<b>1 回押した</b>　白い枠と、左の拡大。貼る順番は変わらない')+
+  (()=>{s=S();Object.assign(s.items[2],{sent:1,at0:.55});return fig(s,{at:[500,250]},'<b>ダブルクリックした</b>　入力欄に入り、薄くなる。ほかの画像は動かない',[3])})()+
+  (()=>{s=S();s.items[2].gone=1;return fig(s,{at:[500,190]},'<b>10 秒後</b>　画像は消える。ポインターが帯にある間は空けておき、外したら詰める',[3])})();
+ const D=d=>{const s=S(),L=arrange(s,460);s.drag={...d,L,y0:Math.round((460-L.h)/2)};return s};
+ b2.innerHTML=fig(D({i:3,zone:'in',slot:0,x:505,y:75}),{cursor:1},'<b>先頭へ動かす</b>　先頭がいつも「次」になる')+fig(D({i:3,zone:'del',slot:4,x:330,y:250}),{cursor:1},'<b>横に引き出す</b>　32 px を超えると「離すと削除」')+
+  (()=>{s=S();s.items[3].del=1;return fig(s,{},'<b>消した後</b>　空いた場所を押すと元に戻る。10 秒で消える')})()}
+// ---- 触れる見本
+let S,pasted=[],over=false,left=0,down=null,last=null,guard=0,showT=null,batchT=null;const W=900,H=680,LOG=t=>{document.getElementById('log').textContent=t};
+const show=()=>{live.innerHTML=app(pasted,!S.noTarget)+draw(S,W,H)};
+const reset=n=>{clearTimeout(batchT);S=make(n);pasted=[];last=null;left=now();LOG('');show()};
+const shut=()=>{S.pane=null;S.sel=null;clearTimeout(showT)},fold=()=>{shut();S.small=true;S.first=0};
+function send(q){if(S.noTarget){LOG('貼り付け先の入力欄を選んでください。');return false}q.sent=now()||1;pasted.push(q.id);LOG('貼った');return true}
+function step(){const i=nextOf(S);if(!S.batch||i<0){S.batch=null;show();return}if(!send(S.items[i])){S.batch=null;show();return}S.batch.done++;if(nextOf(S)<0)S.batch=null;else batchT=setTimeout(step,500);show()}
+const pos=e=>{const r=live.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},hit=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#live [data-a]');
+function zone(x,y){const{x:X,y:Y,L}=S._,dx=x<X?X-x:x>X+104?x-X-104:0;let slot=L.rows.at(-1).i+1;for(const r of L.rows)if(y<Y+r.y+r.h/2){slot=r.i;break}return{zone:dx===0?'in':dx<=32?'back':'del',slot}}
+live.onpointerdown=e=>{const b=hit(e),t=now();if(!b||t<guard){last=null;return}clearTimeout(showT);const[x,y]=pos(e),id=b.dataset.i!=null?S.items[+b.dataset.i].id:null;
+  down={a:b.dataset.a,id,x,y,twice:id!=null&&last?.id===id&&t-last.t<DBL};last=null;live.setPointerCapture(e.pointerId)};
+live.onpointermove=e=>{const[x,y]=pos(e);const o=!!document.elementFromPoint(e.clientX,e.clientY)?.closest('#live .win');if(over&&!o)left=now();over=o;
+  if(!down||down.a!=='card')return;const i=S.items.findIndex(q=>q.id===down.id);if(!S.drag&&wait(S.items[i])&&Math.max(Math.abs(x-down.x),Math.abs(y-down.y))>8){const{L,y:y0}=S._;shut();S.drag={i,L,y0}}
+  if(S.drag){Object.assign(S.drag,{x,y},zone(x,y));show()}};
+live.onpointerup=e=>{if(!down)return;const d=down;down=null;
+  if(S.drag){const{i,zone:z,slot}=S.drag;S.drag=null;if(z==='del'){S.items.forEach(q=>{if(q.del)q.gone=1});S.items[i].del=now();LOG('削除した。10 秒は元に戻せる')}else if(z==='in'&&slot!==i&&slot!==i+1){const[q]=S.items.splice(i,1);S.items.splice(slot>i?slot-1:slot,0,q);LOG('順番を変えた')}else LOG('何も変えていない');show();return}
+  const b=hit(e),i=b?.dataset.i;if(!b||b.dataset.a!==d.a||(d.id!=null&&S.items[+i].id!==d.id))return;const q=d.id!=null?S.items[+i]:S.items.find(q=>q.id===S.sel);
+  if(d.a==='open'){if(S.batch)return;S.small=false;guard=now()+DBL}
+  if(d.a==='card'){if(d.twice){shut();send(q);guard=now()+DBL*.6}
+    else{last={id:d.id,t:now()};if(S.pane?.id===d.id)showT=setTimeout(()=>{shut();show()},DBL);else{S.sel=d.id;S.pane=null;showT=setTimeout(()=>{S.pane={id:d.id};show()},SHOW)}}}
+  if(d.a==='paste'){send(q);shut()}if(d.a==='keep'){q.sent=null;shut();LOG('残した。もう消えない')}if(d.a==='close')shut();
+  if(d.a==='undo'){S.items.forEach(q=>{q.del=null});guard=now()+DBL;LOG('元に戻した')}if(d.a==='fold')fold();
+  if(d.a==='up')S.first=Math.max(0,S._.L.above-4);if(d.a==='down')S.first=S._.L.above+4;
+  if(d.a==='all'){if(S.noTarget)send(q);else{fold();S.batch={done:0,total:rest(S).length};step()}}show()};
+const cancel=()=>{down=null;if(S.batch){S.batch=null;clearTimeout(batchT);LOG('止めた');show()}if(S.drag){S.drag=null;LOG('何も変えていない');show()}};
+live.onpointercancel=cancel;live.onpointerleave=()=>{if(over)left=now();over=false};addEventListener('keydown',e=>{if(e.key==='Escape')cancel()});
+let sig='';setInterval(()=>{const t=now();if(S.drag||down)return;S.items.forEach(q=>{if((q.sent&&t-q.sent>=LIFE)||(q.del&&t-q.del>=LIFE))q.gone=1});
+  if(!over||S.small)S.items=S.items.filter(q=>!q.gone);if(S.sel&&!S.items.some(q=>q.id===S.sel&&!q.gone))shut();if(!S.small&&!over&&t-left>=SHRINK)fold();
+  const n=S.items.map(q=>[q.id,q.gone,q.sent?Math.floor((t-q.sent)/1000):0].join()).join(';')+S.small;if(n!==sig){sig=n;show()}},120);
+r5.onclick=()=>reset(5);r12.onclick=()=>reset(12);r2.onclick=()=>reset(2);f.onclick=()=>{S.noTarget=!S.noTarget;show()};
+v.onclick=()=>{const i=nextOf(S);if(i<0)LOG('すべて貼りました');else send(S.items[i]);show()};
+reset(5);
+</script></body></html>
