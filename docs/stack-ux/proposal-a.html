@@ -74,7 +74,7 @@ figcaption b{color:#1B2430;font-weight:600}
 .old div{position:absolute}
 </style></head><body><main>
 <h1>案 A　帯を整える</h1>
-<p>今の幅 104 px の帯を残し、中身の大きさに差を付ける。貼り終えた画像は 1 行に縮め、次の 1 枚だけを大きくする。塗りのボタンは「残りを貼る」1 つに絞る。</p>
+<p>今の幅 104 px の帯を残し、中身の大きさに差を付ける。貼り終えた画像は 1 行に縮め、次の 1 枚だけを大きくする。塗りのボタンは「全て貼る」1 つに絞る。</p>
 <p>画面の 1 px は 100% 表示の 1 epx。ブラウザーの拡大率を 100% にすると実寸になる。黒い縦線がモニターの右端。</p>
 <h2>触れる見本</h2>
 <div class="live"><div id="live"></div><div>
@@ -150,7 +150,7 @@ function band(s){
   if(s.mode==='manage')f='';
   else if(bat)f=`<div class="c" style="padding:4px 8px">Esc で停止</div>`;
   else if(L===0)f=`<button class="ghost" data-act="restart" data-k="re">最初から</button><button class="ghost" data-act="clear" data-k="cl">片づける</button>`;
-  else f=`<button class="sw" data-act="all" data-k="all"><span>残りを貼る</span></button><div class="sep"></div><button class="ghost" data-act="manage" data-k="mg">整理…</button>`;
+  else f=`<button class="sw" data-act="all" data-k="all"><span>全て貼る</span></button><div class="sep"></div><button class="ghost" data-act="manage" data-k="mg">整理…</button>`;
   return `<div class="a"><div class="hd"><div class="s">${t}</div><div class="bar"><i style="width:${100*done/N}%"></i></div></div><div class="rows">${cards(s,CAP-(s.mode==='manage'?84:190))}</div><div class="ft">${f}</div></div>`}
 function render(s){
   const N=s.items.length;
@@ -195,7 +195,7 @@ board('cmp',[[580,old(),'<b>今</b>　104 × 539 px。band.rs の座標と色か
 board('b1',[
  [470,render(make(5)),'<b>たまったところ</b>　まだ貼っていない。次は 1 枚目'],
  [470,render(make(5,3)),'<b>貼っている途中</b>　3 枚終わり、次は 4 枚目'],
- [470,render(make(5,2,{batch:true})),'<b>残りを貼る、の実行中</b>　ボタンが消え、止め方だけを示す'],
+ [470,render(make(5,2,{batch:true})),'<b>「全て貼る」の実行中</b>　ボタンが消え、止め方だけを示す'],
  [700,render(make(14,6)),'<b>14 枚、7 枚目が次</b>　640 px で止まり、前後の枚数を出す'],
  [700,render(make(12,2,{mode:'manage',sel:5})),'<b>整理</b>　幅は今と同じ 306 px。選んだ画像を拡大する'],
  [330,render(make(5,5)),'<b>貼り終わり</b>　もう一度キーを押しても貼らない'],

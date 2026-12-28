@@ -136,7 +136,7 @@ function list(s){const N=s.items.length,n=nextOf(s),d=N-left(s);
   else if(s.zoom){const x=s.items[s.sel];body=`<div class="big">${img(x.id,272,153)}<div class="s">${s.sel+1} / ${N}　${LABEL(s,s.sel)}</div><div class="c">${TIME(x.id)}　${DIM(x.id)}</div></div>`}
   else body=`<div class="rows${N<=10?' short':''}" role="listbox" aria-label="撮影スタック" tabindex="0" data-k="rows" aria-activedescendant="o${s.items[s.sel].id}">`+s.items.map((x,i)=>`<div class="row${x.sent?' sent':''}${i===s.sel?' sel':''}" role="option" id="o${x.id}" aria-selected="${i===s.sel}" data-act="sel" data-i="${i}"><span class="n">${i+1}</span>${img(x.id,64,36)}<span class="d"><b>${TIME(x.id)}</b>${DIM(x.id)}</span>${LABEL(s,i)}</div>`).join('')+'</div>';
   const k=(a,key,t)=>`<button tabindex="-1" data-act="${a}"><k>${key}</k>${t}</button>`;
-  return `<div class="win b"><div class="hd"><span class="s">${n<0?'貼り終わり':`次 ${n+1} / ${N}`}</span><span class="c">残り ${N-d} 枚</span><div class="bar"><i style="width:${100*d/N}%"></i></div></div>${body}${s.undo?`<div class="undo"><span>${s.undo.n} 枚目を削除しました</span><button data-act="undo" data-k="undo">元に戻す Ctrl+Z</button></div>`:''}${s.mode==='confirm'?'':`<div class="ft"><button class="primary" style="width:100%;margin-bottom:4px" data-act="enter" data-k="enter">${s.sel+1} を次にして戻る　Enter</button><div class="keys">${k('zoom','Space',s.zoom?'一覧に戻す':'拡大')}${k('del','Del','削除')}${k('mup','Ctrl+↑','前へ')}${k('mdn','Ctrl+↓','後へ')}${n<0?k('restart','R','最初から'):k('all','A','残りを貼る')}${k('clear','C','片づける')}</div></div>`}</div>`}
+  return `<div class="win b"><div class="hd"><span class="s">${n<0?'貼り終わり':`次 ${n+1} / ${N}`}</span><span class="c">残り ${N-d} 枚</span><div class="bar"><i style="width:${100*d/N}%"></i></div></div>${body}${s.undo?`<div class="undo"><span>${s.undo.n} 枚目を削除しました</span><button data-act="undo" data-k="undo">元に戻す Ctrl+Z</button></div>`:''}${s.mode==='confirm'?'':`<div class="ft"><button class="primary" style="width:100%;margin-bottom:4px" data-act="enter" data-k="enter">${s.sel+1} を次にして戻る　Enter</button><div class="keys">${k('zoom','Space',s.zoom?'一覧に戻す':'拡大')}${k('del','Del','削除')}${k('mup','Ctrl+↑','前へ')}${k('mdn','Ctrl+↓','後へ')}${n<0?k('restart','R','最初から'):k('all','A','全て貼る')}${k('clear','C','片づける')}</div></div>`}</div>`}
 const render=s=>s.mode==='band'?hud(s):list(s);
 let S;const live=document.getElementById('live'),log=t=>document.getElementById('log').textContent=t;
 function draw(focus){const y=live.querySelector('.rows')?.scrollTop||0;live.innerHTML=stage(700,render(S),'貼り付け先の<br>アプリ');const r=live.querySelector('.rows');if(r){r.scrollTop=y;const o=r.children[S.sel];if(o.offsetTop-r.offsetTop<r.scrollTop)r.scrollTop=S.sel*44;if((S.sel+1)*44>r.scrollTop+r.clientHeight)r.scrollTop=(S.sel+1)*44-r.clientHeight}
@@ -167,7 +167,7 @@ document.getElementById('reset').onclick=()=>{S=make(12,2);log('');draw()};S=mak
 board('b1',[
  [200,render(make(5)),'<b>たまったところ</b>　小窓 104 × 99 px。次は 1 枚目'],
  [200,render(make(12,6)),'<b>貼っている途中</b>　7 枚目が次。背景の作業を隠しにくい'],
- [200,render(make(5,2,{batch:true})),'<b>残りを貼る、の実行中</b>　Esc で止める'],
+ [200,render(make(5,2,{batch:true})),'<b>「全て貼る」の実行中</b>　Esc で止める'],
  [200,render(make(5,5)),'<b>貼り終わり</b>　画像を外し、押すと一覧が開く'],
  [700,render(make(14,6,{mode:'list',sel:8})),'<b>14 枚の一覧</b>　白い枠が選択中、「次」の札が次に貼る 1 枚'],
  [700,render(Object.assign(make(5,2,{mode:'list',sel:2}),{undo:{n:3}})),'<b>1 枚削除した直後</b>　元に戻せる'],

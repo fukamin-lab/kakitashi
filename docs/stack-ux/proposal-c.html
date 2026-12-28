@@ -136,7 +136,7 @@ function render(s){const N=s.items.length,n=nextOf(s),d=N-left(s),man=s.mode==='
   if(man)h+=`<div class="acts">${b('setnext','次にする','Enter','primary')}${b('mup','← 前へ','Ctrl')}${b('mdn','→ 後へ','Ctrl')}${b('del','削除','Del')}${b('order',s.rev?'撮った順':'新しい順','N')}${b('blur',s.blur?'ぼかし解除':'ぼかす','B')}${b('back0','閉じる','Esc')}${b('clear','すべて片づける…','C','danger')}</div>`.replace('class="danger" ','class="danger" style="grid-column:1/3" ');
   else if(s.batch)h+='<div class="c" style="margin-top:8px;height:32px;line-height:32px">Esc で停止</div>';
   else if(n<0)h+=`<div class="ft"><button class="ghost" data-act="restart" data-k="re">最初から</button><button class="ghost" data-act="clear" data-k="cl">片づける</button></div>`;
-  else h+=`<div class="ft"><button class="primary" data-act="all" data-k="all">残りを貼る</button><button class="ghost" data-act="manage" data-k="mg">整理…</button></div>`;
+  else h+=`<div class="ft"><button class="primary" data-act="all" data-k="all">全て貼る</button><button class="ghost" data-act="manage" data-k="mg">整理…</button></div>`;
   return h+'</div>'}
 let S;const live=document.getElementById('live'),log=t=>document.getElementById('log').textContent=t;
 function draw(focus){const k=focus||document.activeElement?.dataset?.k;live.innerHTML=stage(620,render(S),'貼り付け先の<br>アプリ');live.querySelector(`[data-k="${k}"]`)?.focus()}
@@ -167,7 +167,7 @@ document.getElementById('reset').onclick=()=>{S=make(12,2);log('');draw()};S=mak
 board('b1',[
  [430,render(make(5)),'<b>たまったところ</b>　まだ貼っていない。次は 1 枚目'],
  [430,render(make(5,3)),'<b>貼っている途中</b>　3 枚終わり、次は 4 枚目'],
- [430,render(make(12,4,{batch:true})),'<b>残りを貼る、の実行中</b>　大きな枠が 1 枚ずつ進む'],
+ [430,render(make(12,4,{batch:true})),'<b>「全て貼る」の実行中</b>　大きな枠が 1 枚ずつ進む'],
  [580,render(make(20,8)),'<b>上限の 20 枚、9 枚目が次</b>　5 行で全部が見える'],
  [580,render(make(12,2,{mode:'manage',sel:6})),'<b>整理</b>　同じ窓のまま、ボタンだけ替わる'],
  [580,render(make(12,2,{look:9})),'<b>乗せたとき</b>　上の枠に 10 枚目を映す。「次」は 3 枚目のまま'],

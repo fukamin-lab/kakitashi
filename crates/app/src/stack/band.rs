@@ -10,6 +10,7 @@ use windows_sys::Win32::{
     UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
 };
 
+const PASTE_ALL_LABEL: &str = "全て貼る";
 const BASE: u32 = 0x30241b;
 const INK: u32 = 0xffffff;
 const MUTED: u32 = 0xcec3b9;
@@ -877,7 +878,7 @@ impl Canvas {
                     button(y + 36, Button::Clear, "片づける");
                     button(y + 72, Button::Manage, "整理…");
                 } else {
-                    button(y, Button::All, "残りを貼る");
+                    button(y, Button::All, PASTE_ALL_LABEL);
                     v.fill(card(y + 39, 1), SEPARATOR);
                     button(y + 48, Button::Manage, "整理…");
                 }
@@ -1504,7 +1505,7 @@ mod preview {
                         "貼付中 20/20",
                         "離すと 20 枚",
                         "次 20 / 20",
-                        "残りを貼る",
+                        PASTE_ALL_LABEL,
                         "貼り終わり",
                     ][..],
                 ),
