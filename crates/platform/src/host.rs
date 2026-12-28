@@ -366,8 +366,16 @@ impl Host {
                 saving: false,
                 escape_registered: false,
             };
-            if overlay.is_null() || notice.is_null() || host.icon.is_null() || !host.tray(NIM_ADD) {
-                return Err("トレイを開始できません。");
+            // Explorer may still be starting. Register from the resident loop,
+            // where a failed NIM_ADD can be retried without delaying hotkeys.
+            if overlay.is_null() {
+                return Err("撮影ウィンドウを作成できません。");
+            }
+            if notice.is_null() {
+                return Err("通知ウィンドウを作成できません。");
+            }
+            if host.icon.is_null() {
+                return Err("トレイのアイコンを読み込めません。");
             }
             SendMessageW(overlay, WM_SETICON, ICON_SMALL as _, host.icon as _);
             ImmAssociateContext(overlay, null_mut());

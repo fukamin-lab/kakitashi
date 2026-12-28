@@ -2,7 +2,7 @@
 use super::{Job, Worker};
 use crate::{Action, App, End, diagnostics, resident, wide};
 use kakitashi_doc::Rect;
-use kakitashi_platform::host::{RESTART, TRAY_EVENT};
+use kakitashi_platform::host::TRAY_EVENT;
 use kakitashi_store::Recording;
 use std::{
     ffi::c_void,
@@ -105,6 +105,12 @@ fn message(p: [u32; 10], mask: u8) -> &'static str {
     }
 }
 impl Active {
+    pub(crate) fn restore_tray(&self) {
+        if self.started.is_some() {
+            unsafe { controls_tray(self.controls.owner) }
+        }
+    }
+
     fn command(&mut self, id: i32) {
         let phase = self.worker.status[0];
         if self.stopping || phase == SAVING {
@@ -335,12 +341,6 @@ impl App {
             TRAY_EVENT => {
                 if matches!(msg.lParam as u32, WM_LBUTTONUP | WM_RBUTTONUP) {
                     active.tray();
-                }
-            }
-            RESTART => {
-                self.host.tray(windows_sys::Win32::UI::Shell::NIM_ADD);
-                if active.started.is_some() {
-                    unsafe { controls_tray(self.host.owner) }
                 }
             }
             _ => return false,

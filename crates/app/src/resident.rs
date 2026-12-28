@@ -35,7 +35,7 @@ fn local_file(name: &str) -> io::Result<PathBuf> {
     Ok(kakitashi_store::diagnostic_path(None)?.with_file_name(name))
 }
 
-pub(super) fn log(event: &'static str) {
+pub(super) fn log(event: &str) {
     if let Ok(path) = local_file("resident.log") {
         let _ = diagnostics::append(
             &path,
@@ -214,7 +214,12 @@ pub fn start() -> Result<Option<Host>, &'static str> {
         Err(_) => log("MarkerUnavailable"),
         Ok(false) => {}
     }
-    let host = match Host::start(build())? {
+    let start_host = || {
+        Host::start(build()).inspect_err(|reason| {
+            log(&format!("HostStartFailed reason={reason}"));
+        })
+    };
+    let host = match start_host()? {
         Some(host) => host,
         None if handover() => {
             // A tray quit can race the handover request.
@@ -226,7 +231,7 @@ pub fn start() -> Result<Option<Host>, &'static str> {
                 log("ScheduledSuppressed");
                 return Ok(None);
             }
-            let Some(host) = Host::start(build())? else {
+            let Some(host) = start_host()? else {
                 log("HandoverLostRace");
                 return Ok(None);
             };

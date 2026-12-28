@@ -15,6 +15,7 @@ mod selection;
 mod session;
 mod stack;
 mod toolbar;
+mod tray;
 use kakitashi_capture::{CaptureBackend, Gdi};
 use kakitashi_doc::{Point, Tool};
 use kakitashi_platform::{host::*, wide};
@@ -1071,6 +1072,8 @@ impl App {
         true
     }
     fn run(&mut self) {
+        let mut tray = tray::Registration::default();
+        tray.start(self, "Startup");
         self.reload();
         self.results.discover(self.host.owner);
         self.history.schedule(self.host.owner, None);
@@ -1115,6 +1118,9 @@ impl App {
                         continue;
                     }
                 }
+                if msg.hwnd == self.host.owner && tray.handle(self, &msg) {
+                    continue;
+                }
                 if self.paste_message(&msg)
                     || self.band_message(&msg)
                     || self.history_event(&msg)
@@ -1157,10 +1163,6 @@ impl App {
                             if !self.tray(msg.lParam as u32) {
                                 break;
                             }
-                            continue;
-                        }
-                        RESTART => {
-                            self.host.tray(NIM_ADD);
                             continue;
                         }
                         WM_HOTKEY if msg.wParam == CAPTURE as usize => {
