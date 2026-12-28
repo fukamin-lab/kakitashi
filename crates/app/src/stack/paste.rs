@@ -396,6 +396,9 @@ impl App {
         match m.message {
             WM_HOTKEY if m.wParam == STOP as usize && self.sender.batch => self.interrupted(),
             WM_HOTKEY if m.wParam == KEY as usize && self.sender.key.is_some() => {
+                if let Some(b) = &mut self.band {
+                    b.cancel_pointer();
+                }
                 self.request_paste(false)
             }
             WM_TIMER if m.wParam == STEP => self.step_paste(),

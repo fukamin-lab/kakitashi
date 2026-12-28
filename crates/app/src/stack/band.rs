@@ -8,6 +8,7 @@ mod pointer;
 use crate::loupe::px;
 use kakitashi_doc::Rect;
 use kakitashi_platform::gfx::{Font, Surface};
+pub(super) use pointer::DropZone;
 use pointer::{Pointer, Release};
 use windows_sys::Win32::{
     Foundation::{LPARAM, LRESULT, RECT, WPARAM},
@@ -37,9 +38,17 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             WM_MOUSEACTIVATE if GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE != 0 => {
                 MA_NOACTIVATE as _
             }
+            WM_CAPTURECHANGED => {
+                PostMessageW(h, LOST_POINTER, 0, 0);
+                0
+            }
+            WM_CANCELMODE | WM_DISPLAYCHANGE => {
+                PostMessageW(h, CANCEL_POINTER, 0, 0);
+                DefWindowProcW(h, m, w, l)
+            }
             WM_ERASEBKGND => 1,
             WM_CLOSE => {
-                PostMessageW(h, WM_APP + 81, 0, 0);
+                PostMessageW(h, CLOSE_TOOLS, 0, 0);
                 0
             }
             WM_PAINT => {
@@ -121,6 +130,7 @@ pub(crate) struct Band {
     view: Option<Box<Surface>>,
     hits: Vec<(Rect, Button)>,
     pointer: Pointer<paste::Target>,
+    drag: Option<pointer::Drag>,
     pressed: Option<Button>,
     hover: Option<Button>,
     hovered_since: Instant,
@@ -139,6 +149,7 @@ pub(crate) struct Band {
 }
 impl Drop for Band {
     fn drop(&mut self) {
+        self.cancel_pointer();
         unsafe {
             DestroyWindow(self.hwnd);
         }
@@ -233,7 +244,12 @@ fn position(area: Rect, w: i32, h: i32) -> Point {
 }
 fn rows_for(q: &Stack, old: &[u64], hold: bool) -> Vec<u64> {
     // Keep only IDs in empty slots; expired PNGs and thumbnails are dropped.
-    let ids: Vec<_> = q.items.iter().map(|s| s.id).collect();
+    let mut ids: Vec<_> = q.items.iter().map(|s| s.id).collect();
+    if !q.manage
+        && let Some(d) = &q.undo
+    {
+        ids.insert(d.index.min(ids.len()), d.shot.id);
+    }
     if hold
         && old.len() > ids.len()
         && old
@@ -329,6 +345,7 @@ impl Band {
             view: None,
             hits: vec![],
             pointer: Pointer::default(),
+            drag: None,
             pressed: None,
             hover: None,
             small: true,
@@ -347,6 +364,7 @@ impl Band {
     }
     pub(crate) fn hide(&mut self) -> bool {
         let was_visible = unsafe { IsWindowVisible(self.hwnd) != 0 } || self.pane.visible();
+        self.cancel_pointer();
         let pane_hidden = self.pane.close();
         self.small = true;
         self.rows.clear();
@@ -474,6 +492,7 @@ impl Band {
     }
     fn paint(&mut self, q: &Stack) {
         let canvas = Canvas {
+            drag: self.drag.as_ref().map(|d| d.hint),
             first: self.first,
             rows: self.rows.clone(),
             now: Instant::now(),
@@ -661,6 +680,7 @@ impl Stack {
     }
 }
 struct Canvas {
+    drag: Option<pointer::Hint>,
     rows: Vec<u64>,
     now: Instant,
     first: Option<usize>,
@@ -781,6 +801,8 @@ impl Canvas {
             format!("貼付中 {done}/{total}")
         } else if next.is_some() {
             format!("あと {} 枚", q.remaining())
+        } else if q.undo.is_some() {
+            "元に戻せます".into()
         } else if !q.previous.is_empty() {
             "前の束あり".into()
         } else {
@@ -819,12 +841,59 @@ impl Canvas {
             }
             for row in &list.rows {
                 let id = rows[row.index];
-                let Some(i) = q.items.iter().position(|s| s.id == id) else {
-                    continue;
-                };
                 let y = row.y;
                 let r = card(y, row.height);
                 let hit = strip(y, row.height);
+                if !q.manage && q.undo.as_ref().is_some_and(|d| d.shot.id == id) {
+                    v.fill(
+                        r,
+                        if self.hover == Some(Button::Undo) {
+                            HOVER
+                        } else {
+                            CARD
+                        },
+                    );
+                    center(r, &body, INK, "元に戻す");
+                    hits.borrow_mut().push((hit, Button::Undo));
+                    continue;
+                }
+                let Some(i) = q.items.iter().position(|s| s.id == id) else {
+                    continue;
+                };
+                if let Some(hint) = self.drag
+                    && hint.id == id
+                {
+                    let delete = hint.zone == DropZone::Delete;
+                    let color = if delete { DANGER } else { MUTED };
+                    for x in (r.x..r.x + r.w).step_by(d(6).max(1) as usize) {
+                        for y in [r.y, r.y + r.h - d(1)] {
+                            v.fill(
+                                Rect {
+                                    x,
+                                    y,
+                                    w: d(3),
+                                    h: d(1),
+                                },
+                                color,
+                            );
+                        }
+                    }
+                    for y in (r.y..r.y + r.h).step_by(d(6).max(1) as usize) {
+                        for x in [r.x, r.x + r.w - d(1)] {
+                            v.fill(
+                                Rect {
+                                    x,
+                                    y,
+                                    w: d(1),
+                                    h: d(3),
+                                },
+                                color,
+                            );
+                        }
+                    }
+                    center(r, &small, color, if delete { "削除" } else { "元の場所" });
+                    continue;
+                }
                 let cmd = Button::Pick(id);
                 if self.hover == Some(cmd) {
                     v.fill(hit, HOVER);
@@ -866,6 +935,21 @@ impl Canvas {
                     list.footer - 28,
                     Button::Page(true),
                     &format!("▼ 下に {} 枚", list.below),
+                );
+            }
+            if let Some(pointer::Hint {
+                zone: DropZone::Insert { line, .. },
+                ..
+            }) = self.drag
+            {
+                v.fill(
+                    Rect {
+                        x: left + d(2),
+                        y: line,
+                        w: d(100),
+                        h: d(4),
+                    },
+                    INK,
                 );
             }
             let y = list.footer;
@@ -1044,7 +1128,9 @@ impl Canvas {
 const BAND_TIMER: usize = 71;
 impl App {
     pub(crate) fn sync_band(&mut self) {
-        self.stack.expire(Instant::now());
+        if self.band.as_ref().is_none_or(|b| b.drag.is_none()) {
+            self.stack.expire(Instant::now());
+        }
         if self.session.is_some() || self.recording.is_some() {
             if let Some(b) = &mut self.band {
                 b.hide();
@@ -1082,12 +1168,24 @@ impl App {
         };
         if msg.hwnd == self.host.owner && msg.message == WM_TIMER && msg.wParam == BAND_TIMER {
             if self.session.is_none() && self.recording.is_none() {
-                b.update(&self.stack, Instant::now(), false);
+                b.tick(&self.stack, Instant::now());
             }
             return true;
         }
         if b.pane.owns(msg.hwnd) {
-            if msg.message == WM_APP + 81 {
+            // A release routed to the tag instead of the capturing strip cannot
+            // confirm a drop, even if WM_CAPTURECHANGED is still queued.
+            if b.pointer.active()
+                && matches!(
+                    msg.message,
+                    WM_LBUTTONUP | WM_LBUTTONDOWN | WM_RBUTTONDOWN | CLOSE_TOOLS
+                )
+            {
+                b.cancel_pointer();
+                b.update(&self.stack, Instant::now(), true);
+                return true;
+            }
+            if msg.message == CLOSE_TOOLS {
                 b.pane.close();
                 b.update(&self.stack, Instant::now(), true);
                 return true;
@@ -1123,7 +1221,29 @@ impl App {
         if msg.hwnd != b.hwnd {
             return false;
         }
-        if msg.message == WM_APP + 81 {
+        if msg.message == LOST_POINTER {
+            if (b.pointer.active() || b.drag.is_some()) && unsafe { GetCapture() != b.hwnd } {
+                b.cancel_pointer();
+                b.update(&self.stack, Instant::now(), true);
+            }
+            return true;
+        }
+        if msg.message == CANCEL_POINTER
+            || (msg.message == WM_HOTKEY && msg.wParam == DRAG_ESCAPE as usize)
+            || (b.pointer.active()
+                && (matches!(msg.message, WM_RBUTTONDOWN | WM_RBUTTONUP)
+                    || (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE as usize)))
+        {
+            b.cancel_pointer();
+            if unsafe { IsWindowVisible(b.hwnd) != 0 } {
+                b.update(&self.stack, Instant::now(), true);
+            }
+            return true;
+        }
+        if b.pointer.active() && matches!(msg.message, WM_MOUSEWHEEL | WM_KEYDOWN) {
+            return true;
+        }
+        if msg.message == CLOSE_TOOLS {
             self.dismiss_management();
             return true;
         }
@@ -1161,9 +1281,22 @@ impl App {
             return true;
         }
         let screen = Point(msg.pt.x, msg.pt.y);
-        let limit = Point(px(8, b.dpi), px(8, b.dpi));
+        let limit = unsafe {
+            use windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi;
+            let threshold = |axis| px(8, b.dpi).max(GetSystemMetricsForDpi(axis, b.dpi as u32));
+            Point(threshold(SM_CXDRAG), threshold(SM_CYDRAG))
+        };
+        if b.pointer.active() && unsafe { GetCapture() != b.hwnd } {
+            b.cancel_pointer();
+            b.update(&self.stack, Instant::now(), true);
+            return true;
+        }
         if msg.message == WM_MOUSEMOVE && b.pointer.active() {
             b.pointer.motion(screen, limit);
+            if !b.track(&self.stack, screen, Instant::now()) {
+                b.cancel_pointer();
+                b.update(&self.stack, Instant::now(), true);
+            }
             return true;
         }
         if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
@@ -1174,13 +1307,16 @@ impl App {
             (msg.lParam >> 16) as i16 as i32,
         ));
         let card = match hit {
-            Some(Button::Pick(id)) if !self.stack.manage && !self.stack.confirm && !b.small => {
-                Some(id)
-            }
+            Some(Button::Pick(id)) if !self.stack.confirm && !b.small => Some(id),
             _ => None,
         };
         let guard = unsafe { GetDoubleClickTime() };
         if msg.message == WM_LBUTTONDOWN {
+            if b.pointer.active() {
+                b.cancel_pointer();
+                b.update(&self.stack, Instant::now(), true);
+                return true;
+            }
             b.pressed = None;
             if !b.timing.accepts_down(msg.time, guard)
                 || (self.sender.pending() > 0 && (card.is_none() || self.stack.progress.is_some()))
@@ -1189,6 +1325,9 @@ impl App {
                 return true;
             }
             if let Some(id) = card {
+                if self.stack.manage {
+                    b.pointer.reset();
+                }
                 b.pointer
                     .press(id, msg.time, screen, paste::Target::current(), guard);
                 if b.pointer.pairing() {
@@ -1196,6 +1335,13 @@ impl App {
                     b.update(&self.stack, Instant::now(), true);
                 }
                 if b.pointer.active() {
+                    unsafe {
+                        SetCapture(b.hwnd);
+                    }
+                    if unsafe { GetCapture() != b.hwnd } {
+                        b.cancel_pointer();
+                        return true;
+                    }
                     b.pressed = hit;
                 }
                 return true;
@@ -1211,7 +1357,22 @@ impl App {
         if b.pointer.active() {
             b.pressed = None;
             b.pointer.motion(screen, limit);
+            if let Some(before) = &b.drag {
+                // Missing move events (for example across a privilege boundary) must
+                // not turn a release into a deletion that was never signalled.
+                let preview = before.hint.zone;
+                if b.track(&self.stack, screen, Instant::now())
+                    && let Some(drag) = &b.drag
+                    && drag.hint.zone.confirmed_by(preview)
+                {
+                    self.stack.drop_card(drag.hint.id, &b.rows, drag.hint.zone);
+                }
+                b.cancel_pointer();
+                b.update(&self.stack, Instant::now(), true);
+                return true;
+            }
             let action = b.pointer.release(card, msg.time, paste::Target::current());
+            b.release_capture();
             match action {
                 Release::Select(id) => self.stack_action(Button::Pick(id)),
                 Release::Paste(id, target) => self.queue_for_target(false, Some(id), Some(target)),
@@ -1256,6 +1417,12 @@ impl App {
                 self.stack.focus = Some(Button::Undo);
             }
             Button::Undo => {
+                if !self.stack.manage
+                    && let Some(b) = &mut self.band
+                {
+                    b.timing
+                        .expand(Instant::now(), unsafe { GetMessageTime() } as u32);
+                }
                 self.stack.restore();
                 self.stack.focus = None;
             }
@@ -1322,6 +1489,7 @@ impl App {
     }
     fn open_tools(&mut self, confirm: bool) {
         if let Some(b) = &mut self.band {
+            b.cancel_pointer();
             self.stack.manage = !confirm;
             self.stack.confirm = confirm;
             self.stack.focus = None;
@@ -1370,6 +1538,116 @@ impl App {
         }
     }
 }
+const CLOSE_TOOLS: u32 = WM_APP + 81;
+const CANCEL_POINTER: u32 = WM_APP + 82;
+const LOST_POINTER: u32 = WM_APP + 83;
+const DRAG_ESCAPE: i32 = 75;
+
+impl Band {
+    fn release_capture(&self) {
+        unsafe {
+            if GetCapture() == self.hwnd {
+                ReleaseCapture();
+            }
+        }
+    }
+    pub(super) fn cancel_pointer(&mut self) {
+        self.pointer.reset();
+        self.pressed = None;
+        self.release_capture();
+        if let Some(drag) = self.drag.take() {
+            if drag.esc {
+                unsafe {
+                    UnregisterHotKey(self.hwnd, DRAG_ESCAPE);
+                }
+            }
+            self.pane.close();
+            self.hover = None;
+            self.timing.active = Instant::now();
+            self.ages.clear();
+        }
+    }
+    fn track(&mut self, q: &Stack, point: Point, now: Instant) -> bool {
+        use pointer::Drag;
+        let Some(id) = self.pointer.moved_id() else {
+            return true;
+        };
+        let Some(shot) = q.items.iter().find(|s| s.id == id) else {
+            return false;
+        };
+        if shot.sent.is_some() || q.confirm || self.small || !q.waiting.is_empty() {
+            return false;
+        }
+        let start = self.drag.is_none();
+        if start {
+            let Some(view) = &self.view else {
+                return false;
+            };
+            let (w, h) = view.size();
+            let Point(x, y) = position(self.area, w, h);
+            self.pane.close();
+            self.peek = None;
+            self.hover = None;
+            let esc = unsafe {
+                RegisterHotKey(self.hwnd, DRAG_ESCAPE, MOD_NOREPEAT, VK_ESCAPE as _) != 0
+            };
+            self.drag = Some(Drag::new(id, Rect { x, y, w, h }, point, esc));
+        }
+        let drag = self.drag.as_mut().unwrap();
+        let Some(from) = self.rows.iter().position(|v| *v == id) else {
+            return false;
+        };
+        let mut list = page(q, self.rows.len(), self.first, self.area, self.dpi);
+        let (mut zone, scroll) = pointer::landing(drag.bounds, point, self.dpi, &list, from);
+        let paged = drag.scroll_due(scroll, now);
+        if paged && let Some(down) = scroll {
+            self.first = Some(list.scroll(down));
+            list = page(q, self.rows.len(), self.first, self.area, self.dpi);
+            zone = pointer::landing(drag.bounds, point, self.dpi, &list, from).0;
+        }
+        let old = drag.hint.zone;
+        drag.hint.zone = zone;
+        let moved = point != drag.point;
+        drag.point = point;
+        let redraw = start || std::mem::discriminant(&zone) != std::mem::discriminant(&old);
+        if (moved || redraw) && !self.pane.tag(shot, q.blur, drag, self.dpi, redraw) {
+            return false;
+        }
+        if start || paged || old != zone {
+            self.paint(q);
+        }
+        true
+    }
+    fn tick(&mut self, q: &Stack, now: Instant) {
+        if self.drag.is_some() && !self.pointer.active() {
+            self.cancel_pointer();
+        }
+        if self.pointer.active() {
+            // Losing capture or missing the real up message is never a drop.
+            let held = unsafe {
+                let button = if GetSystemMetrics(SM_SWAPBUTTON) == 0 {
+                    VK_LBUTTON
+                } else {
+                    VK_RBUTTON
+                };
+                GetCapture() == self.hwnd && GetAsyncKeyState(button as i32) < 0
+            };
+            if held {
+                if let Some(drag) = &self.drag {
+                    let pt = drag.point;
+                    if self.track(q, pt, now) {
+                        return;
+                    }
+                } else {
+                    return;
+                }
+            }
+            self.cancel_pointer();
+        }
+        self.update(q, now, false);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1456,6 +1734,7 @@ mod preview {
 
     fn canvas(dpi: i32) -> Canvas {
         Canvas {
+            drag: None,
             rows: vec![],
             now: Instant::now(),
             first: None,
@@ -1743,6 +2022,34 @@ mod preview {
             .iter_mut()
             .for_each(|s| s.sent = Some(Instant::now()));
         assert_eq!(render(&q).view.size(), (104, 64));
+    }
+    #[test]
+    fn ordinary_deletion_keeps_a_clickable_hole_even_for_last_card() {
+        let mut q = shots(2);
+        let c = canvas(96);
+        let before = c.render(&q).unwrap();
+        let pos = |f: &Frame, b| f.hits.iter().find(|(_, cmd)| *cmd == b).unwrap().0;
+        q.drop_card(1, &[1, 2], DropZone::Delete);
+        let after = c.render(&q).unwrap();
+        assert_eq!(pos(&before, Button::Pick(1)), pos(&after, Button::Undo));
+        assert_eq!(pos(&before, Button::Pick(2)), pos(&after, Button::Pick(2)));
+        q.drop_card(2, &[1, 2], DropZone::Delete);
+        assert!(q.items.is_empty() && q.blocks_swap());
+        assert!(
+            c.render(&q)
+                .unwrap()
+                .hits
+                .iter()
+                .any(|(_, cmd)| *cmd == Button::Undo)
+        );
+        q.restore();
+        assert_eq!(q.items[0].id, 2);
+        q.drop_card(2, &[2], DropZone::Delete);
+        let t = q.undo.as_ref().unwrap().removed.unwrap();
+        q.expire(t + FADE - Duration::from_millis(1));
+        assert!(q.blocks_swap());
+        q.expire(t + FADE);
+        assert!(!q.visible(t + FADE));
     }
     #[test]
     fn organizer_navigation_cancellation_and_undo() {

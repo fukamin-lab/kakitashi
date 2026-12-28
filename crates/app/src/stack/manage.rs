@@ -185,6 +185,81 @@ impl App {
         }
     }
 }
+impl Stack {
+    pub(super) fn drop_card(&mut self, id: u64, rows: &[u64], zone: band::DropZone) {
+        let Some(from) = self
+            .items
+            .iter()
+            .position(|s| s.id == id && s.sent.is_none())
+        else {
+            return;
+        };
+        match zone {
+            band::DropZone::Delete => {
+                self.selected = from;
+                self.remove_selected();
+                if self.manage {
+                    self.focus = Some(band::Button::Undo);
+                }
+            }
+            band::DropZone::Insert { slot, .. } if slot <= rows.len() => {
+                // Empty slots and the undo button are not images.
+                let before = &rows[..slot];
+                let dest = before
+                    .iter()
+                    .filter(|&&v| v != id && self.items.iter().any(|s| s.id == v))
+                    .count();
+                if dest != from {
+                    let moved = self.items.remove(from);
+                    self.items.insert(dest, moved);
+                    self.newest_first = false;
+                }
+                self.selected = dest;
+                if !self.manage
+                    && let Some(d) = &mut self.undo
+                    && let Some(hole) = rows.iter().position(|&v| v == d.shot.id)
+                {
+                    d.index = rows[..hole]
+                        .iter()
+                        .filter(|&&v| v != id && self.items.iter().any(|s| s.id == v))
+                        .count()
+                        + usize::from(slot <= hole);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+#[cfg(test)]
+mod drop_tests {
+    use super::*;
+    use band::DropZone::*;
+    #[test]
+    fn reorder_around_gaps_and_undo_one_deletion() {
+        let mut q = Stack::default();
+        let t = Instant::now();
+        for i in 1..=5 {
+            q.add(vec![i], t);
+        }
+        let ids = |q: &Stack| q.items.iter().map(|s| s.id).collect::<Vec<_>>();
+        q.advance(1, t);
+        q.drop_card(2, &ids(&q), Delete);
+        assert_eq!(q.count(), 5);
+        q.drop_card(4, &ids(&q), Insert { slot: 0, line: 0 });
+        assert_eq!(ids(&q), [4, 1, 2, 3, 5]);
+        assert_eq!(q.next(), Some(0));
+        q.drop_card(1, &ids(&q), Delete);
+        q.drop_card(4, &[4, 1, 2, 77, 3, 5], Insert { slot: 6, line: 0 });
+        q.restore();
+        assert_eq!(ids(&q), [1, 2, 3, 5, 4]);
+        assert_eq!(q.items[1].sent, Some(t));
+        q.drop_card(1, &ids(&q), Delete);
+        q.drop_card(3, &ids(&q), Delete);
+        q.restore();
+        assert_eq!(ids(&q), [2, 3, 5, 4]);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -403,6 +403,83 @@ impl Pane {
             .is_some_and(|k| k.target == paste::Target::current())
     }
 }
+impl Pane {
+    pub(super) fn tag(
+        &mut self,
+        shot: &Shot,
+        blur: bool,
+        drag: &pointer::Drag,
+        dpi: i32,
+        redraw: bool,
+    ) -> bool {
+        use pointer::DropZone::*;
+        let d = |v| px(v, dpi);
+        let (label, border) = match drag.hint.zone {
+            Delete => ("離すと削除", DANGER),
+            Outside => ("離すと元のまま", BORDER),
+            _ => ("", BORDER),
+        };
+        let (w, h) = (d(104), d(if label.is_empty() { 66 } else { 88 }));
+        let at = drag.point;
+        let Some((area, _)) = work_area(at, false) else {
+            return false;
+        };
+        let x = (at.0 - d(118)).clamp(area.x, (area.x + area.w - w).max(area.x));
+        let y = (at.1 + d(12)).clamp(area.y, (area.y + area.h - h).max(area.y));
+        if self.hwnd.is_null() {
+            let Some(hwnd) = popup() else {
+                return false;
+            };
+            self.hwnd = hwnd;
+        }
+        if redraw || self.view.is_none() {
+            let Some(v) = Surface::new(w, h) else {
+                return false;
+            };
+            v.fill(Rect { x: 0, y: 0, w, h }, BASE);
+            if let Some(img) = shot.thumbnail() {
+                draw_image(
+                    &v,
+                    img,
+                    Rect {
+                        x: d(8),
+                        y: d(8),
+                        w: d(88),
+                        h: d(50),
+                    },
+                    blur,
+                    None,
+                );
+            }
+            if !label.is_empty() {
+                let font = Font::new(d(12));
+                let tw = v.measure(&font, label).0;
+                v.label(
+                    Point((w - tw) / 2, d(64)),
+                    &font,
+                    if border == DANGER { DANGER } else { INK },
+                    label,
+                );
+            }
+            frame(&v, Rect { x: 0, y: 0, w, h }, d(2), border);
+            present_popup(self.hwnd, &mut self.view, Box::new(v), Point(x, y));
+            self.visible()
+        } else {
+            unsafe {
+                SetWindowPos(
+                    self.hwnd,
+                    null_mut(),
+                    x,
+                    y,
+                    0,
+                    0,
+                    SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE,
+                ) != 0
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
