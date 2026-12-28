@@ -207,16 +207,13 @@ impl Pane {
     pub(super) fn selected(&self) -> Option<u64> {
         self.selection.map(|s| s.id)
     }
-    pub(super) fn select(&mut self, id: u64, center: i32, now: Instant, guard: Duration) {
-        if let Some(old) = self.selection
-            && old.id == id
-        {
-            if now.saturating_duration_since(old.clicked) > guard {
-                self.close();
-            }
+    // Pair detection is complete before this single-click action arrives.
+    pub(super) fn select(&mut self, id: u64, center: i32, now: Instant) {
+        let toggle = self.selected() == Some(id);
+        self.close();
+        if toggle {
             return;
         }
-        self.close();
         self.selection = Some(Selection {
             id,
             center,
@@ -470,15 +467,14 @@ mod tests {
         }
         stack.advance(2, t);
         let guard = Duration::from_millis(500);
-        pane.select(stack.items[2].id, 100, t, guard);
+        pane.select(stack.items[2].id, 100, t);
         let sel = pane.selection.unwrap();
         assert!(!sel.ready(t + Duration::from_millis(249)));
         assert!(sel.ready(t + Duration::from_millis(250)));
-        pane.select(3, 110, t + guard, guard);
         assert_eq!(pane.selected(), Some(3));
         assert_eq!(stack.next(), Some(0));
         assert_eq!(stack.items[2].sent, Some(t));
-        pane.select(3, 110, t + guard + Duration::from_millis(1), guard);
+        pane.select(3, 110, t + guard + Duration::from_millis(1));
         assert!(pane.selected().is_none());
     }
 }

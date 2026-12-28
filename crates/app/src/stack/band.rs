@@ -3,9 +3,12 @@
 use super::*;
 #[path = "pane.rs"]
 mod pane;
+#[path = "pointer.rs"]
+mod pointer;
 use crate::loupe::px;
 use kakitashi_doc::Rect;
 use kakitashi_platform::gfx::{Font, Surface};
+use pointer::{Pointer, Release};
 use windows_sys::Win32::{
     Foundation::{LPARAM, LRESULT, RECT, WPARAM},
     System::LibraryLoader::GetModuleHandleW,
@@ -77,18 +80,18 @@ pub(crate) enum Button {
 }
 struct Timing {
     active: Instant,
-    ignore_until: Instant,
+    opened: Option<u32>,
 }
 impl Timing {
     fn new(now: Instant) -> Self {
         Self {
             active: now,
-            ignore_until: now,
+            opened: None,
         }
     }
-    fn expand(&mut self, now: Instant, guard: Duration) {
+    fn expand(&mut self, now: Instant, event: u32) {
         self.active = now;
-        self.ignore_until = now + guard;
+        self.opened = Some(event);
     }
     fn compact(&mut self, now: Instant, was_small: bool, over: bool, q: &Stack) -> bool {
         if q.manage || q.confirm {
@@ -103,8 +106,12 @@ impl Timing {
         }
         now.saturating_duration_since(self.active) >= Duration::from_secs(5)
     }
-    fn accepts_down(&self, now: Instant) -> bool {
-        now >= self.ignore_until
+    fn accepts_down(&mut self, event: u32, guard: u32) -> bool {
+        if self.opened.is_some_and(|at| event.wrapping_sub(at) < guard) {
+            return false;
+        }
+        self.opened = None;
+        true
     }
 }
 
@@ -113,6 +120,7 @@ pub(crate) struct Band {
     pane: pane::Pane,
     view: Option<Box<Surface>>,
     hits: Vec<(Rect, Button)>,
+    pointer: Pointer<paste::Target>,
     pressed: Option<Button>,
     hover: Option<Button>,
     hovered_since: Instant,
@@ -320,6 +328,7 @@ impl Band {
             pane: Default::default(),
             view: None,
             hits: vec![],
+            pointer: Pointer::default(),
             pressed: None,
             hover: None,
             small: true,
@@ -341,6 +350,7 @@ impl Band {
         let pane_hidden = self.pane.close();
         self.small = true;
         self.rows.clear();
+        self.pointer.reset();
         self.pressed = None;
         self.hover = None;
         self.peek = None;
@@ -359,7 +369,7 @@ impl Band {
             .map(|(_, b)| *b)
     }
     pub(super) fn update(&mut self, q: &Stack, now: Instant, wake: bool) {
-        if wake {
+        if wake && !self.pointer.active() {
             self.pressed = None;
         }
         let mut pt = POINT::default();
@@ -398,7 +408,12 @@ impl Band {
             self.peek = None;
             self.first = None;
         }
-        let small = self.timing.compact(now, self.small, over, q);
+        let small = self
+            .timing
+            .compact(now, self.small, over || self.pointer.active(), q);
+        if small || q.manage || q.confirm || q.progress.is_some() {
+            self.pointer.reset();
+        }
         let rows = rows_for(q, &self.rows, !small && over && !q.manage && !q.confirm);
         let ages: Vec<_> = q.items.iter().map(|s| age(s.sent, now)).collect();
         let anchor = (q.items.len(), q.next(), q.manage.then_some(q.selected));
@@ -1080,6 +1095,7 @@ impl App {
             if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
                 return false;
             }
+            b.pointer.reset();
             if let Some(action) = b.pane.click(msg) {
                 let same = b.pane.same_target();
                 b.pane.close();
@@ -1127,6 +1143,10 @@ impl App {
             }
             return true;
         }
+        if msg.message == WM_MOUSEWHEEL {
+            b.pointer.reset();
+            b.pressed = None;
+        }
         if msg.message == WM_MOUSEWHEEL
             && !b.small
             && self.sender.pending() == 0
@@ -1140,26 +1160,66 @@ impl App {
             }
             return true;
         }
+        let screen = Point(msg.pt.x, msg.pt.y);
+        let limit = Point(px(8, b.dpi), px(8, b.dpi));
+        if msg.message == WM_MOUSEMOVE && b.pointer.active() {
+            b.pointer.motion(screen, limit);
+            return true;
+        }
         if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
             return false;
-        }
-        if self.sender.pending() > 0 {
-            b.pressed = None;
-            return true;
         }
         let hit = b.hit(Point(
             msg.lParam as i16 as i32,
             (msg.lParam >> 16) as i16 as i32,
         ));
+        let card = match hit {
+            Some(Button::Pick(id)) if !self.stack.manage && !self.stack.confirm && !b.small => {
+                Some(id)
+            }
+            _ => None,
+        };
+        let guard = unsafe { GetDoubleClickTime() };
         if msg.message == WM_LBUTTONDOWN {
+            b.pressed = None;
+            if !b.timing.accepts_down(msg.time, guard)
+                || (self.sender.pending() > 0 && (card.is_none() || self.stack.progress.is_some()))
+            {
+                b.pointer.reset();
+                return true;
+            }
+            if let Some(id) = card {
+                b.pointer
+                    .press(id, msg.time, screen, paste::Target::current(), guard);
+                if b.pointer.pairing() {
+                    b.pane.close();
+                    b.update(&self.stack, Instant::now(), true);
+                }
+                if b.pointer.active() {
+                    b.pressed = hit;
+                }
+                return true;
+            }
+            b.pointer.reset();
             if hit.is_none() && b.pane.selected().is_some() {
                 b.pane.close();
                 b.update(&self.stack, Instant::now(), true);
             }
-            b.pressed = hit.filter(|_| b.timing.accepts_down(Instant::now()));
+            b.pressed = hit;
             return true;
         }
-        if let Some(action) = b.pressed.take().filter(|a| Some(*a) == hit) {
+        if b.pointer.active() {
+            b.pressed = None;
+            b.pointer.motion(screen, limit);
+            let action = b.pointer.release(card, msg.time, paste::Target::current());
+            match action {
+                Release::Select(id) => self.stack_action(Button::Pick(id)),
+                Release::Paste(id, target) => self.queue_for_target(false, Some(id), Some(target)),
+                Release::Changed => self.host.flash("貼り付け先が変わったため止めました。"),
+                Release::NoTarget => self.host.flash("貼り付け先の入力欄を選んでください。"),
+                Release::Ignore => {}
+            }
+        } else if let Some(action) = b.pressed.take().filter(|a| Some(*a) == hit) {
             self.stack_action(action);
         }
         true
@@ -1174,12 +1234,7 @@ impl App {
                     self.stack.selected = i;
                 } else if let Some(b) = &mut self.band {
                     let center = b.row_center(Button::Pick(id));
-                    b.pane.select(
-                        id,
-                        center,
-                        Instant::now(),
-                        Duration::from_millis(unsafe { GetDoubleClickTime() }.into()),
-                    );
+                    b.pane.select(id, center, Instant::now());
                 }
             }
             Button::Manage => {
@@ -1248,10 +1303,8 @@ impl App {
                     && b.small
                 {
                     b.small = false;
-                    b.timing.expand(
-                        Instant::now(),
-                        Duration::from_millis(unsafe { GetDoubleClickTime() }.into()),
-                    );
+                    b.timing
+                        .expand(Instant::now(), unsafe { GetMessageTime() } as u32);
                 }
             }
         }
@@ -1375,11 +1428,10 @@ fn live_stack_band() {
         assert_ne!(GetWindowDisplayAffinity(b.hwnd, &mut attr), 0);
         assert_eq!(attr, WDA_EXCLUDEFROMCAPTURE);
         b.small = false;
-        b.timing.expand(Instant::now(), Duration::ZERO);
+        b.timing.expand(Instant::now(), 0);
         b.update(&q, Instant::now(), true);
         b.hover = None;
-        b.pane
-            .select(1, b.row_center(Button::Pick(1)), t, Duration::ZERO);
+        b.pane.select(1, b.row_center(Button::Pick(1)), t);
         b.update_pane(&q, t + Duration::from_millis(250));
         assert!(b.pane.visible());
         b.pane.check_window();
@@ -1579,14 +1631,34 @@ mod preview {
         assert!(timer.compact(t, true, true, &q));
         q.advance(0, t);
         assert!(timer.compact(t, true, false, &q));
-        timer.expand(t, Duration::from_millis(500));
-        assert!(!timer.accepts_down(t + Duration::from_millis(499)));
-        assert!(timer.accepts_down(t + Duration::from_millis(500)));
+        timer.expand(t, 100);
+        assert!(!timer.accepts_down(599, 500));
+        assert!(timer.accepts_down(600, 500));
         assert!(!timer.compact(t + Duration::from_secs(6), false, true, &q));
         assert!(!timer.compact(t + Duration::from_secs(10), false, false, &q));
         assert!(timer.compact(t + Duration::from_secs(11), false, false, &q));
         q.progress = Some((1, 2));
         assert!(timer.compact(t, false, true, &q));
+    }
+    #[test]
+    fn opening_click_guard_never_arms_a_hidden_card() {
+        let t = Instant::now();
+        let mut timer = Timing::new(t);
+        timer.expand(t, 100);
+        let mut p = Pointer::default();
+        for at in [220, 390, 610] {
+            if timer.accepts_down(at, 500) {
+                p.press(2, at, Point(0, 0), Some(1), 500);
+            }
+            assert_eq!(
+                p.release(Some(2), at + 1, Some(1)),
+                if at == 610 {
+                    Release::Select(2)
+                } else {
+                    Release::Ignore
+                }
+            );
+        }
     }
     #[test]
     fn monitor_follow_and_work_area_edges() {
@@ -1656,8 +1728,8 @@ mod preview {
         assert!(matches!(f.hits.as_slice(), [(_, Button::Expand)]));
         let mut timing = Timing::new(Instant::now());
         let now = Instant::now();
-        timing.expand(now, Duration::from_millis(500));
-        if timing.accepts_down(now + Duration::from_millis(100)) {
+        timing.expand(now, 0);
+        if timing.accepts_down(100, 500) {
             q.move_to_top(0);
         }
         assert!(q.items[0].sent.is_some());

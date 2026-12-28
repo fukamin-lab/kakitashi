@@ -281,6 +281,14 @@ impl App {
         self.enqueue_paste(all, None);
     }
     pub(super) fn enqueue_paste(&mut self, all: bool, specific: Option<u64>) {
+        self.queue_for_target(all, specific, None);
+    }
+    pub(super) fn queue_for_target(
+        &mut self,
+        all: bool,
+        specific: Option<u64>,
+        expected: Option<Target>,
+    ) {
         if self.stack.manage || self.stack.confirm {
             self.host.flash("整理を閉じてから貼ってください");
             return;
@@ -308,6 +316,11 @@ impl App {
             self.host.flash("貼り付け先の入力欄を選んでください。");
             return;
         };
+        if expected.is_some_and(|t| t != target) {
+            self.stop_paste();
+            self.host.flash("貼り付け先が変わったため止めました。");
+            return;
+        }
         if !self.sender.queue(target, &self.stack, all, specific) {
             self.interrupted();
             return;
