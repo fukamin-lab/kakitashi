@@ -175,14 +175,6 @@ impl Sender {
                 .is_none_or(|t| now.duration_since(t) >= SPACING)
     }
 }
-impl Stack {
-    fn advance(&mut self, i: usize, now: Instant) {
-        self.items[i].sent = true;
-        self.last = Some(now);
-        self.chosen = self.items[i + 1..].iter().find(|s| !s.sent).map(|s| s.id);
-    }
-}
-
 enum Outcome {
     Sent,
     Stop(&'static str),
@@ -424,7 +416,7 @@ mod tests {
         assert_eq!(s.pending, 1);
     }
     #[test]
-    fn ten_in_order_then_stop_and_repick() {
+    fn ten_in_order_then_expire() {
         let mut q = Stack::default();
         let t = Instant::now();
         for i in 0..10 {
@@ -435,9 +427,8 @@ mod tests {
             q.advance(i, t);
         }
         assert_eq!(q.next(), None);
-        assert!(!q.visible(t + GAP));
-        q.pick(3);
-        assert_eq!(q.next(), Some(3));
+        q.expire(t + FADE);
+        assert!(!q.visible(t + FADE));
     }
     #[test]
     fn paste_setting_is_separate_and_cannot_intercept_ordinary_paste() {

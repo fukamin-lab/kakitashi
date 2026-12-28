@@ -65,11 +65,11 @@ pub(super) fn arrange(
         }
         end
     };
-    let mut last = n - 1;
+    let mut last = n.saturating_sub(1);
     while last > 0 && fit(last - 1) == n {
         last -= 1;
     }
-    let focus = selected.or(next).unwrap_or(n - 1);
+    let focus = selected.or(next).unwrap_or(n.saturating_sub(1));
     let above = first
         .unwrap_or_else(|| {
             let mut start = focus;
@@ -133,9 +133,8 @@ mod tests {
                                     |start| arrange(&sent, next, selected, start, previous, h);
                                 let auto = page(None);
                                 assert!(
-                                    auto.rows
-                                        .iter()
-                                        .any(|r| r.index == selected.or(next).unwrap_or(n - 1))
+                                    auto.rows.iter().any(|r| r.index
+                                        == selected.or(next).unwrap_or(n.saturating_sub(1)))
                                 );
                                 let mut top = 0;
                                 loop {

@@ -11,8 +11,16 @@ pub(crate) type Receipt = Arc<OnceLock<kakitashi_store::history::Entry>>;
 
 pub(super) struct Deleted {
     pub index: usize,
-    shot: Shot,
-    chosen: Option<u64>,
+    pub(super) shot: Shot,
+    pub(super) removed: Option<Instant>,
+}
+impl Deleted {
+    pub(super) fn expired(&self, now: Instant) -> bool {
+        [self.removed, self.shot.sent]
+            .into_iter()
+            .flatten()
+            .any(|t| now.saturating_duration_since(t) >= FADE)
+    }
 }
 impl Stack {
     fn outstanding(&self) -> impl Iterator<Item = &Shot> {
@@ -20,55 +28,58 @@ impl Stack {
             .iter()
             .chain(&self.items)
             .chain(self.undo.iter().map(|d| &d.shot))
-            .filter(|s| !s.sent)
+            .filter(|s| s.sent.is_none())
     }
     pub(crate) fn blocks_swap(&self) -> bool {
-        (self.items.len() >= 2 || self.undo.is_some()) && self.outstanding().next().is_some()
+        self.exposed && self.outstanding().next().is_some()
     }
     pub(super) fn shift(&mut self, by: isize, move_shot: bool) {
+        if self.items.is_empty() {
+            return;
+        }
         let j = self
             .selected
             .saturating_add_signed(by)
             .min(self.items.len() - 1);
         if move_shot {
             self.items.swap(j, self.selected);
-            self.chosen = None;
         }
         self.selected = j;
     }
     pub(super) fn remove_selected(&mut self) {
-        if self.items.len() < 2 {
+        if self.selected >= self.items.len() {
             return;
         }
         let shot = self.items.remove(self.selected);
-        if self.manage {
-            self.undo = Some(Deleted {
-                index: self.selected,
-                shot,
-                chosen: self.chosen,
-            });
-        }
+        self.undo = Some(Deleted {
+            index: self.selected,
+            shot,
+            removed: (!self.manage).then(Instant::now),
+        });
         self.selected = self.selected.min(self.items.len().saturating_sub(1));
     }
     pub(super) fn restore(&mut self) {
         if let Some(d) = self.undo.take() {
             self.selected = d.index.min(self.items.len());
             self.items.insert(self.selected, d.shot);
-            self.chosen = d.chosen;
         }
     }
     pub(super) fn toggle_order(&mut self) {
-        let selected = self.items[self.selected].id;
+        let Some(selected) = self.items.get(self.selected).map(|s| s.id) else {
+            return;
+        };
         self.newest_first = !self.newest_first;
         self.items.sort_by_key(|s| s.id);
         if self.newest_first {
             self.items.reverse();
         }
         self.selected = self.items.iter().position(|s| s.id == selected).unwrap();
-        self.chosen = None;
     }
     pub(super) fn close_organizer(&mut self) {
         self.undo = None;
+        if self.count() == 0 {
+            self.exposed = false;
+        }
         self.manage = false;
         self.confirm = false;
         self.focus = None;
@@ -178,21 +189,21 @@ impl App {
 mod tests {
     use super::*;
     #[test]
-    fn undo_keeps_payload_id_sent_position_and_chosen_after_reordering() {
+    fn undo_preserves_payload_and_age_but_next_follows_order() {
         let mut s = Stack::default();
         let t = Instant::now();
         for i in 1..=4 {
             s.add(vec![i], t);
         }
         s.manage = true;
-        s.items[0].sent = true;
-        s.pick(2);
+        s.items[0].sent = Some(Instant::now());
+
         s.selected = 2;
         s.remove_selected();
         assert_eq!(s.outstanding().count(), 3);
         s.toggle_order();
         s.restore();
-        assert_eq!(s.next(), Some(2));
+        assert_eq!(s.next(), Some(0));
         assert_eq!(s.items[2].id, 3);
         assert_eq!(s.items[2].png, [3]);
         s.toggle_order();
@@ -203,7 +214,7 @@ mod tests {
         s.selected = 0;
         s.remove_selected();
         s.restore();
-        assert!(s.items[0].sent);
+        assert!(s.items[0].sent.is_some());
         s.remove_selected();
         s.remove_selected();
         s.restore();
@@ -211,23 +222,34 @@ mod tests {
         assert_eq!(s.items.len(), 3);
     }
     #[test]
-    fn one_left_keeps_the_organizer_and_pending_exit_until_close() {
+    fn last_deletion_is_restorable_and_blocks_swap_until_closed() {
         let t = Instant::now();
         let mut s = Stack::default();
         s.add(vec![1], t);
         s.add(vec![2], t);
-        s.items[1].sent = true;
         s.manage = true;
         s.remove_selected();
         s.remove_selected();
         s.expire(t + GAP);
-        assert!(s.visible(t + GAP) && s.blocks_swap());
+        assert!(s.items.is_empty() && s.visible(t) && s.blocks_swap());
         assert_eq!(s.outstanding().count(), 1);
         s.restore();
-        assert_eq!(s.next(), Some(0));
+        assert_eq!(s.items[0].png, [2]);
         s.remove_selected();
         s.close_organizer();
         assert!(!s.visible(t) && !s.blocks_swap() && s.undo.is_none());
+    }
+    #[test]
+    fn management_undo_and_strip_undo_have_distinct_lifetimes() {
+        let t = Instant::now();
+        let mut s = Stack::default();
+        s.add(vec![1], t);
+        s.add(vec![2], t);
+        s.remove_selected();
+        s.advance(0, t);
+        assert!(s.blocks_swap());
+        s.expire(Instant::now() + FADE);
+        assert!(!s.blocks_swap() && !s.visible(t));
     }
     #[test]
     fn management_preserves_payloads_and_distinguishes_exit_from_clear() {
@@ -242,7 +264,11 @@ mod tests {
         assert_eq!(s.items[0].png, [2]);
         s.remove_selected();
         assert_eq!(s.items[1].png, [3]);
-        s.items.iter_mut().for_each(|s| s.sent = true);
+        s.items
+            .iter_mut()
+            .for_each(|s| s.sent = Some(Instant::now()));
+        assert!(s.blocks_swap());
+        s.close_organizer();
         assert!(!s.blocks_swap());
         s.blur = true;
         s.clear();

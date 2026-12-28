@@ -132,7 +132,7 @@ impl Drop for Band {
 }
 fn page(q: &Stack, first: Option<usize>, area: Rect, dpi: i32) -> layout::Layout {
     layout::arrange(
-        &q.items.iter().map(|s| s.sent).collect::<Vec<_>>(),
+        &q.items.iter().map(|s| s.sent.is_some()).collect::<Vec<_>>(),
         q.next(),
         q.manage.then_some(q.selected),
         first,
@@ -408,9 +408,9 @@ impl Stack {
         if self.confirm {
             return vec![No, Yes];
         }
-        let mut cmds = vec![SetNext, Move(-1), Move(1)];
-        if self.items.len() > 1 {
-            cmds.push(Remove);
+        let mut cmds = vec![];
+        if !self.items.is_empty() {
+            cmds.extend([SetNext, Move(-1), Move(1), Remove]);
         }
         if self.undo.is_some() {
             cmds.push(Undo);
@@ -419,11 +419,15 @@ impl Stack {
         cmds
     }
     fn focused(&self) -> Button {
-        self.focus.unwrap_or(if self.confirm {
-            Button::No
-        } else {
-            Button::SetNext
-        })
+        self.focus
+            .filter(|b| self.controls().contains(b))
+            .unwrap_or(if self.confirm {
+                Button::No
+            } else if self.items.is_empty() {
+                Button::Close
+            } else {
+                Button::SetNext
+            })
     }
     fn organizer_key(&mut self, key: u16, ctrl: bool, shift: bool, repeat: bool) -> Option<Button> {
         use Button::*;
@@ -462,7 +466,7 @@ impl Stack {
                 self.shift(delta, ctrl && matches!(key, VK_UP | VK_DOWN));
                 Expand
             }
-            VK_DELETE if self.items.len() > 1 => Remove,
+            VK_DELETE if !self.items.is_empty() => Remove,
             VK_Z if ctrl && self.undo.is_some() => Undo,
             VK_N => Newest,
             VK_B => Blur,
@@ -487,7 +491,7 @@ impl Canvas {
     fn render(&self, q: &Stack, title: &str) -> Option<Frame> {
         let d = |n| px(n, self.dpi);
         let n = q.items.len();
-        if n < 2 && !(q.manage && q.undo.is_some()) {
+        if q.count() == 0 {
             return None;
         }
         let next = q.next();
@@ -618,7 +622,7 @@ impl Canvas {
         }
         let bar = card(32, 4);
         v.fill(bar, SEPARATOR);
-        let filled = bar.w * (n - q.remaining()) as i32 / n as i32;
+        let filled = bar.w * (n - q.remaining()) as i32 / n.max(1) as i32;
         if filled > 0 {
             v.fill(Rect { w: filled, ..bar }, NEXT);
         }
@@ -678,7 +682,7 @@ impl Canvas {
                     };
                     v.fill(slot, CARD);
                     image(i, slot);
-                } else if q.items[i].sent {
+                } else if q.items[i].sent.is_some() {
                     center(
                         Rect { w: d(40), ..r },
                         &small,
@@ -734,7 +738,7 @@ impl Canvas {
                     SEPARATOR,
                 );
                 let option = |r: Rect, cmd: Button, text: &str, key: &str| {
-                    let enabled = cmd != Button::Remove || n > 1;
+                    let enabled = cmd != Button::Remove || n > 0;
                     let primary = cmd == Button::SetNext;
                     let danger = matches!(cmd, Button::Yes | Button::Clear);
                     let over = enabled && self.hover == Some(cmd);
@@ -798,38 +802,40 @@ impl Canvas {
                         "",
                     );
                 } else {
-                    let i = q.selected;
-                    let suffix = if q.items[i].sent {
-                        "（貼り済み）"
-                    } else if next == Some(i) {
-                        "（次）"
-                    } else {
-                        ""
-                    };
-                    center(
-                        pane(8, 20),
-                        &head,
-                        INK,
-                        &format!("{} / {n} を選択{suffix}", i + 1),
-                    );
-                    let slot = pane(32, 104);
-                    v.fill(slot, CARD);
-                    image(i, slot);
-                    option(pane(144, 32), Button::SetNext, "次にする", "Enter");
-                    let row = pane(180, 32);
-                    let half = (row.w - d(4)) / 2;
-                    option(Rect { w: half, ..row }, Button::Move(-1), "↑ 前へ", "");
-                    option(
-                        Rect {
-                            x: row.x + row.w - half,
-                            w: half,
-                            ..row
-                        },
-                        Button::Move(1),
-                        "↓ 後へ",
-                        "",
-                    );
-                    option(pane(212, 32), Button::Remove, "1 枚を削除", "Del");
+                    if n > 0 {
+                        let i = q.selected;
+                        let suffix = if q.items[i].sent.is_some() {
+                            "（貼り済み）"
+                        } else if next == Some(i) {
+                            "（次）"
+                        } else {
+                            ""
+                        };
+                        center(
+                            pane(8, 20),
+                            &head,
+                            INK,
+                            &format!("{} / {n} を選択{suffix}", i + 1),
+                        );
+                        let slot = pane(32, 104);
+                        v.fill(slot, CARD);
+                        image(i, slot);
+                        option(pane(144, 32), Button::SetNext, "次にする", "Enter");
+                        let row = pane(180, 32);
+                        let half = (row.w - d(4)) / 2;
+                        option(Rect { w: half, ..row }, Button::Move(-1), "↑ 前へ", "");
+                        option(
+                            Rect {
+                                x: row.x + row.w - half,
+                                w: half,
+                                ..row
+                            },
+                            Button::Move(1),
+                            "↓ 後へ",
+                            "",
+                        );
+                        option(pane(212, 32), Button::Remove, "1 枚を削除", "Del");
+                    }
                     let y = if let Some(deleted) = &q.undo {
                         center(
                             pane(244, 20),
@@ -1021,8 +1027,7 @@ impl App {
     }
     fn stack_action(&mut self, action: Button) {
         match action {
-            Button::Pick(i) if self.stack.manage => self.stack.selected = i,
-            Button::Pick(i) => self.stack.pick(i),
+            Button::Pick(i) => self.stack.selected = i,
             Button::Manage => {
                 self.manage_stack();
                 return;
@@ -1033,7 +1038,7 @@ impl App {
             }
             Button::Move(delta) => self.stack.shift(delta, true),
             Button::SetNext => {
-                self.stack.pick(self.stack.selected);
+                self.stack.move_to_top(self.stack.selected);
                 self.dismiss_management();
                 return;
             }
@@ -1074,9 +1079,8 @@ impl App {
                 return;
             }
             Button::Restart => {
-                self.stack.chosen = None;
                 for shot in &mut self.stack.items {
-                    shot.sent = false;
+                    shot.sent = None;
                 }
             }
             Button::Page(down) => {
@@ -1086,7 +1090,7 @@ impl App {
             }
             Button::Expand => {}
         }
-        if self.stack.items.len() < 2 && self.stack.undo.is_none() {
+        if !self.stack.visible(Instant::now()) {
             self.stack.manage = false;
             self.sync_band();
             return;
@@ -1103,6 +1107,9 @@ impl App {
             self.stack.manage = !confirm;
             self.stack.confirm = confirm;
             self.stack.focus = None;
+            if let Some(d) = &mut self.stack.undo {
+                d.removed = None;
+            }
             self.stack.selected = self.stack.next().unwrap_or(0);
             unsafe {
                 SetWindowLongW(
@@ -1155,8 +1162,8 @@ mod tests {
         q.join();
         assert_eq!(q.items[0].png, [1]);
         assert_eq!(q.next(), Some(0));
-        q.pick(2);
-        assert_eq!(q.next(), Some(2));
+        q.selected = 2;
+        assert_eq!(q.next(), Some(0));
     }
 }
 
@@ -1275,7 +1282,9 @@ mod preview {
                 c.first = None;
             }
             if stage == 4 {
-                q.items.iter_mut().for_each(|s| s.sent = true);
+                q.items
+                    .iter_mut()
+                    .for_each(|s| s.sent = Some(Instant::now()));
             }
             let f = c.render(&q, "").unwrap();
             let (w, h) = f.view.size();
@@ -1320,7 +1329,7 @@ mod preview {
             c.hover = Some(Button::Pick(i));
             for click in [false, true] {
                 if click {
-                    q.pick(i);
+                    q.selected = i;
                 }
                 // Both moving to another card and clicking reset the hover clock.
                 c.peek = preview_index(c.hover, Duration::ZERO, true, c.peek.is_some());
@@ -1359,7 +1368,7 @@ mod preview {
                 if manage {
                     q.selected = i;
                 } else {
-                    q.pick(i);
+                    q.selected = i;
                     c.peek = Some(i);
                 }
                 assert_eq!(c.render(&q, "").unwrap().view.size(), size);
@@ -1407,8 +1416,8 @@ mod preview {
         let mut c = canvas(96);
         c.small = true;
         let mut q = shots(5);
-        q.items[0].sent = true;
-        q.pick(3);
+        q.items[0].sent = Some(Instant::now());
+        q.selected = 3;
         let render = |q: &Stack| c.render(q, "").unwrap();
         let f = render(&q);
         assert_eq!(f.view.size(), (104, 99));
@@ -1417,13 +1426,15 @@ mod preview {
         let now = Instant::now();
         timing.compact(now, true, true, true, false, Duration::from_millis(500));
         if timing.accepts_down(now + Duration::from_millis(100)) {
-            q.pick(0);
+            q.move_to_top(0);
         }
-        assert!(q.items[0].sent);
-        assert_eq!(q.next(), Some(3));
+        assert!(q.items[0].sent.is_some());
+        assert_eq!(q.next(), Some(1));
         q.blur = true;
         assert_ne!(f.view.pixels(), render(&q).view.pixels());
-        q.items.iter_mut().for_each(|s| s.sent = true);
+        q.items
+            .iter_mut()
+            .for_each(|s| s.sent = Some(Instant::now()));
         assert_eq!(render(&q).view.size(), (104, 64));
     }
     #[test]
@@ -1462,7 +1473,9 @@ mod preview {
     fn last_card_keeps_undo_reachable_at_every_scale() {
         let mut q = shots(2);
         q.manage = true;
-        q.items[1].sent = true;
+        q.remove_selected();
+        let last = canvas(96).render(&q, "").unwrap();
+        assert!(last.hits.iter().any(|(_, b)| *b == Button::Remove));
         q.remove_selected();
         for dpi in [96, 120, 144, 168, 192, 216] {
             let c = canvas(dpi);
@@ -1582,7 +1595,7 @@ mod preview {
                     _ => 5,
                 });
                 if !matches!(state, "two" | "five" | "join" | "waiting") {
-                    q.items[0].sent = true;
+                    q.items[0].sent = Some(Instant::now());
                 }
                 match state {
                     "join" => q.previous.push(q.items.pop().unwrap()),
@@ -1605,7 +1618,9 @@ mod preview {
                     }
                     "done" | "small-done" => {
                         c.small = state == "small-done";
-                        q.items.iter_mut().for_each(|s| s.sent = true)
+                        q.items
+                            .iter_mut()
+                            .for_each(|s| s.sent = Some(Instant::now()))
                     }
                     "peek" => c.peek = Some(1),
                     "target" => c.hover = Some(Button::All),
