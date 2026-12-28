@@ -291,7 +291,7 @@ impl Band {
         } else {
             None
         };
-        let busy = q.waiting > 0 || q.manage || q.confirm || q.progress.is_some();
+        let busy = !q.waiting.is_empty() || q.manage || q.confirm || q.progress.is_some();
         let small = self.timing.compact(
             now,
             self.small,
@@ -312,7 +312,7 @@ impl Band {
         let peek = preview_index(
             hover,
             now.saturating_duration_since(self.hovered_since),
-            !small && !q.manage && !q.confirm && q.progress.is_none() && q.waiting == 0,
+            !small && !q.manage && !q.confirm && q.progress.is_none() && q.waiting.is_empty(),
             self.peek.is_some(),
         );
         if !wake
@@ -639,10 +639,10 @@ impl Canvas {
             hits.borrow_mut()
                 .push((Rect { x: 0, y: 0, w, h }, Button::Expand));
         } else {
-            let caption = if let Some(done) = q.progress {
-                format!("貼付中 {done}/{n}")
-            } else if q.waiting > 0 {
-                format!("離すと {} 枚", q.waiting)
+            let caption = if let Some((done, total)) = q.progress {
+                format!("貼付中 {done}/{total}")
+            } else if !q.waiting.is_empty() {
+                format!("離すと {} 枚", q.waiting.len())
             } else if let Some(i) = next {
                 if i == 0 && q.remaining() == n {
                     format!("{n} 枚")
@@ -994,7 +994,7 @@ impl App {
         }
         if msg.message == WM_MOUSEWHEEL
             && !b.small
-            && self.sender.pending == 0
+            && self.sender.pending() == 0
             && !self.stack.confirm
         {
             b.wheel += (msg.wParam >> 16) as i16 as i32;
@@ -1008,7 +1008,7 @@ impl App {
         if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
             return false;
         }
-        if self.sender.pending > 0 {
+        if self.sender.pending() > 0 {
             b.pressed = None;
             return true;
         }
@@ -1599,8 +1599,8 @@ mod preview {
                 }
                 match state {
                     "join" => q.previous.push(q.items.pop().unwrap()),
-                    "waiting" => q.waiting = 20,
-                    "batch" => q.progress = Some(1),
+                    "waiting" => q.waiting = (1..=20).collect(),
+                    "batch" => q.progress = Some((1, 5)),
                     "undo" => {
                         q.manage = true;
                         q.selected = 2;

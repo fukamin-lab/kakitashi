@@ -398,7 +398,7 @@ impl App {
             self.action(action);
             return;
         }
-        if self.sender.pending > 0 {
+        if self.sender.pending() > 0 {
             self.stop_paste();
         }
         self.dismiss_management();
@@ -835,7 +835,7 @@ impl App {
         }
     }
     fn tray(&mut self, event: u32) -> bool {
-        if self.sender.pending > 0 && matches!(event, WM_LBUTTONUP | WM_RBUTTONUP) {
+        if self.sender.pending() > 0 && matches!(event, WM_LBUTTONUP | WM_RBUTTONUP) {
             self.stop_paste();
         }
         if self.session.is_some() {
@@ -1138,7 +1138,7 @@ impl App {
                                     || self.recording.is_some()
                                     || self.results.busy()
                                     || self.stack.blocks_swap()
-                                    || self.sender.pending > 0,
+                                    || self.sender.pending() > 0,
                             ) {
                                 break;
                             }
@@ -1195,7 +1195,7 @@ impl App {
                     DispatchMessageW(&msg);
                 }
             }
-            if self.sender.pending > 0 {
+            if self.sender.pending() > 0 {
                 self.stop_paste();
             }
             self.unbind_paste();

@@ -144,31 +144,59 @@ fn send() -> bool {
 pub(crate) struct Sender {
     key: Option<Hotkey>,
     target: Option<Target>,
-    pub(crate) pending: usize,
+    ids: std::collections::VecDeque<u64>,
+    total: usize,
     batch: bool,
     sent_at: Option<Instant>,
 }
 impl Sender {
-    fn queue(&mut self, target: Target, remaining: usize, all: bool) -> bool {
+    pub(crate) fn pending(&self) -> usize {
+        self.ids.len()
+    }
+    fn queue(&mut self, target: Target, stack: &Stack, all: bool, specific: Option<u64>) -> bool {
         if self.target.is_some_and(|old| old != target) {
             return false;
         }
+        if self.batch {
+            return true;
+        }
         self.target = Some(target);
         self.batch = all;
-        self.pending = if all {
-            remaining
-        } else {
-            (self.pending + 1).min(remaining)
-        };
-        true
+        for shot in &stack.items {
+            if specific.map_or(shot.sent.is_some(), |id| id != shot.id)
+                || self.ids.contains(&shot.id)
+            {
+                continue;
+            }
+            self.ids.push_back(shot.id);
+            self.total += 1;
+            if !all {
+                break;
+            }
+        }
+        !self.ids.is_empty()
+    }
+    fn progress(&self) -> (usize, usize) {
+        (self.total - self.pending(), self.total)
+    }
+    fn index(&self, stack: &Stack) -> Option<usize> {
+        let id = *self.ids.front()?;
+        stack.items.iter().position(|shot| shot.id == id)
+    }
+    fn sent(&mut self, stack: &mut Stack, i: usize, now: Instant) {
+        debug_assert_eq!(self.ids.front(), Some(&stack.items[i].id));
+        self.ids.pop_front();
+        stack.advance(i, now);
+        self.sent_at = Some(now);
     }
     fn reset(&mut self) {
         self.target = None;
-        self.pending = 0;
+        self.ids.clear();
+        self.total = 0;
         self.batch = false;
     }
     fn due(&self, now: Instant, held: bool) -> bool {
-        self.pending > 0
+        !self.ids.is_empty()
             && !held
             && self
                 .sent_at
@@ -231,10 +259,9 @@ impl App {
         }
     }
     fn interrupted(&mut self) {
-        let done = self.stack.items.len() - self.stack.remaining();
+        let (done, total) = self.sender.progress();
         self.stop_paste();
-        self.host
-            .flash(&format!("{done} / {} で止めました", self.stack.items.len()));
+        self.host.flash(&format!("{done} / {total} で止めました"));
     }
     pub(crate) fn stop_paste(&mut self) {
         unsafe {
@@ -247,10 +274,13 @@ impl App {
         }
         self.sender.reset();
         self.stack.progress = None;
-        self.stack.waiting = 0;
+        self.stack.waiting.clear();
         self.redraw_stack();
     }
     pub(super) fn request_paste(&mut self, all: bool) {
+        self.enqueue_paste(all, None);
+    }
+    pub(super) fn enqueue_paste(&mut self, all: bool, specific: Option<u64>) {
         if self.stack.manage || self.stack.confirm {
             self.host.flash("整理を閉じてから貼ってください");
             return;
@@ -262,8 +292,10 @@ impl App {
         if self.session.is_some() || self.recording.is_some() {
             return;
         }
-        let n = self.stack.remaining();
-        if n == 0 {
+        if specific.is_some_and(|id| !self.stack.items.iter().any(|s| s.id == id)) {
+            return;
+        }
+        if specific.is_none() && self.stack.remaining() == 0 {
             self.host.flash(if self.stack.items.is_empty() {
                 "貼る画像がありません。撮影してコピーすると、ここにたまります"
             } else {
@@ -276,7 +308,7 @@ impl App {
             self.host.flash("貼り付け先の入力欄を選んでください。");
             return;
         };
-        if !self.sender.queue(target, n, all) {
+        if !self.sender.queue(target, &self.stack, all, specific) {
             self.interrupted();
             return;
         }
@@ -288,10 +320,9 @@ impl App {
                     .flash("Esc を使えないため連続貼り付けを開始できません。");
                 return;
             }
-            self.stack.progress = Some(self.stack.items.len() - n);
-        } else {
-            self.stack.waiting = self.sender.pending;
+            self.stack.progress = Some(self.sender.progress());
         }
+        self.stack.waiting = self.sender.ids.iter().copied().collect();
         self.stack.anchor = target.anchor();
         if unsafe { SetTimer(self.host.owner, STEP, 25, None) } == 0 {
             self.stop_paste();
@@ -312,8 +343,8 @@ impl App {
         if !self.sender.due(Instant::now(), held(key)) {
             return;
         }
-        let Some(i) = self.stack.next() else {
-            self.stop_paste();
+        let Some(i) = self.sender.index(&self.stack) else {
+            self.interrupted();
             return;
         };
         let conflict = self.binding
@@ -330,18 +361,16 @@ impl App {
             }
         }
         let now = Instant::now();
-        self.stack.advance(i, now);
-        self.sender.sent_at = Some(now);
-        self.sender.pending -= 1;
+        self.sender.sent(&mut self.stack, i, now);
         if self.sender.batch {
-            self.stack.progress = Some(self.stack.items.len() - self.stack.remaining());
+            self.stack.progress = Some(self.sender.progress());
         }
-        self.stack.waiting = 0;
-        if self.sender.pending == 0 {
+        self.stack.waiting = self.sender.ids.iter().copied().collect();
+        if self.sender.pending() == 0 {
+            let total = self.sender.total;
             self.stop_paste();
-            if self.stack.remaining() == 0 && self.stack.items.len() > 1 {
-                self.host
-                    .flash(&format!("{} 枚貼り終わりました", self.stack.items.len()));
+            if self.stack.remaining() == 0 && total > 1 {
+                self.host.flash(&format!("{total} 枚貼り終わりました"));
             }
         } else {
             self.redraw_stack();
@@ -369,7 +398,7 @@ mod tests {
     fn release_and_spacing_gate_each_send() {
         let t = Instant::now();
         let s = Sender {
-            pending: 3,
+            ids: [1, 2, 3].into(),
             sent_at: Some(t),
             ..Default::default()
         };
@@ -401,19 +430,75 @@ mod tests {
         };
         let b = Target { pid: 5, ..a };
         let mut s = Sender::default();
-        assert!(s.queue(a, q.remaining(), true));
+        assert!(s.queue(a, &q, true, None));
         for i in 0..3 {
             q.advance(i, t);
         }
-        assert!(!s.queue(b, q.remaining(), true));
+        assert!(!s.queue(b, &q, true, None));
         s.reset();
-        assert_eq!(s.pending, 0);
+        assert_eq!(s.pending(), 0);
         assert_eq!(q.next(), Some(3));
-        assert!(s.queue(b, q.remaining(), true));
-        assert_eq!(s.pending, 2);
+        assert!(s.queue(b, &q, true, None));
+        assert_eq!(s.pending(), 2);
         s.reset();
-        assert!(s.queue(b, q.remaining(), false));
-        assert_eq!(s.pending, 1);
+        assert!(s.queue(b, &q, false, None));
+        assert_eq!(s.pending(), 1);
+    }
+    #[test]
+    fn explicit_queue_is_fifo_deduplicated_and_restarts_only_on_success() {
+        let mut q = Stack::default();
+        let t = Instant::now();
+        for i in 0..4 {
+            q.add(vec![i], t);
+        }
+        let a = Target {
+            window: null_mut(),
+            focus: null_mut(),
+            pid: 4,
+        };
+        let mut s = Sender::default();
+        for id in [3, 3, 2, 4] {
+            assert!(s.queue(a, &q, false, Some(id)));
+        }
+        assert_eq!(s.ids, [3, 2, 4]);
+        assert_eq!(s.progress(), (0, 3));
+        for id in [3, 2, 4] {
+            let i = s.index(&q).unwrap();
+            assert_eq!(q.items[i].id, id);
+            s.sent(&mut q, i, t);
+        }
+        assert_eq!(q.next(), Some(0));
+        s.reset();
+        assert!(s.queue(a, &q, false, Some(3)));
+        assert_eq!(q.items[2].sent, Some(t));
+        s.sent(&mut q, 2, t + SPACING);
+        q.expire(t + FADE);
+        assert_eq!(q.items[1].id, 3);
+        assert_eq!(q.next(), Some(0));
+    }
+    #[test]
+    fn batch_progress_survives_expiring_front_rows() {
+        let t = Instant::now();
+        let mut q = Stack::default();
+        for i in 0..20 {
+            q.add(vec![i], t);
+        }
+        let a = Target {
+            window: null_mut(),
+            focus: null_mut(),
+            pid: 4,
+        };
+        let mut s = Sender::default();
+        assert!(s.queue(a, &q, true, None));
+        for j in 0..20 {
+            let now = t + Duration::from_millis(j * 600);
+            q.expire(now);
+            let i = s.index(&q).unwrap();
+            assert_eq!(q.items[i].id, j + 1);
+            s.sent(&mut q, i, now);
+            assert_eq!(s.progress(), (j as usize + 1, 20));
+        }
+        assert!(q.count() < 20);
     }
     #[test]
     fn ten_in_order_then_expire() {
@@ -483,7 +568,7 @@ fn paste_into_test_page() {
     };
     assert!(!owner.is_null());
     let mut s = Sender {
-        pending: 10,
+        ids: (1..=10).collect(),
         ..Default::default()
     };
     let mut q = Stack::default();
@@ -516,7 +601,7 @@ fn paste_into_test_page() {
             println!("interval={:?}", now.duration_since(last));
         }
         s.sent_at = Some(now);
-        s.pending -= 1;
+        s.ids.pop_front();
         q.advance(i, now);
     }
     unsafe {

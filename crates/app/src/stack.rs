@@ -29,8 +29,8 @@ pub(super) struct Stack {
     serial: u64,
     pub(super) anchor: Point,
     exposed: bool,
-    waiting: usize,
-    progress: Option<usize>,
+    waiting: Vec<u64>,
+    progress: Option<(usize, usize)>,
     blur: bool,
     selected: usize,
     manage: bool,
@@ -79,9 +79,9 @@ impl Stack {
         let selected = self.items.get(self.selected).map(|s| s.id);
         let mut index = 0;
         self.items.retain(|s| {
-            let keep = s
-                .sent
-                .is_none_or(|t| now.saturating_duration_since(t) < FADE);
+            let keep = self.waiting.contains(&s.id)
+                || s.sent
+                    .is_none_or(|t| now.saturating_duration_since(t) < FADE);
             if !keep
                 && let Some(d) = &mut self.undo
                 && d.index > index
