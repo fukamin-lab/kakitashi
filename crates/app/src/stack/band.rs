@@ -5,7 +5,7 @@ use crate::loupe::px;
 use kakitashi_doc::Rect;
 use kakitashi_platform::gfx::{Font, Surface};
 use windows_sys::Win32::{
-    Foundation::{LPARAM, LRESULT, WPARAM},
+    Foundation::{LPARAM, LRESULT, RECT, WPARAM},
     System::LibraryLoader::GetModuleHandleW,
     UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
 };
@@ -52,6 +52,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(Debug))]
 pub(crate) enum Button {
     Pick(usize),
     All,
@@ -138,11 +139,32 @@ fn page(q: &Stack, first: Option<usize>, area: Rect, dpi: i32) -> layout::Layout
         area.h * 96 / dpi,
     )
 }
-fn preview_index(hover: Option<Button>, elapsed: Duration, allowed: bool) -> Option<usize> {
+// The dwell delay opens the preview. Switching its contents must not collapse it.
+fn preview_index(
+    hover: Option<Button>,
+    elapsed: Duration,
+    allowed: bool,
+    open: bool,
+) -> Option<usize> {
     match hover {
-        Some(Button::Pick(i)) if allowed && elapsed >= Duration::from_millis(300) => Some(i),
+        Some(Button::Pick(i)) if allowed && (open || elapsed >= Duration::from_millis(300)) => {
+            Some(i)
+        }
         _ => None,
     }
+}
+// Keep the last image across the narrow gaps between cards, for hover only.
+fn gap_hover(hits: &[(Rect, Button)], p: Point, peek: Option<usize>) -> Option<Button> {
+    let i = peek?;
+    let mut cards = hits.iter().filter(|(_, b)| matches!(b, Button::Pick(_)));
+    let first = cards.next()?.0;
+    let last = cards.next_back()?.0;
+    Rect {
+        h: last.y + last.h - first.y,
+        ..first
+    }
+    .contains(p)
+    .then_some(Button::Pick(i))
 }
 fn work_area(anchor: Point, organizing: bool) -> Option<(Rect, i32)> {
     unsafe {
@@ -263,7 +285,8 @@ impl Band {
                 && ScreenToClient(self.hwnd, &mut pt) != 0
         };
         let hover = if over {
-            self.hit(Point(pt.x, pt.y))
+            let p = Point(pt.x, pt.y);
+            self.hit(p).or_else(|| gap_hover(&self.hits, p, self.peek))
         } else {
             None
         };
@@ -289,6 +312,7 @@ impl Band {
             hover,
             now.saturating_duration_since(self.hovered_since),
             !small && !q.manage && !q.confirm && q.progress.is_none() && q.waiting == 0,
+            self.peek.is_some(),
         );
         if !wake
             && self.anchor == anchor
@@ -338,15 +362,29 @@ impl Band {
                 v.as_ref() as *const Surface as isize,
             );
             self.view = Some(v);
-            SetWindowPos(
-                self.hwnd,
-                HWND_TOPMOST,
-                self.area.x + self.area.w - w,
-                self.area.y + (self.area.h - h) / 2,
-                w,
-                h,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
-            );
+            let x = self.area.x + self.area.w - w;
+            let y = self.area.y + (self.area.h - h) / 2;
+            let visible = IsWindowVisible(self.hwnd) != 0;
+            let mut r = RECT::default();
+            if !visible
+                || GetWindowRect(self.hwnd, &mut r) == 0
+                || (r.left, r.top, r.right, r.bottom) != (x, y, x + w, y + h)
+            {
+                SetWindowPos(
+                    self.hwnd,
+                    HWND_TOPMOST,
+                    x,
+                    y,
+                    w,
+                    h,
+                    SWP_NOACTIVATE
+                        | if visible {
+                            SWP_NOZORDER
+                        } else {
+                            SWP_SHOWWINDOW
+                        },
+                );
+            }
             InvalidateRect(self.hwnd, null_mut(), 0);
         }
     }
@@ -463,6 +501,9 @@ impl Canvas {
         let w = left + d(104);
         let h = if self.small {
             d(if next.is_some() { 99 } else { 64 })
+        } else if list.above > 0 || list.below > 0 {
+            // Different pages fit different numbers of cards. Keep the band anchored.
+            d(640).min(self.area.h)
         } else {
             d(list.height.max(if q.confirm {
                 180
@@ -1267,14 +1308,79 @@ mod preview {
         }
     }
     #[test]
+    fn switching_cards_keeps_the_open_preview_in_place() {
+        let mut q = shots(5);
+        let mut c = canvas(96);
+        c.peek = Some(0);
+        let initial = c.render(&q, "").unwrap();
+        let size = initial.view.size();
+        assert_eq!(size.0, 306);
+        for i in [1, 3, 0] {
+            c.hover = Some(Button::Pick(i));
+            for click in [false, true] {
+                if click {
+                    q.pick(i);
+                }
+                // Both moving to another card and clicking reset the hover clock.
+                c.peek = preview_index(c.hover, Duration::ZERO, true, c.peek.is_some());
+                assert_eq!(c.render(&q, "").unwrap().view.size(), size);
+                assert_eq!(c.peek, Some(i));
+            }
+        }
+    }
+    #[test]
+    fn gaps_keep_only_an_existing_preview_and_are_not_click_targets() {
+        let mut c = canvas(120);
+        c.peek = Some(0);
+        let f = c.render(&shots(5), "").unwrap();
+        let r = f
+            .hits
+            .iter()
+            .find(|(_, b)| *b == Button::Pick(0))
+            .unwrap()
+            .0;
+        let gap = Point(r.x, r.y + r.h + 1);
+        assert!(!f.hits.iter().any(|(rect, _)| rect.contains(gap)));
+        assert_eq!(gap_hover(&f.hits, gap, c.peek), Some(Button::Pick(0)));
+        assert_eq!(gap_hover(&f.hits, gap, None), None);
+        assert_eq!(gap_hover(&f.hits, Point(r.x, r.y - 1), c.peek), None);
+        assert_eq!(gap_hover(&f.hits, Point(r.x - 1, gap.1), c.peek), None);
+    }
+    #[test]
+    fn paged_strip_and_organizer_keep_their_bounds_when_picking() {
+        let mut q = shots(12);
+        let mut c = canvas(120);
+        for manage in [false, true] {
+            q.manage = manage;
+            c.peek = (!manage).then_some(0);
+            let size = c.render(&q, "").unwrap().view.size();
+            for i in [5, 8, 11, 0] {
+                if manage {
+                    q.selected = i;
+                } else {
+                    q.pick(i);
+                    c.peek = Some(i);
+                }
+                assert_eq!(c.render(&q, "").unwrap().view.size(), size);
+            }
+        }
+    }
+    #[test]
     fn preview_delay_and_batch_suppression() {
         let item = Some(Button::Pick(0));
-        assert_eq!(preview_index(item, Duration::from_millis(299), true), None);
         assert_eq!(
-            preview_index(item, Duration::from_millis(300), true),
+            preview_index(item, Duration::from_millis(299), true, false),
+            None
+        );
+        assert_eq!(
+            preview_index(item, Duration::from_millis(300), true, false),
             Some(0)
         );
-        assert_eq!(preview_index(item, Duration::from_secs(4), false), None);
+        assert_eq!(
+            preview_index(item, Duration::from_secs(4), false, true),
+            None
+        );
+        assert_eq!(preview_index(None, Duration::ZERO, true, true), None);
     }
     #[test]
     fn compact_timing_and_double_click_guard() {
