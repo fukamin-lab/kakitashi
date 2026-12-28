@@ -20,13 +20,13 @@ const STEP: usize = 73;
 const SPACING: Duration = Duration::from_millis(500);
 const MANUAL: &str = "この窓には自動で貼れません。Ctrl+V で貼ってください";
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct Target {
+pub(super) struct Target {
     window: HWND,
     focus: HWND,
     pid: u32,
 }
 impl Target {
-    fn current() -> Option<Self> {
+    pub(super) fn current() -> Option<Self> {
         unsafe {
             // A locked or secure desktop must not receive any queued input.
             let mut interactive = 0i32;

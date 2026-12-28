@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! No child controls: even a click leaves the destination's keyboard focus alone.
 use super::*;
+#[path = "pane.rs"]
+mod pane;
 use crate::loupe::px;
 use kakitashi_doc::Rect;
 use kakitashi_platform::gfx::{Font, Surface};
@@ -108,6 +110,7 @@ impl Timing {
 
 pub(crate) struct Band {
     hwnd: HWND,
+    pane: pane::Pane,
     view: Option<Box<Surface>>,
     hits: Vec<(Rect, Button)>,
     pressed: Option<Button>,
@@ -274,61 +277,68 @@ fn work_area(anchor: Point, organizing: bool) -> Option<(Rect, i32)> {
         Some((area, dpi))
     }
 }
+fn popup() -> Option<HWND> {
+    unsafe {
+        let name = wide("Kakitashi.Stack");
+        let module = GetModuleHandleW(null_mut());
+        RegisterClassW(&WNDCLASSW {
+            lpfnWndProc: Some(proc),
+            hInstance: module,
+            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
+            lpszClassName: name.as_ptr(),
+            ..Default::default()
+        });
+        let h = CreateWindowExW(
+            WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+            name.as_ptr(),
+            name.as_ptr(),
+            WS_POPUP,
+            0,
+            0,
+            0,
+            0,
+            null_mut(),
+            null_mut(),
+            module,
+            null_mut(),
+        );
+        if h.is_null() {
+            return None;
+        }
+        if SetWindowDisplayAffinity(h, WDA_EXCLUDEFROMCAPTURE) == 0 {
+            DestroyWindow(h);
+            return None;
+        }
+        Some(h)
+    }
+}
 impl Band {
     fn new() -> Option<Self> {
-        unsafe {
-            let name = wide("Kakitashi.Stack");
-            let module = GetModuleHandleW(null_mut());
-            RegisterClassW(&WNDCLASSW {
-                lpfnWndProc: Some(proc),
-                hInstance: module,
-                hCursor: LoadCursorW(null_mut(), IDC_ARROW),
-                lpszClassName: name.as_ptr(),
-                ..Default::default()
-            });
-            let h = CreateWindowExW(
-                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-                name.as_ptr(),
-                name.as_ptr(),
-                WS_POPUP,
-                0,
-                0,
-                0,
-                0,
-                null_mut(),
-                null_mut(),
-                module,
-                null_mut(),
-            );
-            if h.is_null() {
-                return None;
-            }
-            if SetWindowDisplayAffinity(h, WDA_EXCLUDEFROMCAPTURE) == 0 {
-                DestroyWindow(h);
-                return None;
-            }
-            Some(Self {
-                hwnd: h,
-                view: None,
-                hits: vec![],
-                pressed: None,
-                hover: None,
-                small: true,
-                rows: vec![],
-                ages: vec![],
-                monitor: Follow::default(),
-                hovered_since: Instant::now(),
-                peek: None,
-                first: None,
-                anchor: (0, None, None),
-                wheel: 0,
-                timing: Timing::new(Instant::now()),
-                area: Rect::default(),
-                dpi: 0,
-            })
-        }
+        let h = popup()?;
+        Some(Self {
+            hwnd: h,
+            pane: Default::default(),
+            view: None,
+            hits: vec![],
+            pressed: None,
+            hover: None,
+            small: true,
+            rows: vec![],
+            ages: vec![],
+            monitor: Follow::default(),
+            hovered_since: Instant::now(),
+            peek: None,
+            first: None,
+            anchor: (0, None, None),
+            wheel: 0,
+            timing: Timing::new(Instant::now()),
+            area: Rect::default(),
+            dpi: 0,
+        })
     }
     pub(crate) fn hide(&mut self) -> bool {
+        let was_visible = unsafe { IsWindowVisible(self.hwnd) != 0 } || self.pane.visible();
+        let pane_hidden = self.pane.close();
         self.small = true;
         self.rows.clear();
         self.pressed = None;
@@ -336,11 +346,10 @@ impl Band {
         self.peek = None;
         self.first = None;
         unsafe {
-            if IsWindowVisible(self.hwnd) == 0 {
-                return true;
+            if IsWindowVisible(self.hwnd) != 0 {
+                ShowWindow(self.hwnd, SW_HIDE);
             }
-            ShowWindow(self.hwnd, SW_HIDE);
-            IsWindowVisible(self.hwnd) == 0 && DwmFlush() >= 0
+            pane_hidden && IsWindowVisible(self.hwnd) == 0 && (!was_visible || DwmFlush() >= 0)
         }
     }
     fn hit(&self, p: Point) -> Option<Button> {
@@ -365,6 +374,7 @@ impl Band {
         } else {
             None
         };
+        let over = over || self.pane.over();
         let locked = over
             || self.pressed.is_some()
             || !q.waiting.is_empty()
@@ -374,9 +384,8 @@ impl Band {
         if locked {
             self.monitor.sample(None);
         }
-        if !wake && !locked && self.monitor.sample(foreground_monitor()) {
-            self.peek = None;
-            self.first = None;
+        if !wake && !locked {
+            self.monitor.sample(foreground_monitor());
         }
         let Some((area, dpi)) = work_area(
             self.monitor.current.unwrap_or(q.anchor),
@@ -384,6 +393,11 @@ impl Band {
         ) else {
             return;
         };
+        if area != self.area || dpi != self.dpi {
+            self.pane.close();
+            self.peek = None;
+            self.first = None;
+        }
         let small = self.timing.compact(now, self.small, over, q);
         let rows = rows_for(q, &self.rows, !small && over && !q.manage && !q.confirm);
         let ages: Vec<_> = q.items.iter().map(|s| age(s.sent, now)).collect();
@@ -396,10 +410,27 @@ impl Band {
         if wake || self.hover != hover || self.anchor != anchor {
             self.hovered_since = now;
         }
+        if small
+            || q.manage
+            || q.confirm
+            || !q.waiting.is_empty()
+            || self
+                .pane
+                .selected()
+                .is_some_and(|id| !q.items.iter().any(|s| s.id == id))
+        {
+            self.pane.close();
+        }
         let peek = preview_index(
             hover,
             now.saturating_duration_since(self.hovered_since),
-            !small && !q.manage && !q.confirm && q.progress.is_none() && q.waiting.is_empty(),
+            !small
+                && !q.manage
+                && !q.confirm
+                && q.progress.is_none()
+                && q.waiting.is_empty()
+                && self.pressed.is_none()
+                && self.pane.selected().is_none(),
             self.peek.is_some(),
         );
         if !wake
@@ -408,10 +439,10 @@ impl Band {
             && self.anchor == anchor
             && self.peek == peek
             && self.first == first
-            && hover != Some(Button::All)
             && (self.area, self.dpi, self.hover, self.small) == (area, dpi, hover, small)
             && unsafe { IsWindowVisible(self.hwnd) != 0 }
         {
+            self.update_pane(q, now);
             return;
         }
         self.rows = rows;
@@ -424,62 +455,95 @@ impl Band {
         self.hover = hover;
         self.small = small;
         self.paint(q);
+        self.update_pane(q, now);
     }
     fn paint(&mut self, q: &Stack) {
-        let mut buf = [0u16; 256];
-        let len = if self.hover == Some(Button::All) {
-            unsafe { GetWindowTextW(GetForegroundWindow(), buf.as_mut_ptr(), 256) as usize }
-        } else {
-            0
-        };
         let canvas = Canvas {
             first: self.first,
             rows: self.rows.clone(),
             now: Instant::now(),
-            peek: self.peek,
+            selected: self.pane.selected(),
             dpi: self.dpi,
             area: self.area,
             hover: self.hover,
             small: self.small,
         };
-        let Some(Frame { view: v, hits }) =
-            canvas.render(q, &String::from_utf16_lossy(&buf[..len]))
-        else {
+        let Some(Frame { view: v, hits }) = canvas.render(q) else {
             return;
         };
-        let (w, h) = v.size();
         self.hits = hits;
-        unsafe {
-            SetWindowLongPtrW(
-                self.hwnd,
-                GWLP_USERDATA,
-                v.as_ref() as *const Surface as isize,
+        let (w, h) = v.size();
+        present_popup(self.hwnd, &mut self.view, v, position(self.area, w, h));
+    }
+}
+fn present_popup(hwnd: HWND, view: &mut Option<Box<Surface>>, v: Box<Surface>, Point(x, y): Point) {
+    let (w, h) = v.size();
+    unsafe {
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, v.as_ref() as *const Surface as isize);
+        *view = Some(v);
+
+        let visible = IsWindowVisible(hwnd) != 0;
+        let mut r = RECT::default();
+        if !visible
+            || GetWindowRect(hwnd, &mut r) == 0
+            || (r.left, r.top, r.right, r.bottom) != (x, y, x + w, y + h)
+        {
+            SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                x,
+                y,
+                w,
+                h,
+                SWP_NOACTIVATE
+                    | if visible {
+                        SWP_NOZORDER
+                    } else {
+                        SWP_SHOWWINDOW
+                    },
             );
-            self.view = Some(v);
-            let Point(x, y) = position(self.area, w, h);
-            let visible = IsWindowVisible(self.hwnd) != 0;
-            let mut r = RECT::default();
-            if !visible
-                || GetWindowRect(self.hwnd, &mut r) == 0
-                || (r.left, r.top, r.right, r.bottom) != (x, y, x + w, y + h)
-            {
-                SetWindowPos(
-                    self.hwnd,
-                    HWND_TOPMOST,
-                    x,
-                    y,
-                    w,
-                    h,
-                    SWP_NOACTIVATE
-                        | if visible {
-                            SWP_NOZORDER
-                        } else {
-                            SWP_SHOWWINDOW
-                        },
-                );
-            }
-            InvalidateRect(self.hwnd, null_mut(), 0);
         }
+        InvalidateRect(hwnd, null_mut(), 0);
+    }
+}
+fn draw_image(v: &Surface, img: &Image, r: Rect, blur: bool, fade: Option<u8>) {
+    if blur {
+        let mut tiny = img.fit(7, 5);
+        dim(&mut tiny, fade);
+        let zoom = (r.w / tiny.w).min(r.h / tiny.h).max(1);
+        if let Some(s) = Surface::new(tiny.w, tiny.h) {
+            s.load(&tiny.pixels);
+            v.magnify(
+                &s,
+                Point(
+                    r.x + (r.w - zoom * tiny.w) / 2,
+                    r.y + (r.h - zoom * tiny.h) / 2,
+                ),
+                Rect {
+                    x: 0,
+                    y: 0,
+                    w: tiny.w,
+                    h: tiny.h,
+                },
+                zoom,
+            );
+        }
+        return;
+    }
+    let mut fitted = img.fit(r.w, r.h);
+    dim(&mut fitted, fade);
+    if let Some(s) = Surface::new(fitted.w, fitted.h) {
+        s.load(&fitted.pixels);
+        v.copy(
+            &s,
+            Point(r.x + (r.w - fitted.w) / 2, r.y + (r.h - fitted.h) / 2),
+            Rect {
+                x: 0,
+                y: 0,
+                w: fitted.w,
+                h: fitted.h,
+            },
+        );
     }
 }
 fn dim(img: &mut Image, age: Option<u8>) {
@@ -585,14 +649,14 @@ struct Canvas {
     rows: Vec<u64>,
     now: Instant,
     first: Option<usize>,
-    peek: Option<u64>,
+    selected: Option<u64>,
     dpi: i32,
     area: Rect,
     hover: Option<Button>,
     small: bool,
 }
 impl Canvas {
-    fn render(&self, q: &Stack, title: &str) -> Option<Frame> {
+    fn render(&self, q: &Stack) -> Option<Frame> {
         let d = |n| px(n, self.dpi);
         let n = q.items.len();
         if q.count() == 0 {
@@ -601,13 +665,7 @@ impl Canvas {
         let next = q.next();
         let rows = rows_for(q, &self.rows, true);
         let list = page(q, rows.len(), self.first, self.area, self.dpi);
-        let peek = self.peek;
-        let tip = self.hover == Some(Button::All) && !self.small && !q.manage && !q.confirm;
-        let left = if q.manage || q.confirm || tip || peek.is_some() {
-            d(202)
-        } else {
-            0
-        };
+        let left = if q.manage || q.confirm { d(202) } else { 0 };
         let w = left + d(104);
         let h = if self.small {
             d(if q.progress.is_some() {
@@ -631,8 +689,7 @@ impl Canvas {
         };
         let v = Box::new(Surface::new(w, h)?);
         v.fill(Rect { x: 0, y: 0, w, h }, BASE);
-        let font = Font::new(d(13));
-        let label = |x, y, t: &str| v.label(Point(x, y), &font, INK, t);
+
         let head = Font::semibold(d(14));
         let body = Font::new(d(14));
         let small = Font::new(d(12));
@@ -690,44 +747,7 @@ impl Canvas {
         };
         let image = |i: usize, r: Rect, fade: Option<u8>| {
             if let Some(img) = q.items[i].thumbnail() {
-                if q.blur {
-                    let mut tiny = img.fit(7, 5);
-                    dim(&mut tiny, fade);
-                    let zoom = (r.w / tiny.w).min(r.h / tiny.h).max(1);
-                    if let Some(s) = Surface::new(tiny.w, tiny.h) {
-                        s.load(&tiny.pixels);
-                        v.magnify(
-                            &s,
-                            Point(
-                                r.x + (r.w - zoom * tiny.w) / 2,
-                                r.y + (r.h - zoom * tiny.h) / 2,
-                            ),
-                            Rect {
-                                x: 0,
-                                y: 0,
-                                w: tiny.w,
-                                h: tiny.h,
-                            },
-                            zoom,
-                        );
-                    }
-                    return;
-                }
-                let mut fitted = img.fit(r.w, r.h);
-                dim(&mut fitted, fade);
-                if let Some(s) = Surface::new(fitted.w, fitted.h) {
-                    s.load(&fitted.pixels);
-                    v.copy(
-                        &s,
-                        Point(r.x + (r.w - fitted.w) / 2, r.y + (r.h - fitted.h) / 2),
-                        Rect {
-                            x: 0,
-                            y: 0,
-                            w: fitted.w,
-                            h: fitted.h,
-                        },
-                    );
-                }
+                draw_image(&v, img, r, q.blur, fade);
             }
         };
         if self.small && self.hover == Some(Button::Expand) {
@@ -821,7 +841,7 @@ impl Canvas {
                 if next == Some(i) {
                     frame(&v, r, d(2), NEXT);
                 }
-                if q.manage && i == q.selected {
+                if (q.manage && i == q.selected) || self.selected == Some(id) {
                     frame(&v, crate::selection::expand(r, d(2)), d(2), INK);
                 }
                 hits.borrow_mut().push((hit, cmd));
@@ -994,34 +1014,6 @@ impl Canvas {
                     button(y, Button::All, PASTE_ALL_LABEL);
                 }
                 button(y + 40, Button::Manage, "整理…");
-                if tip {
-                    label(d(6), d(12), "貼り付け先");
-                    for (j, line) in title
-                        .chars()
-                        .take(91)
-                        .collect::<Vec<_>>()
-                        .chunks(13)
-                        .enumerate()
-                    {
-                        label(
-                            d(6),
-                            d(40 + j as i32 * 18),
-                            &line.iter().collect::<String>(),
-                        );
-                    }
-                }
-                if let Some(i) = peek.and_then(|id| q.items.iter().position(|s| s.id == id)) {
-                    image(
-                        i,
-                        Rect {
-                            x: d(4),
-                            y: d(6),
-                            w: left - d(8),
-                            h: h - d(12),
-                        },
-                        None,
-                    );
-                }
             }
         }
 
@@ -1079,6 +1071,39 @@ impl App {
             }
             return true;
         }
+        if b.pane.owns(msg.hwnd) {
+            if msg.message == WM_APP + 81 {
+                b.pane.close();
+                b.update(&self.stack, Instant::now(), true);
+                return true;
+            }
+            if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
+                return false;
+            }
+            if let Some(action) = b.pane.click(msg) {
+                let same = b.pane.same_target();
+                b.pane.close();
+                match action {
+                    pane::Action::Paste(id) => {
+                        b.update(&self.stack, Instant::now(), true);
+                        if same {
+                            self.enqueue_paste(false, Some(id));
+                        } else {
+                            self.host.flash("貼り付け先が変わったため止めました。");
+                        }
+                        return true;
+                    }
+                    pane::Action::Keep(id) => {
+                        if let Some(shot) = self.stack.items.iter_mut().find(|s| s.id == id) {
+                            shot.sent = None;
+                        }
+                    }
+                    pane::Action::Close => {}
+                }
+                b.update(&self.stack, Instant::now(), true);
+            }
+            return true;
+        }
         if msg.hwnd != b.hwnd {
             return false;
         }
@@ -1127,6 +1152,10 @@ impl App {
             (msg.lParam >> 16) as i16 as i32,
         ));
         if msg.message == WM_LBUTTONDOWN {
+            if hit.is_none() && b.pane.selected().is_some() {
+                b.pane.close();
+                b.update(&self.stack, Instant::now(), true);
+            }
             b.pressed = hit.filter(|_| b.timing.accepts_down(Instant::now()));
             return true;
         }
@@ -1141,7 +1170,17 @@ impl App {
                 let Some(i) = self.stack.items.iter().position(|s| s.id == id) else {
                     return;
                 };
-                self.stack.selected = i;
+                if self.stack.manage {
+                    self.stack.selected = i;
+                } else if let Some(b) = &mut self.band {
+                    let center = b.row_center(Button::Pick(id));
+                    b.pane.select(
+                        id,
+                        center,
+                        Instant::now(),
+                        Duration::from_millis(unsafe { GetDoubleClickTime() }.into()),
+                    );
+                }
             }
             Button::Manage => {
                 self.manage_stack();
@@ -1236,7 +1275,12 @@ impl App {
             if let Some(d) = &mut self.stack.undo {
                 d.removed = None;
             }
-            self.stack.selected = self.stack.next().unwrap_or(0);
+            self.stack.selected = b
+                .pane
+                .selected()
+                .and_then(|id| self.stack.items.iter().position(|s| s.id == id))
+                .or_else(|| self.stack.next())
+                .unwrap_or(0);
             unsafe {
                 SetWindowLongW(
                     b.hwnd,
@@ -1287,7 +1331,7 @@ mod tests {
         q.add(vec![3], t + GAP);
         assert!(q.visible(t + GAP));
         q.join();
-        assert_eq!(q.items[0].png, [1]);
+        assert_eq!(*q.items[0].png, [1]);
         assert_eq!(q.next(), Some(0));
         q.selected = 2;
         assert_eq!(q.next(), Some(0));
@@ -1330,6 +1374,15 @@ fn live_stack_band() {
         let mut attr = 0;
         assert_ne!(GetWindowDisplayAffinity(b.hwnd, &mut attr), 0);
         assert_eq!(attr, WDA_EXCLUDEFROMCAPTURE);
+        b.small = false;
+        b.timing.expand(Instant::now(), Duration::ZERO);
+        b.update(&q, Instant::now(), true);
+        b.hover = None;
+        b.pane
+            .select(1, b.row_center(Button::Pick(1)), t, Duration::ZERO);
+        b.update_pane(&q, t + Duration::from_millis(250));
+        assert!(b.pane.visible());
+        b.pane.check_window();
         while t.elapsed() < Duration::from_secs(2) {
             let mut msg = MSG::default();
             while PeekMessageW(&mut msg, null_mut(), 0, 0, PM_REMOVE) != 0 {
@@ -1339,6 +1392,7 @@ fn live_stack_band() {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(b.hide());
+        assert!(!b.pane.visible());
         assert_eq!(IsWindowVisible(b.hwnd), 0);
     }
 }
@@ -1353,7 +1407,7 @@ mod preview {
             rows: vec![],
             now: Instant::now(),
             first: None,
-            peek: None,
+            selected: None,
             dpi,
             area: Rect {
                 x: 0,
@@ -1415,7 +1469,7 @@ mod preview {
                     .iter_mut()
                     .for_each(|s| s.sent = Some(Instant::now()));
             }
-            let f = c.render(&q, "").unwrap();
+            let f = c.render(&q).unwrap();
             let (w, h) = f.view.size();
             assert!(h <= px(640, c.dpi));
             for (r, b) in &f.hits {
@@ -1446,10 +1500,10 @@ mod preview {
     fn switching_cards_keeps_the_open_preview_in_place() {
         let mut q = shots(5);
         let mut c = canvas(96);
-        c.peek = Some(1);
-        let initial = c.render(&q, "").unwrap();
+        c.selected = Some(1);
+        let initial = c.render(&q).unwrap();
         let size = initial.view.size();
-        assert_eq!(size.0, 306);
+        assert_eq!(size.0, 104);
         for i in [2, 4, 1] {
             c.hover = Some(Button::Pick(i));
             for click in [false, true] {
@@ -1457,17 +1511,17 @@ mod preview {
                     q.selected = i as usize - 1;
                 }
                 // Both moving to another card and clicking reset the hover clock.
-                c.peek = preview_index(c.hover, Duration::ZERO, true, c.peek.is_some());
-                assert_eq!(c.render(&q, "").unwrap().view.size(), size);
-                assert_eq!(c.peek, Some(i));
+                c.selected = Some(i);
+                assert_eq!(c.render(&q).unwrap().view.size(), size);
+                assert_eq!(c.selected, Some(i));
             }
         }
     }
     #[test]
     fn gaps_keep_only_an_existing_preview_and_are_not_click_targets() {
         let mut c = canvas(120);
-        c.peek = Some(1);
-        let f = c.render(&shots(5), "").unwrap();
+        c.selected = Some(1);
+        let f = c.render(&shots(5)).unwrap();
         let r = f
             .hits
             .iter()
@@ -1476,10 +1530,10 @@ mod preview {
             .0;
         let gap = Point(r.x, r.y + r.h + 1);
         assert!(!f.hits.iter().any(|(rect, _)| rect.contains(gap)));
-        assert_eq!(gap_hover(&f.hits, gap, c.peek), Some(Button::Pick(1)));
+        assert_eq!(gap_hover(&f.hits, gap, c.selected), Some(Button::Pick(1)));
         assert_eq!(gap_hover(&f.hits, gap, None), None);
-        assert_eq!(gap_hover(&f.hits, Point(r.x, r.y - 1), c.peek), None);
-        assert_eq!(gap_hover(&f.hits, Point(r.x - 1, gap.1), c.peek), None);
+        assert_eq!(gap_hover(&f.hits, Point(r.x, r.y - 1), c.selected), None);
+        assert_eq!(gap_hover(&f.hits, Point(r.x - 1, gap.1), c.selected), None);
     }
     #[test]
     fn paged_strip_and_organizer_keep_their_bounds_when_picking() {
@@ -1487,16 +1541,16 @@ mod preview {
         let mut c = canvas(120);
         for manage in [false, true] {
             q.manage = manage;
-            c.peek = (!manage).then_some(1);
-            let size = c.render(&q, "").unwrap().view.size();
+            c.selected = (!manage).then_some(1);
+            let size = c.render(&q).unwrap().view.size();
             for i in [5, 8, 11, 0] {
                 if manage {
                     q.selected = i;
                 } else {
                     q.selected = i;
-                    c.peek = Some(q.items[i].id);
+                    c.selected = Some(q.items[i].id);
                 }
-                assert_eq!(c.render(&q, "").unwrap().view.size(), size);
+                assert_eq!(c.render(&q).unwrap().view.size(), size);
             }
         }
     }
@@ -1569,7 +1623,7 @@ mod preview {
             let mut c = canvas(dpi);
             c.rows = rows_for(&q, &[], false);
             let bounds = |c: &Canvas, q: &Stack| {
-                c.render(q, "")
+                c.render(q)
                     .unwrap()
                     .hits
                     .into_iter()
@@ -1596,7 +1650,7 @@ mod preview {
         let mut q = shots(5);
         q.items[0].sent = Some(Instant::now());
         q.selected = 3;
-        let render = |q: &Stack| c.render(q, "").unwrap();
+        let render = |q: &Stack| c.render(q).unwrap();
         let f = render(&q);
         assert_eq!(f.view.size(), (104, 99));
         assert!(matches!(f.hits.as_slice(), [(_, Button::Expand)]));
@@ -1655,12 +1709,12 @@ mod preview {
         let mut q = shots(2);
         q.manage = true;
         q.remove_selected();
-        let last = canvas(96).render(&q, "").unwrap();
+        let last = canvas(96).render(&q).unwrap();
         assert!(last.hits.iter().any(|(_, b)| *b == Button::Remove));
         q.remove_selected();
         for dpi in [96, 120, 144, 168, 192, 216] {
             let c = canvas(dpi);
-            let f = c.render(&q, "").unwrap();
+            let f = c.render(&q).unwrap();
             assert!(f.hits.iter().any(|(_, a)| *a == Button::Undo));
             assert!(!f.hits.iter().any(|(_, a)| *a == Button::Remove));
             for (r, _) in f.hits {
@@ -1812,11 +1866,11 @@ mod preview {
                             .iter_mut()
                             .for_each(|s| s.sent = Some(Instant::now()))
                     }
-                    "peek" => c.peek = Some(1),
+                    "peek" => c.selected = Some(1),
                     "target" => c.hover = Some(Button::All),
                     _ => {}
                 }
-                let f = c.render(&q, "合成テストの貼り付け先").unwrap();
+                let f = c.render(&q).unwrap();
                 std::fs::write(
                     dir.join(format!("{state}-{dpi}.png")),
                     Clipboard::image(&f.view).unwrap().1,

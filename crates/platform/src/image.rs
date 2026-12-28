@@ -38,12 +38,47 @@ impl Image {
             pixels,
         })
     }
-    pub fn fit(&self, w: i32, h: i32) -> Self {
+    /// Average each source box for a readable, non-enlarged inspection preview.
+    pub fn fit_average(&self, max_w: i32, max_h: i32) -> Self {
+        let (w, h) = self.fitted(max_w, max_h);
+        if (w, h) == (self.w, self.h) {
+            return Self {
+                w,
+                h,
+                pixels: self.pixels.clone(),
+            };
+        }
+        let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+        let src = self.pixels.as_chunks::<4>().0;
+        for y in 0..h {
+            let (top, bottom) = (y * self.h / h, (y + 1) * self.h / h);
+            for x in 0..w {
+                let (left, right) = (x * self.w / w, (x + 1) * self.w / w);
+                let mut sums = [0u64; 4];
+                for row in top..bottom {
+                    let offset = row * self.w;
+                    for p in &src[(offset + left) as usize..(offset + right) as usize] {
+                        for (total, &channel) in sums.iter_mut().zip(p) {
+                            *total += u64::from(channel);
+                        }
+                    }
+                }
+                let n = ((right - left) * (bottom - top)) as u64;
+                pixels.extend(sums.map(|s| ((s + n / 2) / n) as u8));
+            }
+        }
+        Self { w, h, pixels }
+    }
+    fn fitted(&self, w: i32, h: i32) -> (i32, i32) {
         let scale = (w as f64 / self.w as f64)
             .min(h as f64 / self.h as f64)
             .min(1.);
         let w = ((self.w as f64 * scale) as i32).max(1);
         let h = ((self.h as f64 * scale) as i32).max(1);
+        (w, h)
+    }
+    pub fn fit(&self, w: i32, h: i32) -> Self {
+        let (w, h) = self.fitted(w, h);
         let mut pixels = Vec::with_capacity((w * h * 4) as usize);
         for y in 0..h {
             for x in 0..w {
@@ -52,5 +87,26 @@ impl Image {
             }
         }
         Self { w, h, pixels }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn inspection_averages_all_pixels_including_odd_edges() {
+        let img = Image {
+            w: 5,
+            h: 1,
+            pixels: [0, 100, 80, 120, 100]
+                .into_iter()
+                .flat_map(|v| [v, 0, 0, 255])
+                .collect(),
+        };
+        assert_eq!(
+            img.fit_average(2, 1).pixels,
+            [50, 0, 0, 255, 100, 0, 0, 255]
+        );
+        assert_eq!(img.fit_average(400, 300).pixels, img.pixels);
     }
 }

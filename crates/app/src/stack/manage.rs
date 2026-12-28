@@ -205,7 +205,7 @@ mod tests {
         s.restore();
         assert_eq!(s.next(), Some(0));
         assert_eq!(s.items[2].id, 3);
-        assert_eq!(s.items[2].png, [3]);
+        assert_eq!(*s.items[2].png, [3]);
         s.toggle_order();
         assert_eq!(
             s.items.iter().map(|s| s.id).collect::<Vec<_>>(),
@@ -234,7 +234,7 @@ mod tests {
         assert!(s.items.is_empty() && s.visible(t) && s.blocks_swap());
         assert_eq!(s.outstanding().count(), 1);
         s.restore();
-        assert_eq!(s.items[0].png, [2]);
+        assert_eq!(*s.items[0].png, [2]);
         s.remove_selected();
         s.close_organizer();
         assert!(!s.visible(t) && !s.blocks_swap() && s.undo.is_none());
@@ -261,9 +261,9 @@ mod tests {
         s.add(vec![3], t);
         assert!(s.blocks_swap());
         s.shift(1, true);
-        assert_eq!(s.items[0].png, [2]);
+        assert_eq!(*s.items[0].png, [2]);
         s.remove_selected();
-        assert_eq!(s.items[1].png, [3]);
+        assert_eq!(*s.items[1].png, [3]);
         s.items
             .iter_mut()
             .for_each(|s| s.sent = Some(Instant::now()));

@@ -14,7 +14,7 @@ const BYTES: usize = 128_000_000;
 const GAP: Duration = Duration::from_secs(600);
 
 struct Shot {
-    png: Vec<u8>,
+    png: std::sync::Arc<Vec<u8>>,
     saved: manage::Receipt,
     sent: Option<Instant>,
     id: u64,
@@ -187,7 +187,7 @@ impl Stack {
         self.serial += 1;
         self.items.push(Shot {
             // The encoder grows geometrically. Keep only the finished bytes.
-            png: png.into_boxed_slice().into_vec(),
+            png: std::sync::Arc::new(png.into_boxed_slice().into_vec()),
             saved: Default::default(),
             sent: None,
             id: self.serial,
@@ -225,7 +225,7 @@ mod tests {
         q.expire(t + GAP * 2 + FADE);
         assert!(q.visible(t) && q.blocks_swap());
         q.join();
-        assert_eq!(q.items[0].png, [1]);
+        assert_eq!(*q.items[0].png, [1]);
     }
     #[test]
     fn shrink_and_expire_completed_only() {
@@ -251,10 +251,10 @@ mod tests {
         q.items[0].sent = Some(Instant::now());
         q.add(vec![3], t + GAP * 2);
         assert_eq!(q.previous.len(), 1);
-        assert_eq!(q.previous[0].png, [2]);
+        assert_eq!(*q.previous[0].png, [2]);
         q.add(vec![4], t + GAP * 3);
-        assert_eq!(q.previous[0].png, [3]);
-        assert_eq!(q.items[0].png, [4]);
+        assert_eq!(*q.previous[0].png, [3]);
+        assert_eq!(*q.items[0].png, [4]);
         q.items[0].sent = Some(Instant::now());
         q.add(vec![5], t + GAP * 3);
         assert_eq!(q.count(), 1);
@@ -273,7 +273,7 @@ mod tests {
         q.items.swap(7, 9);
         assert!(q.add(vec![21], t));
         assert_eq!(q.count(), 20);
-        assert!(!q.items.iter().any(|s| s.png == [7]));
+        assert!(!q.items.iter().any(|s| *s.png == [7]));
         q.items.pop();
         assert!(q.accepts(BYTES - 19));
         assert!(!q.accepts(BYTES - 18));
